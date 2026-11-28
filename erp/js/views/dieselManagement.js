@@ -687,8 +687,22 @@ function renderDailyReconciliationTab(container) {
         { value: 'preliminary', label: 'Pre-movement / placeholder (does not reset stock)' },
       ] },
       { name: 'notes', label: 'Method / notes', type: 'textarea' },
-    ], initial: { date: dateInput.value, project: projectSelect.value }, submitLabel: 'Save Count',
-    onSubmit: async (data) => { await store.add('dieselStockCounts', data); refresh(); } });
+    ], initial: { date: dateInput.value, project: projectSelect.value, countBasis: 'closing' }, submitLabel: 'Save Count',
+    onSubmit: async (data) => {
+      // Count basis is a form control, not a diesel_stock_counts column.
+      // Persist the established notes marker used by every stock calculation.
+      const { countBasis, ...payload } = data;
+      if (!['closing', 'preliminary'].includes(countBasis)) throw new Error('Select the count basis.');
+      const litres = Number(payload.countedLitres);
+      if (!Number.isFinite(litres) || litres < 0) throw new Error('Enter valid non-negative litres.');
+      const notes = String(payload.notes || '').trim().replace(/^NON_CLOSING_COUNT:\s*/i, '');
+      payload.countedLitres = litres;
+      payload.notes = countBasis === 'preliminary'
+        ? 'NON_CLOSING_COUNT: ' + (notes || 'Pre-movement / placeholder count; does not reset closing stock.')
+        : notes || null;
+      await store.add('dieselStockCounts', payload);
+      refresh();
+    } });
   }
   dateInput.addEventListener('change', refresh);
   projectSelect.addEventListener('change', refresh);
