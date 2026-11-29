@@ -24,7 +24,8 @@ export function ordinaryProjectLogistics(requests, from, to, linkedWorkflowReque
     const amount = (request.items || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
     if (!amount) continue;
     const diesel = /diesel|ago/i.test(description) && /transport|delivery|waybill/i.test(description);
-    const operator = /operator|staff|worker|personnel/i.test(description) && /transport|t-far|t\s*far|fare/i.test(description);
+    const operator = /operator|staff|worker|personnel|mechanic/i.test(description) && /transport|t-far|t\s*far|fare/i.test(description);
+    if (!diesel && !operator) continue;
     out.total += amount;
     if (diesel) { out.diesel += amount; out.datesWithDiesel.add(request.date); }
     else if (operator) out.operator += amount;
@@ -33,3 +34,10 @@ export function ordinaryProjectLogistics(requests, from, to, linkedWorkflowReque
   return out;
 }
 
+
+export function isStaffOrDieselTransport(row) {
+  if (isLowbedCost(row)) return false;
+  const text = [row.description, row.notes, ...(row.items || []).map(item => item.description)].filter(Boolean).join(' ');
+  return /transport|delivery|waybill|t-far|t\s*far|fare/i.test(text)
+    && /diesel|\bago\b|operator|staff|worker|personnel|mechanic/i.test(text);
+}
