@@ -72,7 +72,7 @@ export function buildProfitReportHtml(r, { title = 'Operations Profitability Rep
     const lines = [
       ['Revenue', t.provisionalRevenue, `${fmt(t.areaCleared, 1)} ha × contract rate`],
       ['Diesel Cost', t.dieselCost, `${fmt(t.fuelUsed)} L used`],
-      ['Logistics', t.logisticsCost, 'Dated project diesel transport rate'],
+      ['Logistics', t.logisticsCost, 'Staff transportation plus diesel delivery transport; excludes lowbed and tank withdrawals'],
       ['Operator Allowance', t.operatorAllowanceCost, 'Owned EMG operators'],
       ['Supervisor Sunday Allowance', t.supervisorSundayAllowance, SUNDAY_BONUS_BASIS_TEXT],
       ['Dozer Cost — Owned', t.dozerOwned, 'Hours × hourly rate'],
