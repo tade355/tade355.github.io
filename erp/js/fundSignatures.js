@@ -2,8 +2,8 @@ import { supabase } from './supabaseClient.js';
 import { store } from './store.js';
 import { getCurrentUserId } from './session.js';
 import { el, formatCurrency } from './utils.js';
-import { paymentAuthorization, awaitingSignature } from './fundSignatureRules.js';
-export { paymentAuthorization, awaitingSignature };
+import { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval } from './fundSignatureRules.js';
+export { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval };
 
 const missing = error => ['PGRST202','42883'].includes(error?.code);
 export async function loadSignatureStates() {
@@ -44,7 +44,7 @@ export async function decideSignature(request, signature, action) {
   await store.refreshCollection('fundRequests');
   return true;
 }
-export function signatureActions(request, signature, onRefresh) {
+export function signatureActions(request, signature, onRefresh, onEdit = null) {
   const actor=getCurrentUserId(), buttons=[];
   const add=(label,action,primary=false)=>buttons.push(el('button',{type:'button',class:primary?'btn btn-primary btn-sm':'btn btn-ghost btn-sm',onClick:async(event)=>{
     const button=event.currentTarget;button.disabled=true;
@@ -59,6 +59,7 @@ export function signatureActions(request, signature, onRefresh) {
   }
   if(['EMP-26','EMP-28'].includes(actor)&&request.status!=='Paid'&&!Number(request.paidAmount||0)
     &&(actor==='EMP-28'||signature?.a_status==='Pending')&&request.status!=='Pending')add('Return for correction','reopen');
+  if(onEdit && canEditRequestBeforeApproval(request,signature,actor))buttons.push(el('button',{type:'button',class:'btn btn-ghost btn-sm',onClick:onEdit},'Edit'));
   const history=el('details',{},[el('summary',{},'Signature history')]);
   history.addEventListener('toggle',async()=>{
     if(!history.open||history.dataset.loaded)return;
