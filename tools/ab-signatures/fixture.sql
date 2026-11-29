@@ -13,7 +13,7 @@ create function current_employee_tier() returns text language sql stable securit
 create function auth.uid() returns uuid language sql stable security definer set search_path=public as $$select auth_user_id from employees where id=current_employee_id()$$;
 create table fund_requests(
  id text primary key,date date default current_date,project text,submitted_by text,description text,cost_head text,equipment text,
- status text default 'Pending',approved_by text,approved_amount numeric,approval_note text,remainder_decision text,
+ status text default 'Pending' constraint fund_requests_status_check check(status in ('Pending','Approved','Rejected','Paid')),approved_by text,approved_amount numeric,approval_note text,remainder_decision text,
  paid_at date,paid_amount numeric,payment_reference text,updated_at timestamptz default now(),created_at timestamptz default now()
 );
 create table fund_request_items(id uuid primary key default gen_random_uuid(),fund_request_id text references fund_requests(id),
