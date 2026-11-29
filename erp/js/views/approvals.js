@@ -1,3 +1,4 @@
+import { loadSignatureStates, signatureSummary, signatureActions, awaitingSignature, paymentAuthorization } from '../fundSignatures.js';
 import { renderFuelWorkflow } from './fuelWorkflow.js';
 import { requestSubmissionDate } from '../dateUtils.js';
 import { store } from '../store.js';
@@ -88,6 +89,12 @@ export function renderApprovals(container, onRefresh = () => {}) {
   const fuelPanel=el('div'); container.appendChild(fuelPanel); renderFuelWorkflow(fuelPanel,{approvalsOnly:true});
   const summarySlot = el('div');
   container.appendChild(summarySlot);
+  let signatures;
+  let signatureError = '';
+  const signatureStatus = el('p', {role:'status'}, 'Loading A/B signatures…');
+  const signatureView = el('select', {'aria-label':'Signature queue'}, [el('option',{value:'mine'},'Awaiting my signature'),el('option',{value:'all'},'All signatures and payment statuses')]);
+  container.append(signatureStatus,signatureView);
+  signatureView.addEventListener('change',refresh);
   const tableContainer = el('div');
   container.appendChild(tableContainer);
 
@@ -131,7 +138,11 @@ export function renderApprovals(container, onRefresh = () => {}) {
     }
   }
 
-  function refresh() {
+  async function refresh() {
+    try { signatures = await loadSignatureStates(); signatureError=''; }
+    catch(error) { signatures = undefined; signatureError=error.message; }
+    signatureStatus.textContent=signatureError ? 'Could not verify signatures: '+signatureError : signatures ? 'B: COO recommends · A: CEO approves. Accounts may pay after either signature. CEO holds block further payment.' : 'A/B setup is pending. Existing approval rules remain active.';
+    signatureView.hidden=!signatures;
     onRefresh();
     const tier = getCurrentTier();
 
@@ -140,7 +151,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
     let vouchers = [];
 
     if (canDecideFundRequests()) {
-      fundRequests = filterFundRequests(store.get('fundRequests')).filter((r) => r.status === 'Pending');
+      fundRequests = filterFundRequests(store.get('fundRequests')).filter((r) => signatures ? signatureView.value==='all' || awaitingSignature(r,signatures.get(r.id),getCurrentUserId()) : !signatureError && r.status==='Pending');
     }
     if (canDecideLeave()) {
       leaveRequests = filterLeaveRequests(store.get('leaveRequests')).filter((r) => r.status === 'Pending');
@@ -175,7 +186,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
 
     summarySlot.innerHTML = '';
     summarySlot.appendChild(el('div', { class: 'stats-grid' }, [
-      statCard({ label: 'Total Pending', value: String(rows.length), tone: rows.length ? 'warning' : 'good' }),
+      statCard({ label: 'Requests in view', value: String(rows.length), tone: rows.length ? 'warning' : 'good' }),
       statCard({ label: 'Fund Requests', value: String(fundRequests.length) }),
       statCard({ label: 'Leave Requests', value: String(leaveRequests.length) }),
       statCard({ label: 'Vouchers', value: String(vouchers.length) }),
@@ -202,15 +213,16 @@ export function renderApprovals(container, onRefresh = () => {}) {
           shortSummary(r.summary),
           r.collection === 'fundRequests' && findDuplicateRequests(r.record, store.get('fundRequests').filter(other=>other.id!==r.record.id)).length ? el('p',{},'Possible duplicate — review related requests before deciding.') : null,
           r.record.approvalNote ? el('p',{},'Latest feedback: '+r.record.approvalNote) : null,
-          r.collection === 'fundRequests' ? paymentCard(r.record) : null,
+          r.collection === 'fundRequests' ? paymentCard(signatures && !paymentAuthorization(r.record,signatures.get(r.record.id)).allowed ? {...r.record,status:'Held'} : r.record) : null,
           breakdown,
-          r.collection === 'fundRequests' ? el('button',{type:'button',class:'btn btn-ghost',onClick:async()=>{
+          r.collection === 'fundRequests' && r.record.status==='Pending' ? el('button',{type:'button',class:'btn btn-ghost',onClick:async()=>{
             const message=window.prompt('What should the requester clarify?'); if(!message?.trim())return;
             try { const updated=await store.update('fundRequests',r.record.id,{approvalNote:'Clarification requested: '+message.trim()});
               await notifyFundRequestDecision(updated,employeeName(getCurrentUserId()));refresh();
             } catch(error){window.alert(error.message||'Could not send clarification.');}
           }},'Ask for clarification') : null,
-          decisionButtons({ onApprove: () => decide(r, 'Approved'), onReject: () => decide(r, 'Rejected') }),
+          r.collection === 'fundRequests' && signatures ? signatureSummary(r.record,signatures.get(r.record.id)) : null,
+          r.collection === 'fundRequests' && signatures ? signatureActions(r.record,signatures.get(r.record.id),refresh) : decisionButtons({ onApprove: () => decide(r, 'Approved'), onReject: () => decide(r, 'Rejected') }),
         ]);
       }));
       if (!visible.length) cards.appendChild(el('p', {}, 'No requests awaiting your decision.'));
