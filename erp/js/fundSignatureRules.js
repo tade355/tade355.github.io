@@ -13,3 +13,10 @@ export function awaitingSignature(request, signature, actor) {
   return actor === 'EMP-26' && request.status !== 'Paid' && request.status !== 'Rejected'
     && signature.a_status === 'Pending' && signature.b_status !== 'Recommended' && signature.b_status !== 'Legacy';
 }
+
+export function canEditRequestBeforeApproval(request, signature, actor) {
+  if (!['EMP-26','EMP-28'].includes(actor) || !request || request.status === 'Paid' || Number(request.paidAmount || 0) > 0) return false;
+  if (request.status === 'Pending') return true;
+  // Editing an already signed, unpaid request must first clear authorization.
+  return !!signature && (actor === 'EMP-28' || signature.a_status === 'Pending');
+}
