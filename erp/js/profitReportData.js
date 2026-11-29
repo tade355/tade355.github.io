@@ -1,3 +1,4 @@
+import { isTankLoss, maintenanceFuelDetails } from './fuelLedger.js';
 // Data for the Operations Profitability Report: the same kind of report as the
 // supervisor / dozer profitability review (profit, output, start times,
 // operators, supervisors, flagged days), for any date range and any set of
@@ -109,21 +110,33 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
 
   // ----------------------------------------------------------------- diesel
   const dist = ctx.distributions.filter((d) => d.project === project && d.date >= from && d.date <= to);
-  const colls = ctx.fuelCreditCollections.filter((c) => c.date >= from && c.date <= to && c.fuelType === 'Diesel');
+  const colls = ctx.fuelCreditCollections.filter((c) => c.project === project && c.date >= from && c.date <= to && c.fuelType === 'Diesel');
   const isSold = (c) => /sold to/i.test(c.notes || '');
-  const dieselDozers = [...new Set([...dist.map((d) => d.equipment), ...ops.map((o) => o.equipment)].filter(Boolean))].sort();
+  const supplies = dist.filter(d => (d.purpose || 'Dozer') === 'Dozer' && !!d.equipment);
+  const maintenance = dist.filter(d => maintenanceFuelDetails(d));
+  const losses = dist.filter(d => isTankLoss(d));
+  const drilling = dist.filter(d => d.purpose === 'Tank Drill' && !isTankLoss(d) && !maintenanceFuelDetails(d));
+  const transfers = dist.filter(d => d.purpose === 'Tank Transfer');
+  const dieselDozers = [...new Set([...transfers.map(d => d.recipient), ...dist.map((d) => d.equipment), ...ops.map((o) => o.equipment)].filter(Boolean))].sort();
   report.diesel = {
     collected: sum(colls.filter((c) => !isSold(c)), (c) => c.litres),
     sold: sum(colls.filter(isSold), (c) => c.litres),
-    distributed: sum(dist.filter((d) => !!d.equipment), (d) => d.litres),
-    otherUse: sum(dist.filter((d) => !d.equipment), (d) => d.litres),
+    distributed: sum(supplies, d => d.litres),
+    drilled: sum(drilling, d => d.litres),
+    tankLoss: sum(losses, d => d.litres),
+    maintenanceFuel: sum(maintenance, d => d.litres),
+    otherUse: sum(dist.filter(d => !['Dozer', 'Tank Drill', 'Tank Transfer'].includes(d.purpose || 'Dozer')), d => d.litres),
     used: sum(ops, (o) => o.fuelUsed),
     usedCost: sum(ops, (o) => (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date)),
     perDozer: dieselDozers.map((e) => {
-      const dd = sum(dist.filter((d) => d.equipment === e), (d) => d.litres);
+      const dd = sum(supplies.filter(d => d.equipment === e), d => d.litres);
+      const tankOut = sum([...drilling, ...transfers].filter(d => d.equipment === e), d => d.litres);
+      const transferIn = sum(transfers.filter(d => d.recipient === e), d => d.litres);
+      const tankLoss = sum(losses.filter(d => d.equipment === e), d => d.litres);
+      const maintenanceFuel = sum(maintenance.filter(d => d.equipment === e), d => d.litres);
       const uu = sum(ops.filter((o) => o.equipment === e), (o) => o.fuelUsed);
       const ha = sum(ops.filter((o) => o.equipment === e), (o) => o.quantity);
-      return { equipment: e, distributed: dd, used: uu, litresPerHa: ha > 0 ? uu / ha : null };
+      return { equipment: e, distributed: dd, tankOut, transferIn, tankLoss, maintenanceFuel, used: uu, litresPerHa: ha > 0 ? uu / ha : null };
     }),
   };
 
