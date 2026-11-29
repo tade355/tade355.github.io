@@ -181,6 +181,18 @@ ${rows || '      <tr><td colspan="4">Nothing flagged in this period.</td></tr>'}
   if (want.has('diesel')) {
     const d = r.diesel;
     const rows = d.perDozer.map((x) => `      <tr><td><strong>${esc(x.equipment)}</strong></td><td class="num">${fmt(x.distributed)}</td><td class="num">${fmt(x.transferIn || 0)}</td><td class="num">${fmt(x.tankOut || 0)}</td><td class="num">${fmt(x.tankLoss || 0)}</td><td class="num">${fmt(x.maintenanceFuel || 0)}</td><td class="num">${fmt(x.used, 1)}</td><td class="num">${x.litresPerHa === null ? '—' : fmt(x.litresPerHa, 1)}</td></tr>`).join('\n');
+    const dailyDetails = (d.daily || []).map(day => {
+      const collectionRows = day.collections.map(row => `<tr><td>${esc(row.station)}</td><td>${esc(row.id)}</td><td class="num">${fmt(row.litres, 2)}</td><td class="num">${row.rate == null ? '—' : money(row.rate)}</td><td class="num">${row.amount == null ? '—' : money(row.amount)}</td><td>${esc(row.reference)}</td></tr>`).join('');
+      const movementRows = day.movements.map(row => `<tr><td>${esc(row.type)}</td><td>${esc(row.equipment)}${row.recipient ? ' → ' + esc(row.recipient) : ''}</td><td>${esc(row.id)}</td><td class="num">${fmt(row.litres, 2)}</td><td class="num">${row.rate == null ? '—' : money(row.rate)}</td><td class="num">${row.amount == null ? '—' : money(row.amount)}</td><td>${esc(row.notes)}</td></tr>`).join('');
+      return `<details style="margin:12px 0;border:1px solid #d0dfd6;border-radius:10px;padding:12px">
+        <summary style="cursor:pointer;font-weight:700;color:#166534">${esc(day.date)} — Collected ${fmt(day.collected, 2)} L; supplied to dozers ${fmt(day.distributed, 2)} L</summary>
+        <h3>Station collections</h3>
+        <div class="table-wrap"><table><thead><tr><th>Station</th><th>Record</th><th>Litres</th><th>Rate / litre</th><th>Amount</th><th>Reference / notes</th></tr></thead><tbody>${collectionRows || '<tr><td colspan="6">No station collection recorded for this date.</td></tr>'}</tbody></table></div>
+        <h3>Distribution and tank movement breakdown</h3>
+        <p>Distribution rates are the dated diesel valuation rate; collection rates above are the recorded purchase rates. Drilling and transfers are internal movements, not additional purchases.</p>
+        <div class="table-wrap"><table><thead><tr><th>Use / movement</th><th>Dozer / recipient</th><th>Record</th><th>Litres</th><th>Rate / litre</th><th>Value</th><th>Notes</th></tr></thead><tbody>${movementRows || '<tr><td colspan="7">No distribution recorded for this date.</td></tr>'}</tbody></table></div>
+      </details>`;
+    }).join('');
     out.push(`<section id="diesel">
   <h2><span class="n">${num()}.</span> Diesel Summary</h2>
   <p>Selected project and report period only. Drilling, transfers, losses and maintenance withdrawals are separate from incoming dozer supplies. The difference between supplied and used is not a verified stock balance; opening and closing tank counts must also be reconciled.</p>
@@ -199,6 +211,9 @@ ${rows || '      <tr><td colspan="4">Nothing flagged in this period.</td></tr>'}
 ${rows || '      <tr><td colspan="8">No diesel records in this period.</td></tr>'}
     </tbody>
   </table></div>
+  <h3>Day-by-day collections and distributions</h3>
+  <p>Click a date to expand or collapse its records.</p>
+  ${dailyDetails || '<p>No diesel movements in this period.</p>'}
 </section>`);
   }
   if (want.has('requests')) {
