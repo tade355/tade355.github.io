@@ -119,3 +119,17 @@ select set_config('test.actor','EMP-28',false);
 select decide_fund_request_signature('TEST-LEGACY','approve',1000,'Validate historical request',fund_request_content_hash('TEST-LEGACY'),0);
 select test_assert((select paid_amount=100 from fund_requests where id='TEST-LEGACY'),'legacy payment preserved during validation');
 select 'A/B database integration tests passed' as result;
+
+-- A reduction at B must survive the original four-status schema after migration.
+select set_config('test.actor','EMP-26',false);
+insert into fund_requests(id,submitted_by,description) values ('TEST-B-REDUCED','TEST-STAFF','Synthetic reduced recommendation');
+insert into fund_request_items(fund_request_id,description,amount,rate) values('TEST-B-REDUCED','Synthetic item',1000,1000);
+select decide_fund_request_signature('TEST-B-REDUCED','recommend',600,'Reduced scope',fund_request_content_hash('TEST-B-REDUCED'),0);
+select test_assert((select status='Partially Approved' and approved_amount=600 from fund_requests where id='TEST-B-REDUCED'),'B can recommend less than requested');
+select test_assert((select sum(amount)=1000 from fund_request_items where fund_request_id='TEST-B-REDUCED'),'original requested total retained');
+select set_config('test.actor','EMP-28',false);
+select decide_fund_request_signature('TEST-B-REDUCED','approve',600,'Validated reduced amount',fund_request_content_hash('TEST-B-REDUCED'),1);
+select set_config('test.actor','TEST-ACCOUNTS',false);
+select test_error($q$select record_signed_fund_request_payment('TEST-B-REDUCED',601,'2026-11-29','over reduced cap','30000000-0000-0000-0000-000000000001')$q$,'exceeds');
+select record_signed_fund_request_payment('TEST-B-REDUCED',600,'2026-11-29','reduced authorization settled','30000000-0000-0000-0000-000000000002');
+select test_assert((select status='Paid' and paid_amount=600 and approved_amount=600 from fund_requests where id='TEST-B-REDUCED'),'payment settles only the reduced authorization');

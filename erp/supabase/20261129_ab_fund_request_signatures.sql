@@ -1,6 +1,9 @@
 -- A/B signatures: B recommends; A approves or holds. Apply once in Supabase SQL Editor.
 -- No existing request, expense or payment is deleted. Run the whole transaction.
 begin;
+alter table public.fund_requests drop constraint if exists fund_requests_status_check;
+alter table public.fund_requests add constraint fund_requests_status_check
+ check (status in ('Pending','Approved','Partially Approved','Rejected','Paid'));
 create table if not exists public.fund_request_signatures (
  request_id text primary key references public.fund_requests(id),
  b_status text not null default 'Pending' check(b_status in ('Pending','Recommended','Legacy')),
