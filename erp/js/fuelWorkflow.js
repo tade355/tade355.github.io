@@ -19,7 +19,7 @@ export function workflowOutstanding(record) {
 }
 function dayNumber(date) { return Math.floor(new Date(date+'T00:00:00Z').getTime()/86400000); }
 export function workflowCostAmountInRange(record, from, to) {
-  if (record?.kind !== 'Cost' || record.status === 'Rejected') return 0;
+  if (record?.kind !== 'Cost') return 0;
   const start=record.data.incurredDate;
   const end=record.data.incurredTo||start;
   if(!start||!end) return 0;
@@ -29,14 +29,14 @@ export function workflowCostAmountInRange(record, from, to) {
   if(overlapEnd<overlapStart)return 0;
   const totalDays=Math.max(1,dayNumber(end)-dayNumber(start)+1);
   const overlapDays=dayNumber(overlapEnd)-dayNumber(overlapStart)+1;
-  return Number(record.data.approvedAmount??record.data.amount??0)*(overlapDays/totalDays);
+  return Number(record.data.amount??record.data.approvedAmount??0)*(overlapDays/totalDays);
 }
 function coveredDates(start,end){const out=[];for(let n=dayNumber(start);n<=dayNumber(end);n++)out.push(new Date(n*86400000).toISOString().slice(0,10));return out;}
 export function workflowCosts(records, project, from, to) {
   const result = { dieselTransport:0, workerTransport:0, other:0, maintenance:0, pms:0, provisional:0, dieselDates:[], workerDates:[] };
   const inRange = date => (!from || date >= from) && (!to || date <= to);
   for (const r of records || []) {
-    if (r.project !== project || r.status === 'Rejected') continue;
+    if (r.project !== project) continue;
     if (r.kind === 'Cost') {
       const amount = workflowCostAmountInRange(r,from,to);
       if (amount <= 0) continue;
