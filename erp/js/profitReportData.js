@@ -128,6 +128,32 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
     otherUse: sum(dist.filter(d => !['Dozer', 'Tank Drill', 'Tank Transfer'].includes(d.purpose || 'Dozer')), d => d.litres),
     used: sum(ops, (o) => o.fuelUsed),
     usedCost: sum(ops, (o) => (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date)),
+    daily: [...new Set([...colls.map(row => row.date), ...dist.map(row => row.date)])].sort().map(date => {
+      const dailyCollections = colls.filter(row => row.date === date && !isSold(row));
+      const dailyDistributions = dist.filter(row => row.date === date &&
+        !(Number(row.litres) === 0 && /^\[Superseded:/i.test(String(row.notes || ''))));
+      return {
+        date,
+        collected: sum(dailyCollections, row => row.litres),
+        distributed: sum(supplies.filter(row => row.date === date), row => row.litres),
+        collections: dailyCollections.map(row => ({ id: row.id, station: row.station || row.supplier || 'Not recorded',
+          litres: Number(row.litres || 0), rate: row.unitPrice == null ? null : Number(row.unitPrice),
+          amount: row.unitPrice == null ? null : Number(row.litres || 0) * Number(row.unitPrice),
+          reference: row.reference || row.notes || '' })),
+        movements: dailyDistributions.map(row => {
+          const maintenance = maintenanceFuelDetails(row);
+          const type = maintenance ? 'Maintenance — ' + maintenance.kind : isTankLoss(row) ? 'Tank loss'
+            : row.purpose === 'Tank Drill' ? 'Drilled to site stock'
+            : row.purpose === 'Tank Transfer' ? 'Tank transfer'
+            : (row.purpose || 'Dozer') === 'Dozer' ? 'Dozer supply' : row.purpose;
+          const price = maintenance?.unitPrice || ctx.dieselRateAsOf(date);
+          return { id: row.id, type, equipment: row.equipment || '—', recipient: row.recipient || '',
+            litres: Number(row.litres || 0), rate: price > 0 ? price : null,
+            amount: price > 0 ? Number(row.litres || 0) * price : null,
+            notes: maintenance ? maintenance.reason : row.notes || '' };
+        }),
+      };
+    }),
     perDozer: dieselDozers.map((e) => {
       const dd = sum(supplies.filter(d => d.equipment === e), d => d.litres);
       const tankOut = sum([...drilling, ...transfers].filter(d => d.equipment === e), d => d.litres);
