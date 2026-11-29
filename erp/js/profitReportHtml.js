@@ -180,19 +180,23 @@ ${rows || '      <tr><td colspan="4">Nothing flagged in this period.</td></tr>'}
   }
   if (want.has('diesel')) {
     const d = r.diesel;
-    const rows = d.perDozer.map((x) => `      <tr><td><strong>${esc(x.equipment)}</strong></td><td class="num">${fmt(x.distributed)}</td><td class="num">${fmt(x.used, 1)}</td><td class="num">${x.litresPerHa === null ? '—' : fmt(x.litresPerHa, 1)}</td></tr>`).join('\n');
+    const rows = d.perDozer.map((x) => `      <tr><td><strong>${esc(x.equipment)}</strong></td><td class="num">${fmt(x.distributed)}</td><td class="num">${fmt(x.transferIn || 0)}</td><td class="num">${fmt(x.tankOut || 0)}</td><td class="num">${fmt(x.tankLoss || 0)}</td><td class="num">${fmt(x.maintenanceFuel || 0)}</td><td class="num">${fmt(x.used, 1)}</td><td class="num">${x.litresPerHa === null ? '—' : fmt(x.litresPerHa, 1)}</td></tr>`).join('\n');
     out.push(`<section id="diesel">
   <h2><span class="n">${num()}.</span> Diesel Summary</h2>
+  <p>Selected project and report period only. Drilling, transfers, losses and maintenance withdrawals are separate from incoming dozer supplies. The difference between supplied and used is not a verified stock balance; opening and closing tank counts must also be reconciled.</p>
   <div class="tiles">
     ${tile('Collected at station', `${fmt(d.collected)} L`, { note: d.sold ? `Excludes ${fmt(d.sold)} L sold` : '' })}
-    ${tile('Distributed to dozers', `${fmt(d.distributed)} L`)}
+    ${tile('Confirmed supply to dozers', `${fmt(d.distributed)} L`)}
+    ${tile('Drilled to ground stock', `${fmt(d.drilled || 0)} L`)}
+    ${tile('Tank losses', `${fmt(d.tankLoss || 0)} L`)}
+    ${tile('Maintenance fuel', `${fmt(d.maintenanceFuel || 0)} L`)}
     ${tile('Other site use', `${fmt(d.otherUse || 0)} L`)}
-    ${tile('Used (standard)', `${fmt(d.used)} L`, { note: money(d.usedCost) })}
+    ${tile('Reported operation use', `${fmt(d.used)} L`, { note: money(d.usedCost) })}
   </div>
   <div class="table-wrap"><table>
-    <thead><tr>${th('Dozer')}${th('Distributed (L)', 1)}${th('Used (L)', 1)}${th('Litres per ha', 1)}</tr></thead>
+    <thead><tr>${th('Dozer')}${th('Supplied (L)', 1)}${th('Transfer in (L)', 1)}${th('Drilled / transfer out (L)', 1)}${th('Loss (L)', 1)}${th('Maintenance (L)', 1)}${th('Reported use (L)', 1)}${th('Litres per ha', 1)}</tr></thead>
     <tbody>
-${rows || '      <tr><td colspan="4">No diesel records in this period.</td></tr>'}
+${rows || '      <tr><td colspan="8">No diesel records in this period.</td></tr>'}
     </tbody>
   </table></div>
 </section>`);
