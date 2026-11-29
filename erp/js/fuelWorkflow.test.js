@@ -7,16 +7,16 @@ test('target hours, reserve and overtime use established consumption rates',()=>
  assert.equal(fuelRequirement({hours:4,reserve:0,closing:120}),0);
  assert.throws(()=>fuelRequirement({hours:-1}));
 });
-test('late costs affect service date, approved amount replaces estimate and payment is not another cost',()=>{
+test('incurred costs stay on service date independently of approval or payment',()=>{
  const r={kind:'Cost',project:'Site A',status:'Submitted',data:{incurredDate:'2026-11-10',category:'Worker transport',amount:50000},events:[]};
  assert.equal(workflowCosts([r],'Site A','2026-11-10','2026-11-10').workerTransport,50000);
  assert.equal(workflowCosts([r],'Site A','2026-11-10','2026-11-10').provisional,50000);
  r.status='Approved';r.data.approvedAmount=40000;r.events=[{type:'payment',amount:10000,date:'2026-11-12'}];
- assert.equal(workflowCosts([r],'Site A','2026-11-10','2026-11-10').workerTransport,40000);
+ assert.equal(workflowCosts([r],'Site A','2026-11-10','2026-11-10').workerTransport,50000);
  assert.equal(workflowCosts([r],'Site A','2026-11-12','2026-11-12').workerTransport,0);
  assert.equal(workflowOutstanding(r),30000);
  assert.equal(workflowCosts([r],'Site B','2026-11-10','2026-11-10').workerTransport,0);
- r.status='Rejected';assert.equal(workflowCosts([r],'Site A','2026-11-10','2026-11-10').workerTransport,0);
+ r.status='Rejected';assert.equal(workflowCosts([r],'Site A','2026-11-10','2026-11-10').workerTransport,50000);
 });
 test('collections create debt, only nonproduction usage adds fuel cost, partial payments reduce debt',()=>{
  const r={kind:'Fuel',project:'Site A',status:'Collected',data:{lines:[{id:'a',product:'Diesel'},{id:'b',product:'PMS'},{id:'c',product:'Oil'}]},events:[
