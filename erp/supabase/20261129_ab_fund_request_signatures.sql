@@ -202,6 +202,45 @@ drop trigger if exists guard_signed_request_items on public.fund_request_items;
 create trigger guard_signed_request_items before insert or update or delete on public.fund_request_items
  for each row execute function public.lock_signed_fund_request_items();
 
+-- Enforce the same rules even through older SECURITY DEFINER save functions.
+create or replace function public.guard_signed_request_payment_rows() returns trigger
+language plpgsql security definer set search_path=public as $
+declare r fund_requests; s fund_request_signatures; paid numeric;
+begin
+ if auth.uid() is null then
+  if tg_op='DELETE' then return old; end if; return new;
+ end if;
+ if tg_op<>'INSERT' then raise exception 'Payment history is immutable; use a documented correction'; end if;
+ if coalesce(current_employee_tier(),'') not in ('Admin','Accounts') then raise exception 'Accounts access required'; end if;
+ select * into r from fund_requests where id=new.request_id for update;
+ select * into s from fund_request_signatures where request_id=new.request_id for update;
+ if not found or r.status not in ('Approved','Partially Approved') or s.a_status in ('Held','Rejected')
+  or (s.b_status not in ('Recommended','Legacy') and s.a_status<>'Approved')
+  or s.signed_hash is distinct from fund_request_content_hash(new.request_id) then
+  raise exception 'Payment blocked: current B recommendation or A approval required, with no CEO hold'; end if;
+ select s.baseline_paid+coalesce(sum(amount),0) into paid from fund_request_payments where request_id=new.request_id;
+ if new.amount is null or new.amount<=0 or new.amount>s.authorized_amount-paid or new.date is null or nullif(trim(new.reference),'') is null then
+  raise exception 'Valid payment details within the remaining authorized balance are required'; end if;
+ return new;
+end $;
+create or replace function public.sync_signed_request_payment() returns trigger
+language plpgsql security definer set search_path=public as $
+declare paid numeric; s fund_request_signatures;
+begin
+ if auth.uid() is null then return new; end if;
+ select * into s from fund_request_signatures where request_id=new.request_id;
+ select s.baseline_paid+coalesce(sum(amount),0) into paid from fund_request_payments where request_id=new.request_id;
+ update fund_requests set paid_amount=paid,paid_at=new.date,payment_reference=new.reference,
+  status=case when paid>=s.authorized_amount then 'Paid' else status end where id=new.request_id;
+ return new;
+end $;
+drop trigger if exists guard_signed_payment_rows on public.fund_request_payments;
+create trigger guard_signed_payment_rows before insert or update or delete on public.fund_request_payments
+ for each row execute function public.guard_signed_request_payment_rows();
+drop trigger if exists sync_signed_payment on public.fund_request_payments;
+create trigger sync_signed_payment after insert on public.fund_request_payments
+ for each row execute function public.sync_signed_request_payment();
+
 -- Browser callers can only record a payment through the atomic, locked RPC below.
 revoke insert,update,delete on public.fund_request_payments from authenticated,anon;
 create or replace function public.record_signed_fund_request_payment(
@@ -231,8 +270,6 @@ begin
  if p_amount>s.authorized_amount-paid then raise exception 'Payment exceeds the remaining authorized balance'; end if;
  insert into fund_request_payments(id,request_id,date,amount,reference,notes)
  values(pid,p_id,p_date,p_amount,trim(p_reference),'Recorded against A/B payment authorization') returning * into existing;
- update fund_requests set paid_amount=paid+p_amount,paid_at=p_date,payment_reference=trim(p_reference),
-  status=case when paid+p_amount>=s.authorized_amount then 'Paid' else r.status end where id=p_id;
  return to_jsonb(existing);
 end $$;
 revoke all on function public.decide_fund_request_signature(text,text,numeric,text,text,bigint) from public,anon;
