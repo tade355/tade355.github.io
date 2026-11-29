@@ -204,7 +204,7 @@ create trigger guard_signed_request_items before insert or update or delete on p
 
 -- Enforce the same rules even through older SECURITY DEFINER save functions.
 create or replace function public.guard_signed_request_payment_rows() returns trigger
-language plpgsql security definer set search_path=public as $
+language plpgsql security definer set search_path=public as $$
 declare r fund_requests; s fund_request_signatures; paid numeric;
 begin
  if auth.uid() is null then
@@ -222,9 +222,9 @@ begin
  if new.amount is null or new.amount<=0 or new.amount>s.authorized_amount-paid or new.date is null or nullif(trim(new.reference),'') is null then
   raise exception 'Valid payment details within the remaining authorized balance are required'; end if;
  return new;
-end $;
+end $$;
 create or replace function public.sync_signed_request_payment() returns trigger
-language plpgsql security definer set search_path=public as $
+language plpgsql security definer set search_path=public as $$
 declare paid numeric; s fund_request_signatures;
 begin
  if auth.uid() is null then return new; end if;
@@ -233,7 +233,7 @@ begin
  update fund_requests set paid_amount=paid,paid_at=new.date,payment_reference=new.reference,
   status=case when paid>=s.authorized_amount then 'Paid' else status end where id=new.request_id;
  return new;
-end $;
+end $$;
 drop trigger if exists guard_signed_payment_rows on public.fund_request_payments;
 create trigger guard_signed_payment_rows before insert or update or delete on public.fund_request_payments
  for each row execute function public.guard_signed_request_payment_rows();
