@@ -1,3 +1,4 @@
+import { loadSignatureStates, signatureSummary, decideSignature } from '../fundSignatures.js';
 import { selectableProjects, selectableEmployees, selectableMachines } from '../selectionOptions.js';
 import { requestSubmissionDate } from '../dateUtils.js';
 import { store } from '../store.js';
@@ -452,7 +453,10 @@ function renderRequestsTab(container, onRefresh = () => {}) {
     return request.items.reduce((sum, it) => sum + it.amount, 0);
   }
 
-  function refresh() {
+  let signatures;
+  let signatureError='';
+  async function refresh() {
+    try { signatures=await loadSignatureStates(); signatureError=''; } catch(error){ signatures=undefined;signatureError=error.message; }
     onRefresh();
     const allRows = filterFundRequests(store.get('fundRequests')).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id, undefined, { numeric: true }));
     let rows = allRows.filter((r) => requestView === 'active' ? r.status === 'Pending' : r.status !== 'Pending');
@@ -475,6 +479,7 @@ function renderRequestsTab(container, onRefresh = () => {}) {
       columns: [
         { key: 'submittedDate', label: 'Date', render: (r) => formatDate(requestSubmissionDate(r)), sortValue: requestSubmissionDate },
         { key: 'status', label: 'Status', render: (r) => statusPill(r.status) },
+        { key: 'signatures', label: 'A/B and payment', wrap:true, render:r=>signatureError ? 'Signature status unavailable' : signatures ? signatureSummary(r,signatures.get(r.id)) : 'A/B setup pending' },
         { key: 'total', label: 'Amount', render: (r) => formatCurrency(totalOf(r)) },
         { key: 'submittedBy', label: 'Submitted By', render: (r) => employeeName(r.submittedBy) },
         {
@@ -485,7 +490,16 @@ function renderRequestsTab(container, onRefresh = () => {}) {
               submittedByName: employeeName(r.submittedBy),
               approvedByName: r.approvedBy ? employeeName(r.approvedBy) : '',
             }),
-            onEdit: () => openRequestForm(r, refresh),
+            onEdit: async () => {
+              if(signatureError){window.alert('Refresh signature status before editing.');return;}
+              if(signatures && r.status!=='Pending'){
+                if(r.status==='Paid'||Number(r.paidAmount||0)>0){window.alert('Payments exist. A documented correction is required; paid history cannot be erased.');return;}
+                try { if(!await decideSignature(r,signatures.get(r.id),'reopen'))return;
+                  await refresh();openRequestForm(store.find('fundRequests',r.id),refresh);
+                } catch(error){window.alert(error.message);}return;
+              }
+              openRequestForm(r, refresh);
+            },
             onDelete: async () => {
               if (!confirmDelete(`Fund request from ${employeeName(r.submittedBy)}`)) return;
               try {
