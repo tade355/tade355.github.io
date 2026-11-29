@@ -22,7 +22,8 @@ export const onDashboardBasis = (date) => !!date && date >= DASHBOARD_BASIS_FROM
 // Apply each distribution's project transport rate on its own date.
 export function dieselLogisticsBasis(distributions, ownershipByName) {
   return distributions
-    .filter((d) => onDashboardBasis(d.date) && ownershipByName.get(d.equipment) !== 'Partnership')
+    .filter((d) => onDashboardBasis(d.date) && (d.purpose || 'Dozer') === 'Dozer'
+      && !/not tank fuel|maintenance diesel/i.test(d.notes || '') && ownershipByName.get(d.equipment) !== 'Partnership')
     .reduce((sum, d) => sum + dieselLogisticsCost(d.litres, d.project, d.date), 0);
 }
 
