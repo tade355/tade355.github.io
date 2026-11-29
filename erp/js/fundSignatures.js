@@ -16,7 +16,7 @@ const person = id => store.find('employees',id)?.name || id || '';
 export function signatureSummary(request, signature) {
   if (!signature) return el('p',{},'A/B signatures are not yet activated.');
   return el('div',{class:'signature-summary'},[
-    el('p',{},'B · '+signature.b_status+(signature.b_by ? ' · '+person(signature.b_by)+' · '+when(signature.b_at) : '')),
+    el('p',{},(signature.b_status==='Legacy'?'Historical authorization · ':'B · ')+signature.b_status+(signature.b_by ? ' · '+person(signature.b_by)+' · '+when(signature.b_at) : '')),
     el('p',{},'A · '+signature.a_status+(signature.a_by ? ' · '+person(signature.a_by)+' · '+when(signature.a_at) : '')),
     el('p',{},'Payment · '+paymentAuthorization(request,signature).reason+' · Paid '+formatCurrency(request.paidAmount||0)),
     signature.note ? el('p',{},'Decision note: '+signature.note) : null,
