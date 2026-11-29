@@ -99,6 +99,57 @@ function renderUserBadge() {
   ]));
 }
 
+
+function initTrialReminder() {
+  const user = getCurrentUser();
+  if (!user || !['Admin', 'Accounts'].includes(getCurrentTier())) return;
+  const expiry = '2026-12-05';
+  const interval = 4 * 60 * 60 * 1000;
+  const key = 'emagrims_trial_notice_' + user.id + '_' + expiry;
+  let lastShown = 0;
+  try { lastShown = Number(localStorage.getItem(key)) || 0; } catch (_) {}
+  let active = null;
+  const banner = el('button', { type: 'button', class: 'backup-warning' });
+  banner.style.cssText = 'display:block;width:100%;text-align:left;padding:12px 16px;margin:0 0 12px;border:1px solid #d8a444;border-radius:10px;cursor:pointer;color:#664500;background:#fff6df;';
+  viewContainer.before(banner);
+  function text() {
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    return today > expiry
+      ? { title: 'ERP trial period has ended', message: 'The ERP trial period ended on 5 December 2026. Please contact the developer to arrange activation and continued support.' }
+      : { title: 'ERP trial ends 5 December 2026', message: 'Your ERP trial period ends on 5 December 2026. Please contact the developer to arrange activation and continued support.' };
+  }
+  function show(manual = false) {
+    if (!document.hasFocus() || document.hidden || active) return;
+    const info = text();
+    banner.textContent = info.title + ' — View notice';
+    if (!manual && Date.now() - lastShown < interval) return;
+    // Wait until an open entry form has closed rather than interrupting typing.
+    if (document.querySelector('.modal.open, dialog[open]')) return;
+    const dialog = el('dialog', { 'aria-labelledby': 'trial-notice-title', 'aria-describedby': 'trial-notice-message' });
+    dialog.style.cssText = 'max-width:460px;width:calc(100% - 40px);padding:24px;border:1px solid #bdd5c5;border-radius:14px;color:#163c27;background:#fff;box-shadow:0 16px 48px #0003;';
+    const dismiss = el('button', { type: 'button', class: 'btn btn-primary' }, 'Continue to ERP');
+    dialog.append(
+      el('h2', { id: 'trial-notice-title' }, info.title),
+      el('p', { id: 'trial-notice-message' }, info.message),
+      dismiss,
+    );
+    active = dialog;
+    dismiss.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => { active = null; dialog.remove(); });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    dismiss.focus();
+    lastShown = Date.now();
+    try { localStorage.setItem(key, String(lastShown)); } catch (_) {}
+  }
+  banner.textContent = text().title + ' — View notice';
+  banner.addEventListener('click', () => show(true));
+  setTimeout(() => show(), 1800);
+  setInterval(() => show(), 60 * 1000);
+}
+
 function initApp() {
   setNavigationUser(getCurrentUser()?.id);
   const healthBanner = el('div', { role: 'alert', class: 'backup-warning' });
@@ -117,6 +168,7 @@ function initApp() {
   window.addEventListener('erp-data-health', showHealth);
   showHealth();
   renderUserBadge();
+  initTrialReminder();
   startUsageMonitor(getCurrentUser());
   initNotificationCenter(document.getElementById('notificationBell'));
   initPushOptIn();
