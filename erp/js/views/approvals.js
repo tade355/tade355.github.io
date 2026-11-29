@@ -74,11 +74,12 @@ function daysBetween(start, end) {
   return Math.max(0, Math.round(ms / 86400000) + 1);
 }
 
-function decisionButtons({ onPrint, onApprove, onReject }) {
+function decisionButtons({ onPrint, onApprove, onReject, onEdit }) {
   return el('div', { class: 'row-actions' }, [
     onPrint ? el('button', { class: 'icon-btn', type: 'button', title: 'Print', onClick: onPrint }, [ico('printer')]) : null,
     el('button', { class: 'btn btn-primary btn-sm', type: 'button', onClick: onApprove }, 'Approve'),
     el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: onReject }, 'Reject'),
+    onEdit ? el('button', {class:'btn btn-ghost btn-sm',type:'button',onClick:onEdit},'Edit') : null,
   ]);
 }
 
@@ -97,6 +98,13 @@ export function renderApprovals(container, onRefresh = () => {}) {
   signatureView.addEventListener('change',refresh);
   const tableContainer = el('div');
   container.appendChild(tableContainer);
+
+  async function editRequest(record) {
+    try {
+      const { editFundRequestForApproval } = await import('./fundRequests.js');
+      await editFundRequestForApproval(record.id, refresh);
+    } catch(error) { window.alert(error.message || 'Could not open the request form.'); }
+  }
 
   async function decide(row, newStatus) {
     if (newStatus === 'Rejected' && !window.confirm(`Reject this ${row.type.toLowerCase()}?`)) return;
@@ -222,7 +230,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
             } catch(error){window.alert(error.message||'Could not send clarification.');}
           }},'Ask for clarification') : null,
           r.collection === 'fundRequests' && signatures ? signatureSummary(r.record,signatures.get(r.record.id)) : null,
-          r.collection === 'fundRequests' && signatures ? signatureActions(r.record,signatures.get(r.record.id),refresh) : decisionButtons({ onApprove: () => decide(r, 'Approved'), onReject: () => decide(r, 'Rejected') }),
+          r.collection === 'fundRequests' && signatures ? signatureActions(r.record,signatures.get(r.record.id),refresh,()=>editRequest(r.record)) : decisionButtons({ onApprove: () => decide(r, 'Approved'), onReject: () => decide(r, 'Rejected'), onEdit:r.collection==='fundRequests' && canDecideFundRequests() ? ()=>editRequest(r.record) : null }),
         ]);
       }));
       if (!visible.length) cards.appendChild(el('p', {}, 'No requests awaiting your decision.'));
