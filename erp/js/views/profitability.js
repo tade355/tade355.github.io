@@ -1,5 +1,5 @@
 import { workflowCosts } from '../fuelWorkflow.js';
-import { ordinaryProjectLogistics, isLowbedCost } from '../projectLogistics.js';
+import { ordinaryProjectLogistics, isLowbedCost, isStaffOrDieselTransport } from '../projectLogistics.js';
 import { store } from '../store.js';
 import { formatCurrency, formatDate, el, dateInRange, invoiceTotal, ico } from '../utils.js';
 import { weekOf, isSunday } from '../dateUtils.js';
@@ -239,11 +239,10 @@ export function computeProjectStats(project, from, to) {
   const supervisorSundayAllowance = supervisorSundayAllowanceBasis(operations, store.get('operations').filter((o) => o.siteName === project));
   const dozerByOwnership = dozerCostByOwnership(operations);
 
-  const logisticsCost = legacyExpenses.filter((e) => e.category === 'Logistics' && !isLowbedCost(e)).reduce((sum, e) => sum + e.amount, 0)
-    + legacyRequests.filter((r) => r.costHead === 'Logistics' && !isLowbedCost(r)).reduce((sum, r) => sum + fundRequestTotal(r), 0)
+  const logisticsCost = legacyExpenses.filter((e) => e.category === 'Logistics' && isStaffOrDieselTransport(e)).reduce((sum, e) => sum + e.amount, 0)
+    + legacyRequests.filter((r) => r.costHead === 'Logistics' && isStaffOrDieselTransport(r)).reduce((sum, r) => sum + fundRequestTotal(r), 0)
     + commercialBikeLogisticsForRows(operations)
-    + tacomaLogisticsForRows(project, from, to, operations)
-    + dieselLogistics + actualTransport.operator + actualTransport.diesel + ordinaryLogistics.total + workflow.dieselTransport + workflow.workerTransport;
+    + dieselLogistics + actualTransport.operator + actualTransport.diesel + ordinaryLogistics.operator + ordinaryLogistics.diesel + workflow.dieselTransport + workflow.workerTransport;
   // Fuel-category expenses/fund requests are excluded here since Diesel Cost above is already
   // derived from actual litres consumed (Daily Operations) x the diesel unit price - counting
   // the fuel purchase too would double-count the same fuel spend. Loan Repayment / Profit
