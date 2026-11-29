@@ -114,7 +114,20 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
   const isSold = (c) => /sold to/i.test(c.notes || '');
   const supplies = dist.filter(d => (d.purpose || 'Dozer') === 'Dozer' && !!d.equipment);
   const maintenance = dist.filter(d => maintenanceFuelDetails(d));
-  const losses = dist.filter(d => isTankLoss(d));
+  const recordedLosses = dist.filter(d => isTankLoss(d));
+  // Earlier verified corrections were recorded on the operation, before the
+  // Tank Loss form existed. Expose only explicitly marked one-time deductions.
+  // These are reporting rows only: never write or apply the deduction again.
+  const legacyLosses = ops.filter(row =>
+    /\[TANK-LOSS-[^\]]+\]/.test(String(row.notes || '')) &&
+    /deducted once/i.test(String(row.notes || '')) &&
+    row.openingDiesel != null && row.closingDiesel != null)
+    .map(row => ({ id: row.id, date: row.date, project: row.siteName, equipment: row.equipment,
+      purpose: 'Tank Drill', litres: Math.round((Number(row.openingDiesel) - Number(row.fuelUsed || 0) - Number(row.closingDiesel)) * 100) / 100,
+      notes: '[TANK LOSS] Previously deducted in report ' + row.id + ': ' + row.notes }))
+    .filter(row => row.litres > 0 && !recordedLosses.some(saved =>
+      saved.equipment === row.equipment && saved.date === row.date));
+  const losses = [...recordedLosses, ...legacyLosses];
   const drilling = dist.filter(d => d.purpose === 'Tank Drill' && !isTankLoss(d) && !maintenanceFuelDetails(d));
   const transfers = dist.filter(d => d.purpose === 'Tank Transfer');
   const dieselDozers = [...new Set([...transfers.map(d => d.recipient), ...dist.map((d) => d.equipment), ...ops.map((o) => o.equipment)].filter(Boolean))].sort();
@@ -128,9 +141,9 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
     otherUse: sum(dist.filter(d => !['Dozer', 'Tank Drill', 'Tank Transfer'].includes(d.purpose || 'Dozer')), d => d.litres),
     used: sum(ops, (o) => o.fuelUsed),
     usedCost: sum(ops, (o) => (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date)),
-    daily: [...new Set([...colls.map(row => row.date), ...dist.map(row => row.date)])].sort().map(date => {
+    daily: [...new Set([...colls.map(row => row.date), ...dist.map(row => row.date), ...legacyLosses.map(row => row.date)])].sort().map(date => {
       const dailyCollections = colls.filter(row => row.date === date && !isSold(row));
-      const dailyDistributions = dist.filter(row => row.date === date &&
+      const dailyDistributions = [...dist, ...legacyLosses].filter(row => row.date === date &&
         !(Number(row.litres) === 0 && /^\[Superseded:/i.test(String(row.notes || ''))));
       return {
         date,
