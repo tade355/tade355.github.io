@@ -1,4 +1,4 @@
-import { loadSignatureStates, signatureSummary, decideSignature } from '../fundSignatures.js';
+import { loadSignatureStates, signatureSummary, decideSignature, canEditRequestBeforeApproval } from '../fundSignatures.js';
 import { selectableProjects, selectableEmployees, selectableMachines } from '../selectionOptions.js';
 import { requestSubmissionDate } from '../dateUtils.js';
 import { store } from '../store.js';
@@ -69,7 +69,7 @@ function buildItemRow(item, onChange, dozerNames) {
   const unit = el('input', { type: 'text', class: 'li-unit', placeholder: 'Unit (keg, item, day)' });
   unit.value = item.unit || '';
   const rate = el('input', { type: 'number', class: 'li-rate', min: 0, step: '0.01', placeholder: 'Rate' });
-  rate.value = item.rate ?? item.amount ?? '';
+  rate.value = item.rate ?? (Number(item.quantity ?? 1) > 0 && item.amount != null ? Number(item.amount) / Number(item.quantity ?? 1) : item.amount ?? '');
   const amount = el('input', { type: 'number', class: 'li-amount', min: 0, placeholder: 'Amount', readOnly: true });
   amount.value = (Number(quantity.value) || 0) * (Number(rate.value) || 0);
   const removeBtn = el('button', { type: 'button', class: 'btn btn-ghost', title: 'Remove item' }, 'Remove item');
@@ -86,6 +86,25 @@ function buildItemRow(item, onChange, dozerNames) {
   recalculate();
   removeBtn.addEventListener('click', () => { row.remove(); onChange(); });
   return row;
+}
+
+export async function editFundRequestForApproval(id, onSaved = () => {}) {
+  if (!canDecideFundRequests()) throw new Error('Only Olumide and Gideon can edit requests from Approvals.');
+  await store.refreshCollection('fundRequests');
+  let record = store.find('fundRequests', id);
+  const signatures = await loadSignatureStates();
+  const signature = signatures?.get(id);
+  if (!canEditRequestBeforeApproval(record, signature, getCurrentUserId())) {
+    throw new Error(record?.status === 'Paid' || Number(record?.paidAmount || 0) > 0
+      ? 'Payments exist. Use a documented correction to preserve the payment history.'
+      : 'This request cannot be edited at its current approval stage.');
+  }
+  if (record.status !== 'Pending') {
+    if (!signature) throw new Error('Refresh signature status before editing this request.');
+    if (!await decideSignature(record, signature, 'reopen')) return;
+    record = store.find('fundRequests', id);
+  }
+  openRequestForm(record, onSaved);
 }
 
 function openRequestForm(record, onSaved) {
@@ -142,8 +161,9 @@ function openRequestForm(record, onSaved) {
       ]);
       const costHeadField = selectField('costHead', 'Request category *', costHeadOptions(), record?.costHead);
       const dozers = selectableMachines(store.get('inventory')).filter(item => item.category === 'Heavy Equipment');
-      const dozerNames = dozers.map((item) => item.name);
       const recordedDozers = String(record?.equipment || '').split(',').map((name) => name.trim()).filter(Boolean);
+      const itemDozers = (record?.items || []).map(item => /^\[([^\]]+)\]/.exec(item.description || '')?.[1]).filter(Boolean);
+      const dozerNames = [...new Set([...dozers.map((item) => item.name), ...recordedDozers, ...itemDozers])];
       const selectedDozers = new Set(recordedDozers);
       const equipmentChoices = el('div', { class: 'request-dozer-choices' }, dozerNames.map((name) => {
         const checkbox = el('input', { type: 'checkbox', value: name });
@@ -156,14 +176,9 @@ function openRequestForm(record, onSaved) {
       }));
       const equipmentField = el('div', { class: 'field' }, [
         el('span', { class: 'field-label' }, 'Dozers involved (optional)'),
-        el('small', {}, 'Select the dozers sharing transport or workmanship. Assign parts to a specific dozer below.'),
+        el('small', {}, 'Select any dozers involved. Allocate each item to a dozer or share its cost below.'),
         equipmentChoices,
       ]);
-      const updateEquipmentVisibility = () => {
-        equipmentField.hidden = costHeadField.querySelector('select').value !== 'Maintenance';
-      };
-      costHeadField.querySelector('select').addEventListener('change', updateEquipmentVisibility);
-      updateEquipmentVisibility();
       const descriptionInput = el('textarea', { name: 'description', rows: 2 });
       descriptionInput.value = record?.description || '';
       const descriptionField = el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Description'), descriptionInput]);
@@ -259,15 +274,14 @@ function openRequestForm(record, onSaved) {
         if (!accountNameField.querySelector('input').value.trim() || !accountNumberField.querySelector('input').value.trim() || !bankField.querySelector('input').value.trim()) { window.alert('Enter the recipient account name, number and bank.'); return; }
         if (items.some((item) => !item.description.trim())) { window.alert('Give each item a name or description.'); return; }
         if (items.some((item) => item.quantity <= 0 || item.rate < 0)) { window.alert('Each line needs a quantity and a valid rate.'); return; }
-        const maintenance = costHeadField.querySelector('select').value === 'Maintenance';
-        if (maintenance && items.some((item) => item.allocation === '__shared__') && selectedDozers.size < 2) {
+        if (items.some((item) => item.allocation === '__shared__') && selectedDozers.size < 2) {
           window.alert('Select at least two dozers to share transport or workmanship costs.'); return;
         }
         // Keep one fund request and its original total. Split shared charges
         // into dozer-labelled item rows so every machine has an auditable cost.
         const allocatedItems = items.flatMap((item) => {
           const { allocation, ...base } = item;
-          if (!maintenance || !allocation) return [base];
+          if (!allocation) return [base];
           if (allocation !== '__shared__') return [{ ...base, description: `[${allocation}] ${item.description}` }];
           const names = [...selectedDozers];
           const totalKobo = Math.round(item.amount * 100);
@@ -308,7 +322,7 @@ function openRequestForm(record, onSaved) {
           submittedBy: submittedByField.querySelector('select').value,
           concernedStaff: [...selectedStaff],
           costHead: costHeadField.querySelector('select').value,
-          equipment: maintenance ? [...new Set([...selectedDozers, ...items.map((item) => item.allocation).filter((value) => value && value !== '__shared__')])].join(', ') || null : null,
+          equipment: [...new Set([...selectedDozers, ...items.map((item) => item.allocation).filter((value) => value && value !== '__shared__')])].join(', ') || null,
           description: descriptionInput.value,
           items: allocatedItems,
           status: newStatus,
@@ -491,6 +505,10 @@ function renderRequestsTab(container, onRefresh = () => {}) {
               approvedByName: r.approvedBy ? employeeName(r.approvedBy) : '',
             }),
             onEdit: async () => {
+              if(canDecideFundRequests()){
+                try { await editFundRequestForApproval(r.id,refresh); } catch(error){ window.alert(error.message); }
+                return;
+              }
               if(signatureError){window.alert('Refresh signature status before editing.');return;}
               if(signatures && r.status!=='Pending'){
                 if(r.status==='Paid'||Number(r.paidAmount||0)>0){window.alert('Payments exist. A documented correction is required; paid history cannot be erased.');return;}
