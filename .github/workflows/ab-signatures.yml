@@ -1,0 +1,48 @@
+name: A B authorization integration
+on:
+  push:
+    branches: [feat/ab-signatures-20261129]
+  pull_request:
+    paths:
+      - 'erp/js/fundSignature*'
+      - 'erp/js/views/approvals.js'
+      - 'erp/js/views/requestPayments.js'
+      - 'erp/supabase/20261129_ab_fund_request_signatures.sql'
+      - 'tools/ab-signatures/**'
+      - '.github/workflows/ab-signatures.yml'
+jobs:
+  database-and-client:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: signatures_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: signatures_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - name: Check changed module syntax
+        run: |
+          node --check erp/js/fundSignatures.js
+          node --check erp/js/views/approvals.js
+          node --check erp/js/views/requestPayments.js
+          node --check erp/js/views/fundRequests.js
+      - name: Exercise A B workflow in disposable Postgres
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tools/ab-signatures/fixture.sql
+          psql -v ON_ERROR_STOP=1 -f erp/supabase/20261129_ab_fund_request_signatures.sql
+          psql -v ON_ERROR_STOP=1 -f tools/ab-signatures/assertions.sql
