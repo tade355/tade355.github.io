@@ -54,7 +54,7 @@ export function renderRequestPayments(container) {
       return el('article',{class:'approval-request-card'},[
         el('strong',{},r.id+' · '+(r.project||'No project')),
         el('h3',{},formatCurrency(due)+' to pay'),
-        el('p', {}, r.queueApprovedAt ? 'Approved ' + approvalDateText(r.queueApprovedAt) + ' WAT' : 'Approval date unavailable'),
+        el('p', {}, r.queueApprovedAt ? 'Authorized ' + approvalDateText(r.queueApprovedAt) + ' WAT' : 'Approval date unavailable'),
         el('p', {}, 'Submitted ' + formatDate(requestSubmissionDate(r))),
         el('p', {}, 'Category: ' + (r.costHead || 'Not categorized') + (r.equipment ? ' · Dozer: ' + r.equipment : '')),
         el('p',{},r.description||'Fund request'),
@@ -62,7 +62,7 @@ export function renderRequestPayments(container) {
         el('p',{},(recipient.accountName||'Missing account name')+' · '+(recipient.bankName||'Missing bank')+' · '+(recipient.accountNumber||'Missing account number')),
         r.approvalNote?el('p',{},'Approval note: '+r.approvalNote):null,
         signatures ? signatureSummary(r,signatures.get(r.id)) : null,
-        paymentCard(r),
+        paymentCard(signatures && !paymentAuthorization(r,signatures.get(r.id)).allowed ? {...r,status:'Held'} : r),
         el('details',{},[el('summary',{},'Items'),...(r.items||[]).map(i=>el('p',{},i.description+' — '+formatCurrency(i.amount)))]),
         el('button',{type:'button',class:'btn btn-primary',disabled:!!signatureError || signatures && !paymentAuthorization(r,signatures.get(r.id)).allowed,onClick:()=>{
           const token=crypto.randomUUID();
