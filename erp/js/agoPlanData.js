@@ -25,15 +25,16 @@ export function targetOpeningFor({ targetHours = DEFAULTS.targetHours, litresPer
   return round1(first * litresPerHour + rest * afterHoursRate + reserve);
 }
 
-// Everything the planner needs for one site, as at the end of `closingDate`.
-export function planDefaults(ctx, project, closingDate, since = DASHBOARD_BASIS_FROM) {
+// Balances come from closingDate; eligibility and suggested machines come from planDate.
+export function planDefaults(ctx, project, closingDate, since = DASHBOARD_BASIS_FROM, planDate = addDays(closingDate, 1)) {
   const dash = buildDailyDashboard({ ...ctx, project, date: closingDate, since: since > closingDate ? closingDate : since });
+  const availability = planDate === closingDate ? dash : buildDailyDashboard({ ...ctx, project, date: planDate, since: since > planDate ? planDate : since });
   const rowBy = new Map(dash.diesel.rows.map((r) => [r.equipment, r]));
-  const activeDefault = new Set(dash.diesel.fuelingRequest.map((r) => r.equipment));
+  const activeDefault = new Set(availability.diesel.fuelingRequest.map((r) => r.equipment));
   const siteOps = ctx.operations.filter((o) => o.siteName === project);
-  const names = dash.diesel.fuelingChoices.map((row) => row.equipment);
+  const names = availability.diesel.fuelingChoices.map((row) => row.equipment);
   const operatorOf = (name) => {
-    const last = siteOps.filter((o) => o.equipment === name && o.operatorId).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    const last = siteOps.filter((o) => o.equipment === name && o.operatorId && o.date <= planDate).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     return last ? ctx.employees.find((e) => e.id === last.operatorId)?.name || null : null;
   };
   const dozers = names.map((name) => {
