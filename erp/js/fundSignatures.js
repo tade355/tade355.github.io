@@ -2,8 +2,8 @@ import { supabase } from './supabaseClient.js';
 import { store } from './store.js';
 import { getCurrentUserId } from './session.js';
 import { el, formatCurrency } from './utils.js';
-import { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval } from './fundSignatureRules.js';
-export { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval };
+import { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval, canRejectFundRequestAsCOO } from './fundSignatureRules.js';
+export { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval, canRejectFundRequestAsCOO };
 
 const missing = error => ['PGRST202','42883'].includes(error?.code);
 export async function loadSignatureStates() {
@@ -27,15 +27,16 @@ export async function decideSignature(request, signature, action) {
     throw new Error('This request changed. Refresh and review its current details first.');
   }
   let amount = signature.authorized_amount ?? (request.items||[]).reduce((sum,i)=>sum+Number(i.amount||0),0);
-  if (['recommend','approve'].includes(action) && request.status === 'Pending') {
+  if (['recommend','approve'].includes(action) && (request.status === 'Pending' || (request.status==='Rejected' && signature.b_status==='Rejected' && action==='approve'))) {
     const typed=window.prompt('Requested '+formatCurrency(amount)+'\nAmount '+(action==='recommend'?'recommended':'approved')+' for payment:',String(amount));
     if(typed===null)return false;
     amount=Number(typed);
     if(!Number.isFinite(amount)||amount<=0)throw new Error('Enter a positive amount.');
   }
-  const note=window.prompt(['hold','reject','reopen'].includes(action)?'Reason (required):':'Decision note (optional):','');
+  const requiresReason=['hold','reject','reject_b','reopen'].includes(action) || (action==='approve' && request.status==='Rejected' && signature.b_status==='Rejected');
+  const note=window.prompt(requiresReason?'Reason (required):':'Decision note (optional):','');
   if(note===null)return false;
-  if(['hold','reject','reopen'].includes(action)&&!note.trim())throw new Error('A reason is required.');
+  if(requiresReason&&!note.trim())throw new Error('A reason is required.');
   const {error}=await supabase.rpc('decide_fund_request_signature',{
     p_id:request.id,p_action:action,p_amount:amount,p_note:note.trim(),
     p_hash:signature.current_hash,p_revision:signature.revision,
@@ -52,8 +53,9 @@ export function signatureActions(request, signature, onRefresh, onEdit = null) {
     catch(error){window.alert(error.message);}finally{button.disabled=false;}
   }},label));
   if(actor==='EMP-26' && awaitingSignature(request,signature,actor))add('B · Recommend for payment','recommend',true);
+  if(canRejectFundRequestAsCOO(request,signature,actor))add('Reject','reject_b');
   if(actor==='EMP-28'){
-    if(signature?.a_status!=='Approved' && request.status!=='Rejected')add('A · Approve for payment','approve',true);
+    if(signature?.a_status!=='Approved' && (request.status!=='Rejected' || (signature?.b_status==='Rejected' && signature?.a_status==='Pending')))add(signature?.b_status==='Rejected' && request.status==='Rejected'?'A · Override rejection and approve':'A · Approve for payment','approve',true);
     if(signature?.a_status!=='Held')add('A · Hold further payment','hold');
     if(signature?.a_status!=='Rejected')add('A · Cancel authorization','reject');
   }
