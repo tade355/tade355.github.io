@@ -142,8 +142,9 @@ export function dozerCostFor(o, ownership, hourlyRate) {
 
 // Machine Recovery: hours worked by Company-owned dozers × their hourly rate
 // (cost avoided by not renting). Deal ("Business") days are excluded.
+// Use the rental calculation so Company trekking remains free on both sides.
 export function machineRecoveredBasis(rows, ownershipByName, hourlyRateAsOf) {
   return rows
     .filter((o) => onDashboardBasis(o.date) && o.workType !== 'Business' && (ownershipByName.get(o.equipment) || 'Company') === 'Company')
-    .reduce((sum, o) => sum + (o.hoursWorked || 0) * hourlyRateAsOf(o.equipment, o.date), 0);
+    .reduce((sum, o) => sum + dozerCostFor(o, 'Company', hourlyRateAsOf(o.equipment, o.date)), 0);
 }
