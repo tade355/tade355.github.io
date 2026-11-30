@@ -109,3 +109,45 @@ test('the Excel planner has live formulas, totals and notes', async () => {
 });
 
 
+
+function availabilityDateContext() {
+  const project='Site A';
+  return {
+    today:'2026-11-30',
+    inventory:[{name:'EMG-006',category:'Heavy Equipment',ownership:'Company',fleetStatus:'Under Maintenance',currentProject:project}],
+    operations:[
+      {siteName:project,date:'2026-11-29',equipment:'EMG-006',operatorId:'OP-1',hoursWorked:8,fuelUsed:200,closingDiesel:80,operationType:'Phase 1',quantity:1},
+      {siteName:project,date:'2026-11-30',equipment:'EMG-006',operatorId:'OP-1',hoursWorked:2,fuelUsed:50,closingDiesel:930,operationType:'Phase 1',quantity:0.2},
+    ],
+    employees:[{id:'OP-1',name:'Test operator'}],
+    machineStatusReports:[
+      {date:'2026-11-27',project,lines:[{equipment:'EMG-006',status:'Breakdown'}]},
+      {date:'2026-11-30',project,lines:[{equipment:'EMG-006',status:'Active'}]},
+      {date:'2026-12-01',project,lines:[{equipment:'EMG-006',status:'Breakdown'}]},
+    ],
+    distributions:[
+      {project,date:'2026-11-29',equipment:'EMG-006',litres:280},
+      {project,date:'2026-11-30',equipment:'EMG-006',litres:900},
+    ],
+    dieselStockCounts:[{project,date:'2026-11-28',countedLitres:500}],
+    fundRequests:[],maintenanceLogs:[],fuelCreditCollections:[],
+    hourlyRateAsOf:()=>46250,dieselRateAsOf:()=>1900,projectRateAsOf:()=>({rate:845000}),operatorAllowanceForRows:()=>0,
+    statsFor:()=>({opsProfit:0,totalProfit:0,areaCleared:0,pmsCost:0,pmsUnexplained:0,supervisorSundayAllowance:0,dieselLogistics:0}),
+    stationBalance:0,
+  };
+}
+test('planner includes a machine reactivated on the plan date and retains earlier closing balances',()=>{
+  const defaults=planDefaults(availabilityDateContext(),'Site A','2026-11-29');
+  const machine=defaults.dozers.find(row=>row.name==='EMG-006');
+  assert.ok(machine,'30 November Active report must override the earlier breakdown for planning');
+  assert.equal(machine.active,true);
+  assert.equal(machine.closing,80,'use 29 November closing, not 30 November movements or reported closing');
+  assert.equal(machine.distributed,280,'distribution column remains on the closing date');
+  assert.equal(defaults.onGround,220,'site stock remains on the closing date');
+});
+test('changing the plan date applies status as of that date without leaking future reactivation',()=>{
+  const ctx=availabilityDateContext();
+  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-11-29').dozers.some(row=>row.name==='EMG-006'),false);
+  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-11-30').dozers.some(row=>row.name==='EMG-006'),true);
+  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-12-01').dozers.some(row=>row.name==='EMG-006'),false);
+});
