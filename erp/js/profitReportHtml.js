@@ -65,7 +65,7 @@ export function buildProfitReportHtml(r, { title = 'Operations Profitability Rep
   const siteName = /kangidi/i.test(r.project) ? 'Kangidi (Rex Forestry)' : r.project;
   const rangeText = r.from === r.to ? longDate(r.from) : `${longDate(r.from)} – ${longDate(r.to)}`;
   const nav = [['summary', 'Summary'], ['daily', 'Day by day'], ['trend', 'Trends'], ['dozers', 'Dozers'], ['operators', 'Operators'], ['supervisors', 'Supervisors'], ['flagged', 'Flagged days'], ['diesel', 'Diesel'], ['requests', 'Requests']]
-    .filter(([k]) => want.has(k)).map(([k, l]) => `  <a href="#${k}">${l}</a>`).join('\n');
+    .filter(([k]) => want.has(k)).map(([k, l]) => `  <a href="#${k}">${l}</a>`).join('\n') + '\n<a href="#clarifications">Clarifications</a>';
   const out = [];
 
   if (want.has('summary')) {
@@ -241,6 +241,18 @@ ${rows || '      <tr><td colspan="5">No requests in this period.</td></tr>'}
   </table></div>
 </section>`);
   }
+
+
+  out.push(`<section id="clarifications">
+  <h2>Clarifications and explanations</h2>
+  <p class="lead">Questions suggested by this report’s figures. These explanations use recorded data; items marked “Needs confirmation” remain open and do not change the underlying records.</p>
+  ${(r.clarifications || []).map(c => `<article style="margin:18px 0;padding:16px;border:1px solid #d0dfd6;border-radius:10px;break-inside:avoid">
+    <h3>${esc(c.question)}</h3>
+    <p><strong>${esc(c.status)}</strong></p>
+    <p>${esc(c.explanation)}</p>
+    ${c.check ? `<p><strong>To clarify:</strong> ${esc(c.check)}</p>` : ''}
+  </article>`).join('')}
+</section>`);
 
   return `<!doctype html>
 <html lang="en">

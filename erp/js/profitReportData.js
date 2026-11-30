@@ -1,3 +1,4 @@
+import { buildProfitClarifications } from './profitReportClarifications.js';
 import { isTankLoss, maintenanceFuelDetails } from './fuelLedger.js';
 // Data for the Operations Profitability Report: the same kind of report as the
 // supervisor / dozer profitability review (profit, output, start times,
@@ -199,5 +200,6 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
     byCategory: Object.values(byCat).sort((a, b) => b.requested - a.requested),
   };
   report.expectedHaPer8 = EXPECTED_HA_PER_8HRS;
+  report.clarifications = buildProfitClarifications(report);
   return report;
 }
