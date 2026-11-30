@@ -7,7 +7,6 @@ export const LOGISTICS_COMPONENTS = ['Diesel transport', 'Staff transport', 'Bik
 export const COST_TREATMENTS = ['Incurred', 'Additional', 'Linked', 'Settlement', 'Estimate'];
 const dayOK = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && !Number.isNaN(Date.parse(value+'T00:00:00Z')) && new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 const norm = value => String(value || '').trim().toLowerCase().replace(/\s+/g,' ');
-const kobo = amount => Math.round((Number(amount)||0)*100);
 const componentName = value => value === 'Worker transport' ? 'Staff transport' : value;
 export function inferLogisticsComponent(text) {
   text=String(text||'');
@@ -134,6 +133,11 @@ export function buildLogisticsRegister(ctx, project, from, to) {
     const actual=rows.filter(r=>['Incurred','Additional'].includes(r.treatment)&&!r.invalid&&r.amount>=0)
       .sort((a,b)=>b.priority-a.priority||String(a.created).localeCompare(String(b.created))||a.ref.localeCompare(b.ref));
     const base=actual.find(r=>r.treatment==='Incurred');
+    const firstReceipt=new Map();
+    for(const row of actual) {
+      const receipt=norm(row.serviceRef);
+      if(receipt&&!firstReceipt.has(receipt)) firstReceipt.set(receipt,row);
+    }
     for(const row of rows) {
       if(row.invalid) {row.status='Needs review';continue;}
       if(row.treatment==='Settlement') {row.status='Balance / settlement';row.note=row.note||'No new operating cost. Link to earlier costs.';continue;}
@@ -151,7 +155,7 @@ export function buildLogisticsRegister(ctx, project, from, to) {
         continue;
       }
       const fingerprint=row.serviceRef?norm(row.serviceRef):'';
-      const duplicate=actual.find(c=>c!==row&&actual.indexOf(c)<actual.indexOf(row)&&fingerprint&&norm(c.serviceRef)===fingerprint&&kobo(c.amount)===kobo(row.amount));
+      const duplicate=fingerprint && firstReceipt.get(fingerprint)!==row;
       if(sameRefs.has(row.ref)||duplicate) {row.status='Duplicate review';row.note='Same cost reference already appears; no extra cost counted.';continue;}
       if(row===base||row.treatment==='Additional') {row.counted=true;row.status='Actual';sameRefs.add(row.ref);}
       else {row.status='Overlap review';row.note='Another actual cost covers this component and day. Link it, or mark a genuine additional trip with a reason.';}

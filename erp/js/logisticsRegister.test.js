@@ -52,9 +52,9 @@ test('different actual sources for the same component do not stack until an addi
  const extra=request('R2',300,basis('Diesel transport','Additional',{eventRef:'event-2',serviceRef:'Trip B',note:'Second delivery'}));
  assert.equal(run({fundRequests:[request('R1',200),extra]}).total,500);
 });
-test('same receipt reference is flagged rather than counted twice',()=>{
+test('same receipt reference with a different amount is flagged rather than counted twice',()=>{
  const a=request('R1',200,basis('Diesel transport','Incurred',{serviceRef:'Receipt A'}));
- const b=request('R2',200,basis('Diesel transport','Additional',{eventRef:'event-2',serviceRef:'receipt a',note:'Another trip'}));
+ const b=request('R2',300,basis('Diesel transport','Additional',{eventRef:'event-2',serviceRef:'receipt a',note:'Another trip'}));
  const r=run({fundRequests:[a,b]});
  assert.equal(r.total,200);assert.ok(r.rows.some(row=>row.status==='Duplicate review'));
 });
