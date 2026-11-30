@@ -32,16 +32,22 @@ export function workflowCostAmountInRange(record, from, to) {
   return Number(record.data.amount??record.data.approvedAmount??0)*(overlapDays/totalDays);
 }
 function coveredDates(start,end){const out=[];for(let n=dayNumber(start);n<=dayNumber(end);n++)out.push(new Date(n*86400000).toISOString().slice(0,10));return out;}
-export function workflowCosts(records, project, from, to) {
+export function workflowCosts(records, project, from, to, transportOverrideDates = new Set()) {
   const result = { dieselTransport:0, workerTransport:0, other:0, maintenance:0, pms:0, provisional:0, dieselDates:[], workerDates:[] };
   const inRange = date => (!from || date >= from) && (!to || date <= to);
   for (const r of records || []) {
     if (r.project !== project) continue;
     if (r.kind === 'Cost') {
-      const amount = workflowCostAmountInRange(r,from,to);
+      let amount = workflowCostAmountInRange(r,from,to);
       if (amount <= 0) continue;
       const start=r.data.incurredDate; const end=r.data.incurredTo||start;
-      const dates=coveredDates(start,end).filter(inRange);
+      let dates=coveredDates(start,end).filter(inRange);
+      if (['Diesel transport','Worker transport'].includes(r.data.category) && dates.length) {
+        const included = dates.filter(date => !transportOverrideDates.has(date));
+        amount *= included.length / dates.length;
+        dates = included;
+        if (!dates.length) continue;
+      }
       if (r.status === 'Submitted' || r.status === 'Reviewed') result.provisional += amount;
       if (r.data.category === 'Diesel transport') { result.dieselTransport += amount; result.dieselDates.push(...dates); }
       else if (r.data.category === 'Worker transport') { result.workerTransport += amount; result.workerDates.push(...dates); }

@@ -31,7 +31,7 @@ export function dieselLogisticsBasis(distributions, ownershipByName) {
 // daily charges. Only the dated, itemised services are operating costs. The
 // newest rolling request replaces earlier versions; payment of its balance is
 // settlement, not a second cost.
-export function rollingTransportCosts(requests, from, to) {
+export function rollingTransportCosts(requests, from, to, overriddenDates = new Set()) {
   const candidates = (requests || []).filter((r) => r.costHead === 'Logistics'
     && ['Pending', 'Approved', 'Paid'].includes(r.status)
     && /(?:operator|bike).*(?:diesel|transport)|diesel.*transport/i.test(r.description || '')
@@ -46,7 +46,7 @@ export function rollingTransportCosts(requests, from, to) {
     if (!match || !/transport/i.test(label)) continue;
     const month = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(match[2].toLowerCase()) + 1;
     const day = `${match[3] || latest.date?.slice(0, 4) || ''}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}`;
-    if (day < from || day > to) continue;
+    if (day < from || day > to || overriddenDates.has(day)) continue;
     const amount = Number(item.amount) || 0;
     const row = byDate.get(day) || { operator: 0, diesel: 0 };
     if (/operator/i.test(label)) row.operator += amount;

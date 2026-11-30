@@ -1,5 +1,5 @@
 import { workflowCosts } from '../fuelWorkflow.js';
-import { ordinaryProjectLogistics, isLowbedCost, isStaffOrDieselTransport } from '../projectLogistics.js';
+import { incurredLogisticsCosts, ordinaryProjectLogistics, isLowbedCost, isStaffOrDieselTransport } from '../projectLogistics.js';
 import { store } from '../store.js';
 import { formatCurrency, formatDate, el, dateInRange, invoiceTotal, ico } from '../utils.js';
 import { weekOf, isSunday } from '../dateUtils.js';
@@ -227,9 +227,11 @@ export function computeProjectStats(project, from, to) {
   const legacyRequests = fundRequests.filter((r) => !onDashboardBasis(r.date));
   const ownershipByName = new Map(store.get('inventory').map((i) => [i.name, i.ownership]));
   const distributions = store.get('dieselSiteDistributions').filter((d) => d.project === project && dateInRange(d.date, from, to));
-  const workflow = workflowCosts(store.get('fuelWorkflows'),project,from,to);
-  const actualTransport = rollingTransportCosts(store.get('fundRequests').filter((r) => r.project === project && !linkedWorkflowRequests.has(r.id)), from, to);
-  const ordinaryLogistics = ordinaryProjectLogistics(store.get('fundRequests').filter((r) => r.project === project && onDashboardBasis(r.date)), from, to, linkedWorkflowRequests);
+  const incurredLogistics = incurredLogisticsCosts(expenses, from, to);
+  const workflow = workflowCosts(store.get('fuelWorkflows'),project,from,to,incurredLogistics.dates);
+  const actualTransport = rollingTransportCosts(store.get('fundRequests').filter((r) => r.project === project && !linkedWorkflowRequests.has(r.id)), from, to, incurredLogistics.dates);
+  const ordinaryLogistics = ordinaryProjectLogistics(store.get('fundRequests').filter((r) => r.project === project && onDashboardBasis(r.date)), from, to, linkedWorkflowRequests, incurredLogistics.dates);
+  incurredLogistics.dates.forEach(date => actualTransport.datesWithDiesel.add(date));
   ordinaryLogistics.datesWithDiesel.forEach(date => actualTransport.datesWithDiesel.add(date));
   workflow.dieselDates.forEach(date=>actualTransport.datesWithDiesel.add(date));
   const pmsCollections = store.get('fuelCreditCollections')
@@ -242,7 +244,7 @@ export function computeProjectStats(project, from, to) {
   const logisticsCost = legacyExpenses.filter((e) => e.category === 'Logistics' && isStaffOrDieselTransport(e)).reduce((sum, e) => sum + e.amount, 0)
     + legacyRequests.filter((r) => r.costHead === 'Logistics' && isStaffOrDieselTransport(r)).reduce((sum, r) => sum + fundRequestTotal(r), 0)
     + commercialBikeLogisticsForRows(operations)
-    + dieselLogistics + actualTransport.operator + actualTransport.diesel + ordinaryLogistics.operator + ordinaryLogistics.diesel + workflow.dieselTransport + workflow.workerTransport;
+    + incurredLogistics.total + dieselLogistics + actualTransport.operator + actualTransport.diesel + ordinaryLogistics.operator + ordinaryLogistics.diesel + workflow.dieselTransport + workflow.workerTransport;
   // Fuel-category expenses/fund requests are excluded here since Diesel Cost above is already
   // derived from actual litres consumed (Daily Operations) x the diesel unit price - counting
   // the fuel purchase too would double-count the same fuel spend. Loan Repayment / Profit
@@ -295,8 +297,8 @@ export function computeProjectStats(project, from, to) {
     lowbedCost,
     otherCost,
     dieselLogistics,
-    actualOperatorTransport: actualTransport.operator + ordinaryLogistics.operator + workflow.workerTransport,
-    actualDieselTransport: actualTransport.diesel + ordinaryLogistics.diesel + workflow.dieselTransport,
+    actualOperatorTransport: incurredLogistics.operator + incurredLogistics.bikeFuel + actualTransport.operator + ordinaryLogistics.operator + workflow.workerTransport,
+    actualDieselTransport: incurredLogistics.diesel + actualTransport.diesel + ordinaryLogistics.diesel + workflow.dieselTransport,
     provisionalReportedCosts: workflow.provisional + ordinaryLogistics.provisional,
     otherWorkflowCosts: workflow.other,
     supervisorSundayAllowance,
