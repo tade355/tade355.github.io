@@ -6,7 +6,7 @@ alter table public.fund_requests add constraint fund_requests_status_check
  check (status in ('Pending','Approved','Partially Approved','Rejected','Paid'));
 create table if not exists public.fund_request_signatures (
  request_id text primary key references public.fund_requests(id),
- b_status text not null default 'Pending' check(b_status in ('Pending','Recommended','Legacy')),
+ b_status text not null default 'Pending' check(b_status in ('Pending','Recommended','Legacy','Rejected')),
  b_by text, b_at timestamptz,
  a_status text not null default 'Pending' check(a_status in ('Pending','Approved','Held','Rejected')),
  a_by text, a_at timestamptz,
@@ -14,6 +14,10 @@ create table if not exists public.fund_request_signatures (
  baseline_paid numeric not null default 0 check(baseline_paid>=0),
  note text, revision bigint not null default 0, updated_at timestamptz not null default now()
 );
+alter table public.fund_request_signatures drop constraint if exists fund_request_signatures_b_status_check;
+alter table public.fund_request_signatures add constraint fund_request_signatures_b_status_check
+ check(b_status in ('Pending','Recommended','Legacy','Rejected'));
+
 create table if not exists public.fund_request_signature_events (
  id uuid primary key default gen_random_uuid(),
  request_id text not null references public.fund_requests(id),
@@ -69,10 +73,10 @@ declare r fund_requests; s fund_request_signatures; actor text:=current_employee
  total numeric; paid numeric; h text; ev uuid; recipient text;
 begin
  if auth.uid() is null or actor is null then raise exception 'Sign in to decide a request'; end if;
- if (p_action='recommend' and actor<>'EMP-26') or
+ if (p_action in ('recommend','reject_b') and actor<>'EMP-26') or
     (p_action in ('approve','hold','reject') and actor<>'EMP-28') or
     (p_action='reopen' and actor not in ('EMP-26','EMP-28')) or
-    p_action not in ('recommend','approve','hold','reject','reopen') then
+    p_action not in ('recommend','approve','hold','reject','reject_b','reopen') then
   raise exception 'Only COO signs B; only CEO signs A'; end if;
  select * into r from fund_requests where id=p_id for update;
  if not found then raise exception 'Request not found'; end if;
@@ -84,10 +88,12 @@ begin
  select coalesce(sum(amount),0) into total from fund_request_items where fund_request_id=p_id;
  select greatest(coalesce(r.paid_amount,0),s.baseline_paid+coalesce(sum(amount),0)) into paid
  from fund_request_payments where request_id=p_id;
- if p_action in ('hold','reject','reopen') and nullif(trim(p_note),'') is null then
+ if p_action in ('hold','reject','reject_b','reopen') and nullif(trim(p_note),'') is null then
   raise exception 'Enter a reason for this decision'; end if;
+ if p_action='approve' and r.status='Rejected' and s.b_status='Rejected' and nullif(trim(p_note),'') is null then
+  raise exception 'Enter a reason for overriding the COO rejection'; end if;
  if p_action in ('recommend','approve') then
-  if r.status='Rejected' or (s.a_status in ('Held','Rejected') and p_action='recommend') then
+  if (r.status='Rejected' and not (p_action='approve' and s.b_status='Rejected' and s.a_status='Pending')) or (s.a_status in ('Held','Rejected') and p_action='recommend') then
    raise exception 'CEO must reopen or approve the held request'; end if;
   if p_amount is null or p_amount<=0 or p_amount>total or p_amount<paid then
    raise exception 'Authorization must be positive, within requested total, and cover payments already made'; end if;
@@ -100,6 +106,11 @@ begin
   else s.a_status:='Approved'; s.a_by:=actor; s.a_at:=now();
   end if;
   s.authorized_amount:=p_amount; s.signed_hash:=h;
+ elsif p_action='reject_b' then
+  if r.status<>'Pending' or s.a_status<>'Pending' or paid>0 then
+   raise exception 'COO may reject only an unpaid pending request before CEO approval'; end if;
+  s.b_status:='Rejected'; s.b_by:=actor; s.b_at:=now();
+  s.authorized_amount:=null; s.signed_hash:=null;
  elsif p_action in ('hold','reject') then
   s.a_status:=case when p_action='hold' then 'Held' else 'Rejected' end;
   s.a_by:=actor; s.a_at:=now();
@@ -115,10 +126,12 @@ begin
   signed_hash=s.signed_hash,note=trim(p_note),revision=revision+1,updated_at=now()
  where request_id=p_id returning * into s;
  -- Keep existing request statuses for all accounting and reporting consumers.
- if p_action in ('recommend','approve') and r.status='Pending' then
+ if p_action in ('recommend','approve') and (r.status='Pending' or (p_action='approve' and r.status='Rejected' and s.b_status='Rejected')) then
   update fund_requests set status=case when p_amount<total then 'Partially Approved' else 'Approved' end,
    approved_amount=p_amount,approved_by=actor,approval_note=nullif(trim(p_note),''),
    remainder_decision=case when p_amount<total then 'Pending' else 'None' end where id=p_id;
+ elsif p_action='reject_b' then
+  update fund_requests set status='Rejected',approved_by=actor,approval_note=trim(p_note) where id=p_id;
  elsif p_action='reject' and r.status='Pending' then
   update fund_requests set status='Rejected',approval_note=trim(p_note) where id=p_id;
  elsif p_action='reopen' then
@@ -135,6 +148,7 @@ begin
   insert into erp_notifications(recipient_id,event_key,title,message,target_path)
   values(recipient,'signature:'||ev::text,
    case p_action when 'recommend' then 'B: recommended for payment'
+    when 'reject_b' then 'B: request rejected'
     when 'approve' then 'A: approved for payment' when 'hold' then 'A: payment held'
     when 'reject' then 'A: authorization cancelled' else 'Request returned for correction' end,
    p_id||' — '||coalesce(left(r.description,100),'Fund request')||coalesce(' · '||nullif(trim(p_note),''),''),
