@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval } from './fundSignatureRules.js';
+import { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval, canRejectFundRequestAsCOO } from './fundSignatureRules.js';
 const r={status:'Approved'};
 const s={b_status:'Recommended',a_status:'Pending',signed_hash:'v1',current_hash:'v1'};
 test('B recommendation permits payment while A validation remains pending',()=>{
@@ -41,4 +41,24 @@ test('editing cannot erase partial payments or completed payments',()=>{
     assert.equal(canEditRequestBeforeApproval({...r,paidAmount:1},s,actor),false);
     assert.equal(canEditRequestBeforeApproval({status:'Paid'},s,actor),false);
   }
+});
+
+test('COO may reject only unpaid pending requests before CEO decision',()=>{
+ const pending={status:'Pending',paidAmount:0}, signature={...s,a_status:'Pending'};
+ assert.equal(canRejectFundRequestAsCOO(pending,signature,'EMP-26'),true);
+ for(const actor of ['EMP-28','TEST-ACCOUNTS',null])assert.equal(canRejectFundRequestAsCOO(pending,signature,actor),false);
+ assert.equal(canRejectFundRequestAsCOO({...pending,paidAmount:1},signature,'EMP-26'),false);
+ assert.equal(canRejectFundRequestAsCOO({...pending,status:'Approved'},signature,'EMP-26'),false);
+ assert.equal(canRejectFundRequestAsCOO(pending,{...signature,a_status:'Approved'},'EMP-26'),false);
+});
+test('COO rejection blocks payment but remains in the CEO review queue',()=>{
+ const rejected={...s,b_status:'Rejected',signed_hash:null};
+ assert.equal(paymentAuthorization({status:'Rejected'},rejected).allowed,false);
+ assert.match(paymentAuthorization({status:'Rejected'},rejected).reason,/COO rejected/);
+ assert.equal(awaitingSignature({status:'Rejected'},rejected,'EMP-28'),true);
+ assert.equal(awaitingSignature({status:'Rejected'},rejected,'EMP-26'),false);
+ assert.equal(awaitingSignature({status:'Rejected'},{...rejected,a_status:'Rejected'},'EMP-28'),false);
+});
+test('CEO approval can authorize payment while retaining the earlier B rejection',()=>{
+ assert.equal(paymentAuthorization(r,{...s,b_status:'Rejected',a_status:'Approved'}).allowed,true);
 });
