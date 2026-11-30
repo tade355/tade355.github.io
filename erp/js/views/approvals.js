@@ -211,7 +211,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
       cards.replaceChildren(...visible.map(r => {
         const breakdown = el('details', {}, [el('summary', {}, 'View full request and items'),
           el('p', {}, r.summary),
-          ...(r.record.items || []).map(item => el('p', {}, (item.description || 'Item') + ' — ' + (item.quantity ?? 1) + ' × ' + formatCurrency(item.rate ?? item.amount) + ' = ' + formatCurrency(item.amount))),
+          ...(r.record.items || []).map(item => el('p', {}, (item.description || 'Item') + ' — ' + (item.quantity ?? 1) + ' × ' + formatCurrency(item.rate ?? item.amount) + ' = ' + formatCurrency(item.amount) + (item.costBasis ? ' · '+(item.costBasis.component || 'Balance')+' · Incurred '+formatDate(item.costBasis.incurredDate)+' · '+item.costBasis.treatment+(item.costBasis.sourceRef?' · Linked to '+item.costBasis.sourceRef:'')+(item.costBasis.note?' · '+item.costBasis.note:'') : ''))),
         ]);
         return el('article', { class: 'approval-request-card' }, [
           el('strong', {}, r.type + ' · ' + r.record.id),

@@ -1,3 +1,4 @@
+import { attachLogisticsFields } from '../logisticsForm.js';
 import { loadSignatureStates, signatureSummary, decideSignature, canEditRequestBeforeApproval } from '../fundSignatures.js';
 import { selectableProjects, selectableEmployees, selectableMachines } from '../selectionOptions.js';
 import { requestSubmissionDate } from '../dateUtils.js';
@@ -54,7 +55,7 @@ function textField(name, label, type, value, required) {
   return el('label', { class: 'field' }, [el('span', { class: 'field-label' }, label + (required ? ' *' : '')), input]);
 }
 
-function buildItemRow(item, onChange, dozerNames) {
+function buildItemRow(item, onChange, dozerNames, logisticsConfig) {
   const tagged = /^\[([^\]]+)\]\s*(.*)$/.exec(item.description || '');
   const description = el('input', { type: 'text', class: 'li-description', placeholder: 'What is this for?' });
   description.value = tagged ? tagged[2] : item.description || '';
@@ -85,6 +86,7 @@ function buildItemRow(item, onChange, dozerNames) {
   rate.addEventListener('input', recalculate);
   recalculate();
   removeBtn.addEventListener('click', () => { row.remove(); onChange(); });
+  if (logisticsConfig) attachLogisticsFields(row, item, logisticsConfig);
   return row;
 }
 
@@ -194,13 +196,27 @@ function openRequestForm(record, onSaved) {
         totalDisplay.textContent = formatCurrency(amounts.reduce((a, b) => a + b, 0));
       }
 
+      const logisticsConfig = {
+        requestId: record?.id, enabled: () => costHeadField.querySelector('select').value === 'Logistics',
+        date: () => dateField.querySelector('input').value, today: todayISOString,
+        project: () => projectField.querySelector('select').value,
+        context: () => ({
+          fundRequests: filterFundRequests(store.get('fundRequests')),
+          expenses: ['Admin','Accounts'].includes(getCurrentTier()) ? store.get('expenses') : [],
+          fuelWorkflows: store.get('fuelWorkflows').filter(r => ['Admin','Accounts'].includes(getCurrentTier()) || r.requestedBy === getCurrentUserId()),
+          inventory: store.get('inventory'), distributions: [],
+        }),
+      };
+      const refreshLogistics = () => [...itemsContainer.children].forEach(row => row.refreshLogistics?.());
+      for (const control of [costHeadField.querySelector('select'),projectField.querySelector('select'),dateField.querySelector('input')])
+        control.addEventListener('change',refreshLogistics);
       const initialItems = record?.items?.length ? record.items : [{}];
-      initialItems.forEach((item) => itemsContainer.appendChild(buildItemRow(item, recomputeTotal, dozerNames)));
+      initialItems.forEach((item) => itemsContainer.appendChild(buildItemRow(item, recomputeTotal, dozerNames, logisticsConfig)));
       recomputeTotal();
 
       const addLineBtn = el('button', { type: 'button', class: 'btn btn-ghost' }, '+ Add another item');
       addLineBtn.addEventListener('click', () => {
-        itemsContainer.appendChild(buildItemRow({}, recomputeTotal, dozerNames));
+        itemsContainer.appendChild(buildItemRow({}, recomputeTotal, dozerNames, logisticsConfig));
         recomputeTotal();
       });
 
@@ -256,7 +272,12 @@ function openRequestForm(record, onSaved) {
       const submitBtn = actions.lastChild;
 
       submitBtn.addEventListener('click', async () => {
+        for (const row of itemsContainer.children) {
+          const error = row.validateLogistics?.();
+          if (error) { window.alert(error); return; }
+        }
         const items = [...itemsContainer.children].map((row) => ({
+          costBasis: logisticsConfig.enabled() ? row.readLogisticsBasis?.() || null : null,
           description: row.querySelector('.li-description').value,
           allocation: row.querySelector('.li-dozer-target').value,
           quantity: Number(row.querySelector('.li-quantity').value) || 0,
@@ -279,6 +300,16 @@ function openRequestForm(record, onSaved) {
         }
         // Keep one fund request and its original total. Split shared charges
         // into dozer-labelled item rows so every machine has an auditable cost.
+        if (logisticsConfig.enabled()) {
+          const keys = new Set();
+          for (const item of items) {
+            const b=item.costBasis;
+            if (b?.treatment !== 'Incurred') continue;
+            const key=b.incurredDate+'|'+b.component;
+            if(keys.has(key)) { window.alert('Combine this day’s component into one cost line, or classify a separate trip as Additional with its reference and reason.'); return; }
+            keys.add(key);
+          }
+        }
         const allocatedItems = items.flatMap((item) => {
           const { allocation, ...base } = item;
           if (!allocation) return [base];

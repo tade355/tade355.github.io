@@ -85,6 +85,13 @@ export function liveContext(project) {
         if (values.every((value) => typeof value === 'number')) merged[key] = values.reduce((sum, value) => sum + value, 0);
         else if (values.every((value) => typeof value === 'boolean')) merged[key] = values.some(Boolean);
       });
+      const registers=rows.map(row=>row.logisticsRegister).filter(Boolean);
+      merged.logisticsRegister={
+        rows:registers.flatMap(r=>r.rows), issues:registers.flatMap(r=>r.issues),
+        actualTotal:registers.reduce((s,r)=>s+r.actualTotal,0),
+        estimateTotal:registers.reduce((s,r)=>s+r.estimateTotal,0),
+        reviewCount:registers.reduce((s,r)=>s+r.reviewCount,0),
+      };
       return merged;
     },
     stationBalance: stationBalances().reduce((s, st) => s + Math.max(0, st.balance), 0),

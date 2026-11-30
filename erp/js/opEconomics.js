@@ -23,6 +23,7 @@ export function economicsByOp(ctx, project, ops) {
   const ownershipByName = new Map(ctx.inventory.map((i) => [i.name, i.ownership]));
   const dist = ctx.distributions.filter((d) => d.project === project);
   const assigned = new Set();
+  const statsByDate = new Map();
   return ops.map((o) => {
     const ownership = ownershipByName.get(o.equipment) || 'Company';
     const rate = ctx.projectRateAsOf(project, o.operationType, o.date).rate || 0;
@@ -32,8 +33,10 @@ export function economicsByOp(ctx, project, ops) {
     let logistics = 0;
     const key = `${o.date}|${o.equipment}`;
     if (onDashboardBasis(o.date) && ownership !== 'Partnership' && !assigned.has(key)) {
+      if(!statsByDate.has(o.date)) statsByDate.set(o.date,ctx.statsFor?.(o.date,o.date)||{});
+      const dailyStats=statsByDate.get(o.date);
       const litres = dist.filter((d) => d.date === o.date && d.equipment === o.equipment).reduce((s, d) => s + (d.litres || 0), 0);
-      logistics = dieselLogisticsCost(litres, project, o.date);
+      logistics = dailyStats.actualDieselTransportRecorded || dailyStats.actualDieselTransport > 0 ? 0 : dieselLogisticsCost(litres, project, o.date);
       assigned.add(key);
     }
     const allowance = ctx.operatorAllowanceForRows([o]);

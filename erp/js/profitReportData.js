@@ -13,6 +13,7 @@ export const LATE_MINUTES = 60;
 export const REPORT_SECTIONS = [
   { key: 'summary', label: 'Summary (revenue, costs, profit)', default: true },
   { key: 'daily', label: 'Day by day', default: true },
+  { key: 'logistics', label: 'Logistics register (actuals, estimates and overlaps)', default: true },
   { key: 'trend', label: 'Output and start-time trend (charts)', default: true },
   { key: 'dozers', label: 'By dozer', default: true },
   { key: 'operators', label: 'By operator', default: true },
@@ -44,6 +45,13 @@ function aggregate(rows) {
 }
 
 export function buildProfitReport(ctx, { project, from, to, sections }) {
+  const statsCache = new Map();
+  const originalStats = ctx.statsFor;
+  ctx = {...ctx,statsFor:(start,end)=>{
+    const key=start+'|'+end;
+    if(!statsCache.has(key)) statsCache.set(key,originalStats(start,end));
+    return statsCache.get(key);
+  }};
   const want = new Set(sections && sections.length ? sections : REPORT_SECTIONS.filter((s) => s.default).map((s) => s.key));
   const empName = (id) => ctx.employees.find((e) => e.id === id)?.name || id || '—';
   const ops = ctx.operations
@@ -55,9 +63,10 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
 
   const report = { project, from, to, sections: [...want], days, totals, workingDays: days.length, ops: ops.length };
   report.overall = aggregate(rows);
+  report.logistics = totals.logisticsRegister || {rows:[],issues:[],actualTotal:0,estimateTotal:0,reviewCount:0};
 
   // ------------------------------------------------------------ day by day
-  report.daily = days.map((date) => {
+  report.daily = [...new Set([...days, ...report.logistics.rows.filter(r=>r.counted).map(r=>r.date)])].sort().map((date) => {
     const dayRows = rows.filter((r) => r.op.date === date);
     const a = aggregate(dayRows);
     const s = ctx.statsFor(date, date);
@@ -70,7 +79,7 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
 
   // ---------------------------------------------------------------- trends
   report.trend = {
-    days,
+    days: report.daily.map(d=>d.date),
     outputPct: report.daily.map((d) => d.outputPct),
     avgStart: report.daily.map((d) => d.avgStart),
   };

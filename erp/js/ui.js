@@ -94,6 +94,7 @@ export function openModal({ title, fields, initial = {}, onSubmit, submitLabel =
   const values = { ...initial, ...(savedDraft?.values || {}) };
   const form = el('form', { class: 'modal-form' });
   const attachmentPickers = {};
+  const visibilityFields = [];
 
   fields.forEach((f) => {
     const fieldWrap = el('label', { class: 'field' }, [
@@ -138,7 +139,15 @@ export function openModal({ title, fields, initial = {}, onSubmit, submitLabel =
     }
     fieldWrap.appendChild(input);
     form.appendChild(fieldWrap);
+    if (f.visibleWhen) visibilityFields.push({field:f,wrap:fieldWrap});
   });
+  const refreshFieldVisibility = () => {
+    if(!visibilityFields.length) return;
+    const current = Object.fromEntries(new FormData(form));
+    visibilityFields.forEach(({field,wrap}) => { wrap.hidden = !field.visibleWhen(current); });
+  };
+  form.addEventListener('change',refreshFieldVisibility);
+  refreshFieldVisibility();
 
   const draftStatus = el('span', { class: 'form-draft-status', role: 'status' }, savedDraft ? 'Draft restored from this device.' : (key ? 'Entries save automatically on this device.' : ''));
   if (fields.some((field) => field.type === 'attachments') && key) draftStatus.textContent += ' Attachments may need to be added again after a refresh.';
