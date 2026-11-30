@@ -7,11 +7,11 @@ export function isLowbedCost(row) {
 // Project logistics requested for a specific day are incurred costs even while
 // the approval and payment workflow is still open. The request date is the
 // service date until the form records a separate incurred date.
-export function ordinaryProjectLogistics(requests, from, to, linkedWorkflowRequestIds = new Set()) {
+export function ordinaryProjectLogistics(requests, from, to, linkedWorkflowRequestIds = new Set(), overriddenDates = new Set()) {
   const out = { total: 0, operator: 0, diesel: 0, provisional: 0, datesWithDiesel: new Set() };
   for (const request of requests || []) {
     if (request.costHead !== 'Logistics' || !request.date || request.date < from || request.date > to) continue;
-    if (linkedWorkflowRequestIds.has(request.id) || isLowbedCost(request)) continue;
+    if (linkedWorkflowRequestIds.has(request.id) || overriddenDates.has(request.date) || isLowbedCost(request)) continue;
     const description = `${request.description || ''} ${(request.items || []).map(item => item.description || '').join(' ')}`;
     if (!/transport|waybill|delivery|t-far|t\s*far|fare/i.test(description)) continue;
     // A pending request can be for planned work. Count it as a provisional
@@ -40,4 +40,24 @@ export function isStaffOrDieselTransport(row) {
   const text = [row.description, row.notes, ...(row.items || []).map(item => item.description)].filter(Boolean).join(' ');
   return /transport|delivery|waybill|t-far|t\s*far|fare/i.test(text)
     && /diesel|\bago\b|operator|staff|worker|personnel|mechanic/i.test(text);
+}
+
+// Explicit daily logistics expenses are the verified total for their service day.
+// Keep them separate from payment requests that may settle several older days.
+export function incurredLogisticsCosts(expenses, from, to) {
+  const out = { operator: 0, diesel: 0, bikeFuel: 0, total: 0, dates: new Set(), rows: [] };
+  for (const expense of expenses || []) {
+    if (expense.category !== 'Logistics' || !expense.date || expense.date < from || expense.date > to) continue;
+    const component = String(expense.description || '').match(/^Daily logistics\s*[—–-]\s*(Staff transport|Diesel transport|Bike fuel)\b/i)?.[1]?.toLowerCase();
+    if (!component || isLowbedCost(expense)) continue;
+    const amount = Number(expense.amount);
+    if (!Number.isFinite(amount) || amount < 0) continue;
+    out.dates.add(expense.date);
+    out.rows.push(expense);
+    out.total += amount;
+    if (component === 'diesel transport') out.diesel += amount;
+    else if (component === 'bike fuel') out.bikeFuel += amount;
+    else out.operator += amount;
+  }
+  return out;
 }
