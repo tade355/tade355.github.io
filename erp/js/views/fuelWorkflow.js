@@ -82,6 +82,8 @@ export function openEarlierCostForm(onSaved, record = null) {
       const existing=buildLogisticsRegister(context,data.project,data.incurredDate,data.incurredDate).rows
         .filter(r=>r.counted&&r.status==='Actual'&&r.component===basis.component);
       if(data.costTreatment==='Incurred'&&existing.length)throw new Error('This cost is already recorded. Link '+existing[0].ref+' or identify an additional trip.');
+      if(data.costTreatment==='Additional'&&existing.some(r=>r.serviceRef&&r.serviceRef.trim().toLowerCase()===String(data.serviceRef||'').trim().toLowerCase()))
+        throw new Error('This trip or receipt is already recorded. Link the existing cost instead.');
       if(data.costTreatment==='Linked'&&!existing.some(r=>r.ref===data.sourceRef))throw new Error('Choose a recorded cost matching this project, service date and component.');
     } else {
       delete data.costTreatment;delete data.sourceRef;delete data.serviceRef;delete data.reconciliationNote;

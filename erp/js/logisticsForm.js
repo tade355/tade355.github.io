@@ -53,7 +53,7 @@ export function attachLogisticsFields(row, initial, config) {
     sourceField.hidden=!['Linked','Settlement'].includes(treatment.value);
     serviceField.hidden=treatment.value!=='Additional';
     noteField.hidden=!['Additional','Settlement'].includes(treatment.value);
-    message.textContent=actual.length
+    message.textContent=!config.project()?'You may submit without a project. This cost enters project profitability only after a project is assigned.':actual.length
       ? 'Already recorded: '+actual.map(r=>r.source+' '+formatCurrency(r.amount)).join('; ')+'. Link this line, or identify a genuine additional trip.'
       : treatment.value==='Estimate'?'Planned costs remain estimates; actual costs replace them.':'Approval and payment do not delay this cost being included.';
   }
@@ -70,6 +70,8 @@ export function attachLogisticsFields(row, initial, config) {
     const register=buildLogisticsRegister(ctx,config.project(),basis.incurredDate,basis.incurredDate);
     const matches=register.rows.filter(r=>r.counted&&r.status==='Actual'&&r.component===basis.component);
     if(basis.treatment==='Incurred'&&matches.length)return 'This component is already recorded for this day. Choose Pay an existing recorded cost, or Additional trip with a reason.';
+    if(basis.treatment==='Additional'&&matches.some(r=>r.serviceRef&&r.serviceRef.trim().toLowerCase()===basis.serviceRef.trim().toLowerCase()))
+      return 'This trip or receipt reference is already recorded. Link its existing cost instead of adding it again.';
     if(basis.treatment==='Linked'&&!matches.some(r=>r.ref===basis.sourceRef))return 'The selected cost must match this project, date and transport component.';
     return '';
   };
