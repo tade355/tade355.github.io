@@ -131,7 +131,7 @@ export function renderAgoPlanner(container) {
 
   function loadDefaults() {
     const ctx = liveContext(siteSel.value);
-    defaults = planDefaults(ctx, siteSel.value, closingDate.value || today);
+    defaults = planDefaults(ctx, siteSel.value, closingDate.value || today, undefined, planDate.value || addDays(closingDate.value || today, 1));
     tableBody.innerHTML = '';
     rowRefs = defaults.dozers.map((d) => {
       const box = el('input', { type: 'checkbox' }); box.checked = d.active;
@@ -227,7 +227,7 @@ export function renderAgoPlanner(container) {
   // ----------------------------------------------------------------- events
   siteSel.addEventListener('change', () => { recipientTouched = false; loadDefaults(); });
   closingDate.addEventListener('change', () => { planDate.value = addDays(closingDate.value || today, 1); supplyDate.value = planDate.value; messageTouched = false; loadDefaults(); });
-  planDate.addEventListener('change', () => { supplyDate.value = planDate.value; messageTouched = false; update(); });
+  planDate.addEventListener('change', () => { supplyDate.value = planDate.value; messageTouched = false; loadDefaults(); });
   [hours, lph, reserve].forEach((i) => i.addEventListener('input', () => { if(i===hours)rowRefs.forEach(r=>{r.rowHours.value=hours.value;}); targetTouched = false; update(); }));
   target.addEventListener('input', () => { targetTouched = true; update(); });
   autoBtn.addEventListener('click', () => { targetTouched = false; update(); });
