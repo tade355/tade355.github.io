@@ -106,3 +106,32 @@ test('Kangidi transport changes on 1 November; other sites and earlier dates ret
   assert.equal(dieselLogisticsBasis([row('REX Forestry Project - Kangidi','2026-11-15','Partner dozer')],owners),0);
   assert.equal(dieselLogisticsBasis([row('REX Forestry Project - Kangidi','2026-10-31'),row('REX Forestry Project - Kangidi','2026-11-01')],owners),3500);
 });
+
+test('owned trekking creates neither internal rental nor machine recovery', async () => {
+  const { dozerCostFor } = await import('./dashboardBasis.js');
+  const owners = new Map([['Owned dozer', 'Company']]);
+  const rows = [
+    { date: '2026-10-20', equipment: 'Owned dozer', operationType: 'Trekking', hoursWorked: 6 },
+    { date: '2026-10-21', equipment: 'Owned dozer', operationType: 'Trekking', hoursWorked: 2 },
+  ];
+  assert.equal(machineRecoveredBasis(rows, owners, () => 100), 0);
+  assert.equal(rows.reduce((sum, o) => sum + dozerCostFor(o, 'Company', 100), 0), 0);
+});
+test('recovery matches owned rental for office work plus trekking, retaining historical and deal exclusions', async () => {
+  const { dozerCostFor } = await import('./dashboardBasis.js');
+  const owners = new Map([['Owned dozer', 'Company'], ['Hired dozer', 'Rented'], ['Partner dozer', 'Partnership']]);
+  const rows = [
+    { date: '2026-10-20', equipment: 'Owned dozer', operationType: 'Phase 1', hoursWorked: 8 },
+    { date: '2026-10-21', equipment: 'Owned dozer', operationType: 'Trekking', hoursWorked: 4 },
+  ];
+  const rate = (name, date) => date === '2026-10-20' ? 100 : 200;
+  assert.equal(machineRecoveredBasis(rows, owners, rate), 800);
+  assert.equal(rows.reduce((sum,o) => sum + dozerCostFor(o,'Company',rate(o.equipment,o.date)),0), 800);
+  const excluded = [
+    { date:'2026-10-09',equipment:'Owned dozer',hoursWorked:8 },
+    { date:'2026-10-20',equipment:'Owned dozer',hoursWorked:8,workType:'Business' },
+    { date:'2026-10-20',equipment:'Hired dozer',hoursWorked:8 },
+    { date:'2026-10-20',equipment:'Partner dozer',hoursWorked:8 },
+  ];
+  assert.equal(machineRecoveredBasis(excluded,owners,rate),0);
+});
