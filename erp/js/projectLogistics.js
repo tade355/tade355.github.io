@@ -44,6 +44,11 @@ export function isStaffOrDieselTransport(row) {
 
 // Explicit daily logistics expenses are the verified total for their service day.
 // Keep them separate from payment requests that may settle several older days.
+export function isIncurredLogisticsExpense(expense) {
+  return expense?.category === 'Logistics'
+    && /^Daily logistics\s*[—–-]\s*(Staff transport|Diesel transport|Bike fuel)\b/i.test(expense.description || '');
+}
+
 export function incurredLogisticsCosts(expenses, from, to) {
   const out = { operator: 0, diesel: 0, bikeFuel: 0, total: 0, dates: new Set(), rows: [] };
   for (const expense of expenses || []) {
