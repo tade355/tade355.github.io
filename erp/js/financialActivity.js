@@ -1,3 +1,4 @@
+import { isIncurredLogisticsExpense } from './projectLogistics.js';
 // Recorded cash and unpaid commitments are separate reporting bases.
 export function financialActivity(ctx, basis = 'cash') {
   const requests = ctx.fundRequests || [];
@@ -14,13 +15,16 @@ export function financialActivity(ctx, basis = 'cash') {
     return { id: p.id, date: p.date, project: invoice?.project || '', type: 'Income', costHead: 'Invoicing / Sales',
       description: `Payment for ${p.invoiceId}`, amount: p.amount || 0, source: 'Invoice Payment' };
   });
+  // Incurred logistics records establish service-day profitability; payment
+  // remains in the original fund request, so these are not new cash outflows.
+  const cashExpenses = (ctx.expenses || []).filter(e => !isIncurredLogisticsExpense(e));
   const linkedExpenseTotals = new Map();
-  (ctx.expenses || []).forEach((expense) => {
+  cashExpenses.forEach((expense) => {
     if (!expense.fundRequestId) return;
     linkedExpenseTotals.set(expense.fundRequestId,
       (linkedExpenseTotals.get(expense.fundRequestId) || 0) + (Number(expense.amount) || 0));
   });
-  (ctx.expenses || []).forEach((e) => rows.push({ id: e.id, date: e.date, project: e.project || '', type: 'Expenditure',
+  cashExpenses.forEach((e) => rows.push({ id: e.id, date: e.date, project: e.project || '', type: 'Expenditure',
     costHead: e.category || 'Other', description: e.description, amount: Number(e.amount) || 0, source: 'Expense' }));
   requests.filter((r) => r.status === 'Paid').forEach((r) => {
     const paid = Number(r.paidAmount) || requestTotal(r);
