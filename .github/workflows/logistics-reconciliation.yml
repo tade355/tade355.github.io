@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Validate module syntax
         run: |
-          for file in erp/js/logistics*.js erp/js/views/fundRequests.js erp/js/views/profitability.js erp/js/views/fuelWorkflow.js erp/js/profitReportData.js erp/js/profitReportHtml.js; do
+          for file in erp/js/logistics*.js erp/js/views/fundRequests.js erp/js/views/profitability.js erp/js/views/fuelWorkflow.js erp/js/profitReportData.js erp/js/profitReportHtml.js erp/js/ui.js erp/js/views/approvals.js; do
             node --check "$file"
           done
       - name: Check metadata, duplicate guards and payment separation

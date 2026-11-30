@@ -97,3 +97,11 @@ test('dates, future actuals and additional-trip references are validated',()=>{
  assert.match(validateCostBasis(basis(), '2026-10-31'),/Future/);
  assert.equal(validateCostBasis(basis('Diesel transport','Estimate'),'2026-10-31'),'');
 });
+
+test('a shared source split across service days reconciles identically by day and period',()=>{
+ const r=request('R1',100,basis('Staff transport'));
+ r.items.push({amount:200,costBasis:basis('Staff transport','Incurred',{incurredDate:'2026-11-02'})});
+ const period=run({fundRequests:[r]},day,'2026-11-02');
+ assert.equal(period.staff,300);
+ assert.equal(period.staff,run({fundRequests:[r]}).staff+run({fundRequests:[r]},'2026-11-02','2026-11-02').staff);
+});

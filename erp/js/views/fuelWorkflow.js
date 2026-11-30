@@ -36,6 +36,7 @@ export function openEarlierCostForm(onSaved, record = null) {
   const legacyCategory = { 'Diesel transport':'Diesel Transport', 'Worker transport':'Staff Site Logistics', Maintenance:'Dozer Maintenance', Other:'MSc' };
   const id=record?.id||'COST-'+uuid();const token=uuid();
   const d=record?.data||{};
+  const transportFieldsVisible = values => !!values.transportComponent || ['Diesel Transport','Staff Site Logistics','Local Transport'].includes(values.imprestCategory);
   openModal({title:record?'Edit Earlier Cost / Reimbursement Request':'Earlier Cost / Reimbursement Request',initial:{
     project:record?.project||d.project||'',incurredDate:d.incurredDate||todayISOString(),incurredTo:d.incurredTo||d.incurredDate||todayISOString(),category:d.category||'Other',equipment:d.equipment||'',costTargetType:d.costTargetType||'Project',costTargetName:d.costTargetName||'',
     costTreatment:d.costTreatment||'Incurred',transportComponent:LOGISTICS_COMPONENTS.includes(d.category)?d.category:d.category==='Worker transport'?'Staff transport':'',sourceRef:d.sourceRef||'',serviceRef:d.serviceRef||'',reconciliationNote:d.reconciliationNote||'',description:d.description||'',amount:d.amount||'',imprestManagerId:d.imprestManagerId||managers.find(person=>person.name===d.payee)?.id||'',imprestCategory:d.imprestCategory||legacyCategory[d.category]||'MSc',serviceProviders:d.serviceProviders||'',evidence:d.evidence||'',lateReason:d.lateReason||'',linkedFundRequestId:d.linkedFundRequestId||''
@@ -48,13 +49,13 @@ export function openEarlierCostForm(onSaved, record = null) {
     {name:'costTargetName',label:'Vehicle name / errand / other reference (when applicable)'},
     {name:'equipment',label:'Dozer code (required for dozer costs)',type:'select',options:[{value:'',label:'— Not a dozer maintenance cost —'},...selectableMachines(store.get('inventory')).filter(i=>i.category==='Heavy Equipment').map(i=>({value:i.name,label:[i.assetCode||i.sku,i.name].filter(Boolean).join(' — ')}))]},
     {name:'transportComponent',label:'Transport component (for logistics only)',type:'select',options:[{value:'',label:'— Other type of cost —'},...LOGISTICS_COMPONENTS.map(value=>({value,label:value}))]},
-    {name:'costTreatment',label:'Logistics cost treatment',type:'select',options:[
+    {name:'costTreatment',visibleWhen:transportFieldsVisible,label:'Logistics cost treatment',type:'select',options:[
       {value:'Incurred',label:'Actual cost incurred'},{value:'Additional',label:'Additional trip / separate cost'},
       {value:'Linked',label:'Pay an existing recorded cost'},{value:'Settlement',label:'Previous balance / settlement only'},
       {value:'Estimate',label:'Planned / estimate'}]},
-    {name:'sourceRef',label:'Existing cost reference (from logistics register; for linked payments)'},
-    {name:'serviceRef',label:'Trip / receipt reference (required for an additional trip)'},
-    {name:'reconciliationNote',label:'Reason for additional trip or balance',type:'textarea'},
+    {name:'sourceRef',visibleWhen:v=>transportFieldsVisible(v)&&['Linked','Settlement'].includes(v.costTreatment),label:'Existing cost reference (from logistics register; for linked payments)'},
+    {name:'serviceRef',visibleWhen:v=>transportFieldsVisible(v)&&v.costTreatment==='Additional',label:'Trip / receipt reference (required for an additional trip)'},
+    {name:'reconciliationNote',visibleWhen:v=>transportFieldsVisible(v)&&['Additional','Settlement'].includes(v.costTreatment),label:'Reason for additional trip or balance',type:'textarea'},
     {name:'description',label:'Cost details (include each date, provider and amount)',type:'textarea',required:true},
     {name:'amount',label:'Accumulated amount owed (₦)',type:'number',min:0,required:true},
     {name:'imprestManagerId',label:'Site / maintenance manager receiving payment',type:'select',required:true,options:[{value:'',label:'— Select manager —'},...managers.map(person=>({value:person.id,label:person.name+' ('+person.role+')'}))]},

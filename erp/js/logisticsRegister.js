@@ -70,7 +70,7 @@ export function buildLogisticsRegister(ctx, project, from, to) {
     }
     for(const [key,b] of grouped) {
       const error=validateCostBasis(b);
-      const ref='request:'+r.id+':'+(b.eventRef||key);
+      const ref='request:'+r.id+':'+(b.eventRef||key)+':'+b.incurredDate+':'+String(b.component||'balance').replaceAll(' ','-');
       add({ref,source:r.id,date:b.incurredDate,component:b.component||'Unallocated balance',amount:b.amount,priority:90,
         treatment:b.treatment,sourceRef:b.sourceRef||'',serviceRef:b.serviceRef||'',description:r.description||'Logistics request',
         created:r.createdAt||'',provisional:!['Approved','Partially Approved','Paid'].includes(r.status),

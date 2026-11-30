@@ -26,11 +26,12 @@ export function attachLogisticsFields(row, initial, config) {
   const note=el('input',{type:'text','aria-label':'Reconciliation reason',placeholder:'Reason for an additional trip or balance'});
   note.value=b.note||'';
   const message=el('small',{'aria-live':'polite'});
+  const serviceField=label('Trip / receipt reference',service),sourceField=label('Existing cost',source),noteField=label('Reason / notes',note);
   const box=el('fieldset',{class:'request-item-name'},[
     el('legend',{},'Logistics: date and cost basis'),
     el('p',{},'Actual costs count immediately. Linking or paying a recorded cost does not add it again. Enter one dated line per transport component.'),
     el('div',{class:'form-grid-2'},[label('Component',component),label('Date incurred',date),label('Cost treatment',treatment),
-      label('Trip / receipt reference',service),label('Existing cost',source),label('Reason / notes',note)]),message,
+      serviceField,sourceField,noteField]),message,
   ]);
   row.append(box);
   function read() {
@@ -49,6 +50,9 @@ export function attachLogisticsFields(row, initial, config) {
       ...actual.map(r=>el('option',{value:r.ref},r.date+' · '+r.source+' · '+formatCurrency(r.amount))));
     source.value=selected;
     source.disabled=!['Linked','Settlement'].includes(treatment.value);
+    sourceField.hidden=!['Linked','Settlement'].includes(treatment.value);
+    serviceField.hidden=treatment.value!=='Additional';
+    noteField.hidden=!['Additional','Settlement'].includes(treatment.value);
     message.textContent=actual.length
       ? 'Already recorded: '+actual.map(r=>r.source+' '+formatCurrency(r.amount)).join('; ')+'. Link this line, or identify a genuine additional trip.'
       : treatment.value==='Estimate'?'Planned costs remain estimates; actual costs replace them.':'Approval and payment do not delay this cost being included.';
