@@ -1,3 +1,4 @@
+import { buildLogisticsRegister } from '../logisticsRegister.js';
 import { workflowCosts } from '../fuelWorkflow.js';
 import { incurredLogisticsCosts, ordinaryProjectLogistics, isLowbedCost, isStaffOrDieselTransport } from '../projectLogistics.js';
 import { store } from '../store.js';
@@ -11,7 +12,7 @@ import { printProfitabilityReport } from '../print.js';
 import { operatorAllowanceForRows, isOwnedOperatorAllowancePayment } from '../ownedOperatorAllowance.js';
 import {
   DASHBOARD_BASIS_FROM, onDashboardBasis, dieselLogisticsBasis, rollingTransportCosts, supervisorSundayAllowanceBasis,
-  pmsBasis, maintenanceBasis, machineRecoveredBasis, dozerCostFor, SUNDAY_BONUS_BASIS_TEXT,
+  pmsKind, pmsBasis, maintenanceBasis, machineRecoveredBasis, dozerCostFor, SUNDAY_BONUS_BASIS_TEXT,
 } from '../dashboardBasis.js';
 
 export function projectNames() {
@@ -227,24 +228,26 @@ export function computeProjectStats(project, from, to) {
   const legacyRequests = fundRequests.filter((r) => !onDashboardBasis(r.date));
   const ownershipByName = new Map(store.get('inventory').map((i) => [i.name, i.ownership]));
   const distributions = store.get('dieselSiteDistributions').filter((d) => d.project === project && dateInRange(d.date, from, to));
-  const incurredLogistics = incurredLogisticsCosts(expenses, from, to);
-  const workflow = workflowCosts(store.get('fuelWorkflows'),project,from,to,incurredLogistics.dates);
-  const actualTransport = rollingTransportCosts(store.get('fundRequests').filter((r) => r.project === project && !linkedWorkflowRequests.has(r.id)), from, to, incurredLogistics.dates);
-  const ordinaryLogistics = ordinaryProjectLogistics(store.get('fundRequests').filter((r) => r.project === project && onDashboardBasis(r.date)), from, to, linkedWorkflowRequests, incurredLogistics.dates);
-  incurredLogistics.dates.forEach(date => actualTransport.datesWithDiesel.add(date));
-  ordinaryLogistics.datesWithDiesel.forEach(date => actualTransport.datesWithDiesel.add(date));
-  workflow.dieselDates.forEach(date=>actualTransport.datesWithDiesel.add(date));
+  const logisticsRegister = buildLogisticsRegister({
+    expenses: store.get('expenses'), fundRequests: store.get('fundRequests'),
+    fuelWorkflows: store.get('fuelWorkflows'), distributions, inventory: store.get('inventory'),
+    bikeFuelCollections: store.get('fuelCreditCollections').filter(c=>c.fuelType==='PMS'&&!c.workflowId&&pmsKind(c)==='bikes'&&onDashboardBasis(c.date)&&(c.project||pmsProjectForDate(c.date))===project),
+  }, project, from && from > DASHBOARD_BASIS_FROM ? from : DASHBOARD_BASIS_FROM, to);
+  // Transport is read only from the reconciled register. Other workflow costs
+  // keep their established maintenance / PMS / other cost treatment.
+  const workflow = workflowCosts(store.get('fuelWorkflows').filter(r =>
+    !(r.kind === 'Cost' && ['Diesel transport','Worker transport','Bike fuel'].includes(r.data?.category))),project,from,to);
   const pmsCollections = store.get('fuelCreditCollections')
     .filter((c) => c.fuelType === 'PMS' && !c.workflowId && dateInRange(c.date, from, to) && onDashboardBasis(c.date) && (c.project || pmsProjectForDate(c.date)) === project);
-  const pms = pmsBasis(pmsCollections);
-  const dieselLogistics = dieselLogisticsBasis(distributions.filter((d) => !actualTransport.datesWithDiesel.has(d.date)), ownershipByName);
+  const pms = pmsBasis(pmsCollections.filter(c=>pmsKind(c)!=='bikes'));
+  const dieselLogistics = logisticsRegister.estimateTotal;
   const supervisorSundayAllowance = supervisorSundayAllowanceBasis(operations, store.get('operations').filter((o) => o.siteName === project));
   const dozerByOwnership = dozerCostByOwnership(operations);
 
   const logisticsCost = legacyExpenses.filter((e) => e.category === 'Logistics' && isStaffOrDieselTransport(e)).reduce((sum, e) => sum + e.amount, 0)
     + legacyRequests.filter((r) => r.costHead === 'Logistics' && isStaffOrDieselTransport(r)).reduce((sum, r) => sum + fundRequestTotal(r), 0)
     + commercialBikeLogisticsForRows(operations)
-    + incurredLogistics.total + dieselLogistics + actualTransport.operator + actualTransport.diesel + ordinaryLogistics.operator + ordinaryLogistics.diesel + workflow.dieselTransport + workflow.workerTransport;
+    + logisticsRegister.total;
   // Fuel-category expenses/fund requests are excluded here since Diesel Cost above is already
   // derived from actual litres consumed (Daily Operations) x the diesel unit price - counting
   // the fuel purchase too would double-count the same fuel spend. Loan Repayment / Profit
@@ -297,9 +300,11 @@ export function computeProjectStats(project, from, to) {
     lowbedCost,
     otherCost,
     dieselLogistics,
-    actualOperatorTransport: incurredLogistics.operator + incurredLogistics.bikeFuel + actualTransport.operator + ordinaryLogistics.operator + workflow.workerTransport,
-    actualDieselTransport: incurredLogistics.diesel + actualTransport.diesel + ordinaryLogistics.diesel + workflow.dieselTransport,
-    provisionalReportedCosts: workflow.provisional + ordinaryLogistics.provisional,
+    actualOperatorTransport: logisticsRegister.staff + logisticsRegister.bikeFuel,
+    actualDieselTransport: logisticsRegister.diesel,
+    actualDieselTransportRecorded: logisticsRegister.rows.some(r=>r.counted&&r.component==='Diesel transport'&&r.status==='Actual'),
+    logisticsRegister,
+    provisionalReportedCosts: workflow.provisional + logisticsRegister.provisional,
     otherWorkflowCosts: workflow.other,
     supervisorSundayAllowance,
     dozerOwned: dozerByOwnership.Company,
@@ -603,9 +608,10 @@ function renderDashboardBasis(body, project, from, to) {
   const dates = [...new Set(store.get('operations')
     .filter((o) => o.siteName === project && dateInRange(o.date, effFrom, to))
     .map((o) => o.date))].sort();
-  if (!dates.length) return;
-
   const s = computeProjectStats(project, effFrom, to);
+  for (const row of s.logisticsRegister.rows.filter(r=>r.counted)) if(!dates.includes(row.date)) dates.push(row.date);
+  dates.sort();
+  if (!dates.length) return;
   const days = dates.map((d) => ({ date: d, ...computeProjectStats(project, d, d) }));
   const neg = (v) => (v >= 0 ? 'text-good' : 'text-critical');
   const money = (v) => el('span', { class: neg(v) }, formatCurrency(v));
@@ -621,7 +627,7 @@ function renderDashboardBasis(body, project, from, to) {
   const lines = [
     ['Revenue', s.provisionalRevenue, `${s.areaCleared.toFixed(1)} ha × contract rate`],
     ['Diesel Cost', s.dieselCost, `${s.fuelUsed.toLocaleString()} L used × diesel price`],
-    ['Diesel Logistics', s.dieselLogistics, 'Dated project rate: Kangidi ₦2,000/30 L from 1 Nov 2026; other sites ₦50/L'],
+    ['Logistics', s.logisticsCost, 'Actual costs by incurred day and component; estimates only where actual diesel transport is missing'],
     ['Operator Allowance', s.operatorAllowanceCost, 'Owned EMG fleet: day rate per 8 hrs (₦50,000 on Sundays)'],
     ['Supervisor Sunday Allowance', s.supervisorSundayAllowance, SUNDAY_BONUS_BASIS_TEXT],
     ['Dozer Cost — Owned', s.dozerOwned, 'Hours × hourly rate'],
@@ -636,6 +642,19 @@ function renderDashboardBasis(body, project, from, to) {
     el('thead', {}, [el('tr', {}, [el('th', {}, 'Line'), el('th', {}, 'Amount'), el('th', {}, 'Basis')])]),
     el('tbody', {}, lineRows),
   ])]));
+
+  const transportDetails = el('details', {}, [el('summary', {}, 'Logistics cost register — actuals, estimates and reconciliation')]);
+  transportDetails.append(el('p', {}, formatCurrency(s.logisticsRegister.actualTotal) + ' actual · ' +
+    formatCurrency(s.logisticsRegister.estimateTotal) + ' estimated · ' + s.logisticsRegister.reviewCount + ' item(s) to review'));
+  const transportTable = el('div'); transportDetails.append(transportTable);
+  renderTable(transportTable, { columns: [
+    {key:'date',label:'Date incurred',render:r=>formatDate(r.date)}, {key:'component',label:'Component'},
+    {key:'source',label:'Source'}, {key:'ref',label:'Cost reference',wrap:true}, {key:'status',label:'Basis / status'},
+    {key:'amount',label:'Amount',render:r=>formatCurrency(r.amount)},
+    {key:'counted',label:'Included',render:r=>r.counted?'Yes':'No'}, {key:'note',label:'Explanation',wrap:true},
+  ], rows:s.logisticsRegister.rows, emptyText:'No logistics cost records for this period.' });
+  for(const issue of s.logisticsRegister.issues) transportDetails.append(el('p', {}, issue.source+' · '+issue.note));
+  body.append(transportDetails);
 
   body.appendChild(el('h4', { class: 'subsection-title' }, 'Machine Recovery and Total Profit'));
   body.appendChild(el('div', { class: 'table-wrap' }, [el('table', { class: 'data-table' }, [

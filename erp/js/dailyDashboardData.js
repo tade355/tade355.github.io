@@ -339,7 +339,7 @@ export function buildDailyDashboard(ctx) {
     const litres = sum(dist.filter((d) => d.date === date && d.equipment === o.equipment), (d) => d.litres);
     // Diesel logistics is charged on the diesel distributed to the dozer, once per dozer per day.
     let logistics = 0;
-    if (onDashboardBasis(o.date) && ownership !== 'Partnership' && !todayStats.actualDieselTransport && !logisticsAssigned.has(o.equipment)) {
+    if (onDashboardBasis(o.date) && ownership !== 'Partnership' && !todayStats.actualDieselTransportRecorded && !todayStats.actualDieselTransport && !logisticsAssigned.has(o.equipment)) {
       logistics = dieselLogisticsCost(litres, o.siteName, o.date);
       logisticsAssigned.add(o.equipment);
       logisticsAttributed += logistics;
@@ -360,7 +360,7 @@ export function buildDailyDashboard(ctx) {
   if (todayStats.supervisorSundayAllowance) extraRows.push({ label: 'Supervisor Sunday allowance', cost: todayStats.supervisorSundayAllowance });
   const unattributedLogistics = todayStats.dieselLogistics - logisticsAttributed;
   if (unattributedLogistics > 0.5) extraRows.push({ label: 'Diesel logistics for non-working dozers', cost: unattributedLogistics });
-  if (todayStats.actualOperatorTransport) extraRows.push({ label: 'Operator transportation', cost: todayStats.actualOperatorTransport });
+  if (todayStats.actualOperatorTransport) extraRows.push({ label: 'Staff transportation / bike fuel', cost: todayStats.actualOperatorTransport });
   if (todayStats.actualDieselTransport) extraRows.push({ label: 'Diesel transportation', cost: todayStats.actualDieselTransport });
 
   // ----------------------------------------------------------------- staff
@@ -412,6 +412,8 @@ export function buildDailyDashboard(ctx) {
 
   // ------------------------------------------------------------------- flags
   const flags = [];
+  if(todayStats.logisticsRegister?.estimateTotal) flags.push({tone:'warning',text:'Logistics includes estimated diesel transport: ₦'+todayStats.logisticsRegister.estimateTotal.toLocaleString()+'. Actual diesel transport replaces this estimate.'});
+  if(cumStats.logisticsRegister?.reviewCount) flags.push({tone:'warning',text:cumStats.logisticsRegister.reviewCount+' logistics record(s) need date allocation or overlap review. See the profitability logistics register; calculations remain available.'});
   if(cumStats.provisionalReportedCosts)flags.push({tone:'warning',text:'Profit includes reported incurred costs: ₦'+cumStats.provisionalReportedCosts.toLocaleString()+'. Included by incurred date; approval and payment are tracked separately.'});
   const fmt = (n) => `${n < 0 ? '−' : ''}₦${Math.round(Math.abs(n)).toLocaleString()}`;
   if (dayOps.length && todayStats.opsProfit < 0) {

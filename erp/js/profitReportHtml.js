@@ -115,6 +115,12 @@ ${lineRows.join('\n')}
 </section>`);
   }
 
+  if (want.has('logistics') && r.logistics) {
+    const l=r.logistics;
+    const detailRows=l.rows.map(row=>'<tr><td>'+esc(row.date)+'</td><td>'+esc(row.component)+'</td><td>'+esc(row.source)+'</td><td>'+esc(row.ref)+'</td><td>'+esc(row.status)+'</td><td class="num">'+money(row.amount)+'</td><td>'+(row.counted?'Yes':'No')+'</td><td>'+esc(row.note||row.description||'')+'</td></tr>').join('');
+    out.push('<section id="logistics"><h2>Logistics cost register</h2><p>'+money(l.actualTotal)+' actual · '+money(l.estimateTotal)+' estimated · '+l.reviewCount+' item(s) to review. Payments settle costs and are not additional expenses. Items awaiting allocation or overlap review are not added again; unresolved costs make profitability tentative.</p><details><summary>Open dated breakdown</summary><div class="table-wrap"><table><thead><tr><th>Date incurred</th><th>Component</th><th>Source</th><th>Cost reference</th><th>Basis / status</th><th>Amount</th><th>Included</th><th>Explanation</th></tr></thead><tbody>'+detailRows+'</tbody></table></div>'+l.issues.map(issue=>'<p>'+esc(issue.source)+' — '+esc(issue.note)+'</p>').join('')+'</details></section>');
+  }
+
   if (want.has('daily')) {
     const rows = r.daily.map((d) => `      <tr${d.opsProfit < 0 ? ' class="flag"' : ''}><td>${shortDate(d.date)}</td><td class="num">${d.dozers}</td><td class="num">${fmt(d.hours, 1)}</td><td class="num">${fmt(d.ha, 1)}</td><td class="num">${pct(d.outputPct)}</td><td class="num">${clock(d.avgStart)}</td><td class="num">${fmt(d.revenue)}</td><td class="num">${fmt(d.cost)}</td><td class="num">${signed(d.opsProfit)}</td><td class="num">${signed(d.totalProfit)}</td></tr>`).join('\n');
     out.push(`<section id="daily">

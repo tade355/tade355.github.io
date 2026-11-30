@@ -1,10 +1,11 @@
+import { buildLogisticsRegister, LOGISTICS_COMPONENTS, validateCostBasis } from '../logisticsRegister.js';
 import { selectableProjects, selectableMachines } from '../selectionOptions.js';
 import { store } from '../store.js';
 import { supabase } from '../supabaseClient.js';
 import { IMPREST_COLUMNS, managerIsImprestEligible } from '../imprestWorkbook.js';
 import { el, formatCurrency, formatDate } from '../utils.js';
 import { openModal, openCustomModal, statusPill, renderTable } from '../ui.js';
-import { getCurrentUser, getCurrentTier, filterByProject } from '../session.js';
+import { getCurrentUser, getCurrentTier, filterByProject, filterFundRequests } from '../session.js';
 import { todayISOString, addDays } from '../dateUtils.js';
 import { FUEL_PURPOSES, lineBalance, workflowOutstanding, stationRelease } from '../fuelWorkflow.js';
 
@@ -37,7 +38,7 @@ export function openEarlierCostForm(onSaved, record = null) {
   const d=record?.data||{};
   openModal({title:record?'Edit Earlier Cost / Reimbursement Request':'Earlier Cost / Reimbursement Request',initial:{
     project:record?.project||d.project||'',incurredDate:d.incurredDate||todayISOString(),incurredTo:d.incurredTo||d.incurredDate||todayISOString(),category:d.category||'Other',equipment:d.equipment||'',costTargetType:d.costTargetType||'Project',costTargetName:d.costTargetName||'',
-    description:d.description||'',amount:d.amount||'',imprestManagerId:d.imprestManagerId||managers.find(person=>person.name===d.payee)?.id||'',imprestCategory:d.imprestCategory||legacyCategory[d.category]||'MSc',serviceProviders:d.serviceProviders||'',evidence:d.evidence||'',lateReason:d.lateReason||'',linkedFundRequestId:d.linkedFundRequestId||''
+    costTreatment:d.costTreatment||'Incurred',transportComponent:LOGISTICS_COMPONENTS.includes(d.category)?d.category:d.category==='Worker transport'?'Staff transport':'',sourceRef:d.sourceRef||'',serviceRef:d.serviceRef||'',reconciliationNote:d.reconciliationNote||'',description:d.description||'',amount:d.amount||'',imprestManagerId:d.imprestManagerId||managers.find(person=>person.name===d.payee)?.id||'',imprestCategory:d.imprestCategory||legacyCategory[d.category]||'MSc',serviceProviders:d.serviceProviders||'',evidence:d.evidence||'',lateReason:d.lateReason||'',linkedFundRequestId:d.linkedFundRequestId||''
   },fields:[
     {name:'project',label:'Project',type:'select',required:true,options:selectableProjects(store.get('projects')).map(p=>({value:p.name,label:p.name}))},
     {name:'incurredDate',label:'Cost period start',type:'date',required:true},
@@ -46,6 +47,14 @@ export function openEarlierCostForm(onSaved, record = null) {
     {name:'costTargetType',label:'Expense relates to',type:'select',required:true,options:['Project','Dozer','Vehicle','Errand'].map(value=>({value,label:value}))},
     {name:'costTargetName',label:'Vehicle name / errand / other reference (when applicable)'},
     {name:'equipment',label:'Dozer code (required for dozer costs)',type:'select',options:[{value:'',label:'— Not a dozer maintenance cost —'},...selectableMachines(store.get('inventory')).filter(i=>i.category==='Heavy Equipment').map(i=>({value:i.name,label:[i.assetCode||i.sku,i.name].filter(Boolean).join(' — ')}))]},
+    {name:'transportComponent',label:'Transport component (for logistics only)',type:'select',options:[{value:'',label:'— Other type of cost —'},...LOGISTICS_COMPONENTS.map(value=>({value,label:value}))]},
+    {name:'costTreatment',label:'Logistics cost treatment',type:'select',options:[
+      {value:'Incurred',label:'Actual cost incurred'},{value:'Additional',label:'Additional trip / separate cost'},
+      {value:'Linked',label:'Pay an existing recorded cost'},{value:'Settlement',label:'Previous balance / settlement only'},
+      {value:'Estimate',label:'Planned / estimate'}]},
+    {name:'sourceRef',label:'Existing cost reference (from logistics register; for linked payments)'},
+    {name:'serviceRef',label:'Trip / receipt reference (required for an additional trip)'},
+    {name:'reconciliationNote',label:'Reason for additional trip or balance',type:'textarea'},
     {name:'description',label:'Cost details (include each date, provider and amount)',type:'textarea',required:true},
     {name:'amount',label:'Accumulated amount owed (₦)',type:'number',min:0,required:true},
     {name:'imprestManagerId',label:'Site / maintenance manager receiving payment',type:'select',required:true,options:[{value:'',label:'— Select manager —'},...managers.map(person=>({value:person.id,label:person.name+' ('+person.role+')'}))]},
@@ -61,6 +70,21 @@ export function openEarlierCostForm(onSaved, record = null) {
     data.category = data.imprestCategory==='Diesel Transport' ? 'Diesel transport'
       : ['Staff Site Logistics','Local Transport'].includes(data.imprestCategory) ? 'Worker transport'
       : ['Vehicle Maintenance','Dozer Maintenance'].includes(data.imprestCategory) ? 'Maintenance' : 'Other';
+    if(data.transportComponent) data.category=data.transportComponent==='Staff transport'?'Worker transport':data.transportComponent;
+    if(['Diesel transport','Worker transport','Bike fuel'].includes(data.category)) {
+      const basis={component:data.category==='Worker transport'?'Staff transport':data.category,
+        incurredDate:data.incurredDate,treatment:data.costTreatment,sourceRef:data.sourceRef,serviceRef:data.serviceRef,note:data.reconciliationNote};
+      const problem=validateCostBasis(basis,todayISOString());if(problem)throw new Error(problem);
+      if(data.incurredTo!==data.incurredDate)throw new Error('Enter transport for one service date. For several days use dated lines in the Fund Request form.');
+      const context={fundRequests:filterFundRequests(store.get('fundRequests')),expenses:['Admin','Accounts'].includes(getCurrentTier())?store.get('expenses'):[],
+        fuelWorkflows:store.get('fuelWorkflows').filter(r=>r.id!==id&&(['Admin','Accounts'].includes(getCurrentTier())||r.requestedBy===getCurrentUser().id)),inventory:store.get('inventory')};
+      const existing=buildLogisticsRegister(context,data.project,data.incurredDate,data.incurredDate).rows
+        .filter(r=>r.counted&&r.status==='Actual'&&r.component===basis.component);
+      if(data.costTreatment==='Incurred'&&existing.length)throw new Error('This cost is already recorded. Link '+existing[0].ref+' or identify an additional trip.');
+      if(data.costTreatment==='Linked'&&!existing.some(r=>r.ref===data.sourceRef))throw new Error('Choose a recorded cost matching this project, service date and component.');
+    } else {
+      delete data.costTreatment;delete data.sourceRef;delete data.serviceRef;delete data.reconciliationNote;
+    }
     if((data.imprestCategory==='Dozer Maintenance'||data.costTargetType==='Dozer')&&!data.equipment) throw new Error('Select the dozer code for this reimbursement.');
     if(['Vehicle','Errand'].includes(data.costTargetType)&&!data.costTargetName?.trim()) throw new Error('Enter the vehicle or errand this cost relates to.');
     data.costTargetName = data.costTargetType==='Dozer' ? data.equipment : data.costTargetType==='Project' ? data.project : data.costTargetName.trim();
