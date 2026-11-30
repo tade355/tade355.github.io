@@ -1,3 +1,4 @@
+import { financialActivity } from './financialActivity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { incurredLogisticsCosts, ordinaryProjectLogistics } from './projectLogistics.js';
@@ -44,4 +45,14 @@ test('rolling settlements skip overridden service days without moving other days
  {description:'2 Nov diesel transport',amount:200}]};
  const out=rollingTransportCosts([r],'2026-11-01','2026-11-03',new Set(['2026-11-02']));
  assert.equal(out.operator,100);assert.equal(out.diesel,0);assert.equal(out.datesWithDiesel.size,0);
+});
+
+test('incurred cost records do not create another cash outflow or reduce the original payment',()=>{
+ const ctx={expenses:[expense('2026-11-01','Staff transport',100),expense('2026-11-01','Diesel transport',200),
+ {id:'EXP-OTHER',date:'2026-11-02',category:'Other',amount:10}],fundRequests:[
+ {id:'FR-EXAMPLE',date:'2026-11-03',paidAt:'2026-11-04',status:'Paid',paidAmount:900,items:[{amount:900}]}]};
+ const cash=financialActivity(ctx);
+ assert.equal(cash.reduce((s,r)=>s+r.amount,0),910);
+ assert.equal(cash.find(r=>r.id==='FR-EXAMPLE').date,'2026-11-04');
+ assert.equal(incurredLogisticsCosts(ctx.expenses,'2026-11-01','2026-11-01').total,300);
 });
