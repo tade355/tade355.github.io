@@ -8,6 +8,7 @@
 // `perm: 'profitReports'` marks features only Olumide's account can use.
 
 export const CATALOGUE = [
+  {kind:'Feature',route:'fundRequests',tabs:['Approvals'],label:'Previous-price crosscheck',words:'compare old previous item purchase unit prices approval supplier history'},
   {kind:'Tab',route:'fundRequests',tabs:['Fuel & Earlier Costs'],label:'Fuel & Earlier Costs',words:'credit diesel PMS oil payment arrears incurred transport profitability'},
   {kind:'Feature',route:'resourceManagement',tabs:['Diesel','Planner'],label:'Submit fuel plan',words:'AGO planning station credit approval release oil PMS'},
   { kind:'Page', route:'staffActivity', label:'Staff Activity Monitor', words:'visits logins actions time modules devices browser location usage monitoring' },
