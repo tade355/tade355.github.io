@@ -1,3 +1,4 @@
+import { operatorExtraHourRate } from './dozerRentalPolicy.js';
 // Preserve the identity of hired dozers when Fleet display names change.
 // Historical credits and work reports retain their original labels.
 const RENTAL_LABELS = [
@@ -42,20 +43,22 @@ export function officeRentalUsage(operations, equipment, from, to) {
 
 // Internal operator extra-hour entitlement. This never changes owner rental
 // credit or records a payment: Accounts must record a separate payment.
-export function extraHourRateForOwnership(ownership) {
-  return ownership === 'Rented' ? 50000 : ownership === 'Partnership' || ownership === 'Company' ? 10000 : 0;
+export function extraHourRateForOwnership(ownership, equipment, dailyRentalRate, hourlyRate = 0) {
+  return operatorExtraHourRate(ownership, equipment, dailyRentalRate, hourlyRate);
 }
 
-export function internalExtraHourAllowances(operations, inventory) {
-  return (inventory || []).flatMap((asset) => {
-    const rate = extraHourRateForOwnership(asset.ownership);
-    if (!rate) return [];
-    return officeRentalUsage(operations, asset.name, '0000-01-01').work
-      .filter((day) => day.extraHours > 0)
-      .map((day) => ({ date: day.date, equipment: asset.name, ownership: asset.ownership,
-        project: day.project, extraHours: day.extraHours, hourlyRate: rate,
-        amountDue: day.extraHours * rate }));
-  }).sort((a, b) => b.date.localeCompare(a.date) || a.equipment.localeCompare(b.equipment));
+export function internalExtraHourAllowances(operations, inventory, ratesAsOf) {
+  return (inventory || []).flatMap((asset) =>
+    officeRentalUsage(operations, asset.name, '0000-01-01').work
+      .filter(day => day.extraHours > 0)
+      .map(day => {
+        const rates = ratesAsOf ? ratesAsOf(asset.name, day.date) : asset;
+        const rate = extraHourRateForOwnership(asset.ownership || 'Company', asset.name, rates.rentalRatePerDay, rates.hourlyRate);
+        return { date: day.date, equipment: asset.name, ownership: asset.ownership,
+          project: day.project, extraHours: day.extraHours, hourlyRate: rate,
+          amountDue: day.extraHours * rate };
+      })
+  ).sort((a, b) => b.date.localeCompare(a.date) || a.equipment.localeCompare(b.equipment));
 }
 
 // Internal daily audit. Business work is shown to management, but never

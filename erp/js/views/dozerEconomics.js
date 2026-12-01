@@ -1,10 +1,11 @@
+import { createDozerCostLookup } from '../dashboardBasis.js';
 import { buildMaintenanceCostReport } from '../maintenanceCostReport.js';
 import { openMaintenanceCostReport, maintenanceCostContext } from '../maintenanceCostReportUi.js';
 import { store } from '../store.js';
 import { formatCurrency, formatDate, el, dateInRange } from '../utils.js';
 import { sectionHeader, statCard, renderTable, statusPill, dateRangeFields } from '../ui.js';
 import { getCurrentTier, getCurrentUserId } from '../session.js';
-import { hourlyRateAsOf } from '../rateHistory.js';
+import { hourlyRateAsOf, dozerRatesAsOf } from '../rateHistory.js';
 
 function companyDozers() {
   return store.get('inventory').filter((i) => i.ownership === 'Company' || !i.ownership);
@@ -22,10 +23,12 @@ function renderCompanyPerformance(container, from, to) {
 
   const costReport=buildMaintenanceCostReport(maintenanceCostContext(),{from,to});
   const maintenanceByDozer=new Map(costReport.byDozer.map(r=>[r.dozer,r.amount]));
+  const rentalCost = createDozerCostLookup(store.get('operations'), new Map(store.get('inventory').map(asset => [asset.name, asset.ownership || 'Company'])),
+      hourlyRateAsOf, (equipment, date) => dozerRatesAsOf(equipment, date).rentalRatePerDay);
   const rows = companyDozers().map((d) => {
     const operations = store.get('operations').filter((o) => o.equipment === d.name && dateInRange(o.date, from, to));
     const hours = operations.reduce((sum, o) => sum + (o.hoursWorked || 0), 0);
-    const revenueProxy = operations.reduce((sum, o) => sum + (o.hoursWorked || 0) * hourlyRateAsOf(o.equipment, o.date), 0);
+    const revenueProxy = operations.filter(o => o.workType !== 'Business').reduce((sum, o) => sum + rentalCost(o).cost, 0);
     const maintenanceCost = maintenanceByDozer.get(d.name) || 0;
     const profit = revenueProxy - maintenanceCost;
     const daysWorked = new Set(operations.map((o) => o.date)).size;
@@ -39,7 +42,7 @@ function renderCompanyPerformance(container, from, to) {
   });
 
   container.appendChild(el('h3', { class: 'subsection-title' }, 'Company-Owned Dozer Performance'));
-  container.appendChild(el('p', { class: 'section-subtitle' }, 'Revenue is an estimate (hours worked × the dozer\'s ₦/hr rate in effect on each day — see Fleet Management → Fleet Rate History), not real billed revenue — clients are invoiced per project, not per machine. Days Available, % Optimization, Potential Revenue, and Shortfall need both From and To set — Downtime here means calendar days with no daily operations report, not specifically repair time (see Maintenance Log for that).'));
+  container.appendChild(el('p', { class: 'section-subtitle' }, 'Revenue is an estimate (regular office hours × the dated hourly rate, plus extra office hours × daily rental ÷ 2 ÷ 8; Company trekking is free — see Fleet Management → Fleet Rate History), not real billed revenue — clients are invoiced per project, not per machine. Days Available, % Optimization, Potential Revenue, and Shortfall need both From and To set — Downtime here means calendar days with no daily operations report, not specifically repair time (see Maintenance Log for that).'));
   container.appendChild(el('p',{class:'section-subtitle'},'Maintenance cost uses the same request/expense and job-allocation basis as the Maintenance Expense Report; supporting log costs are not added a second time.'));
   const tableContainer = el('div');
   container.appendChild(tableContainer);

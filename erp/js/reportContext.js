@@ -2,7 +2,7 @@ import { todayISOString } from './dateUtils.js';
 // Builds the `ctx` object the pure report/dashboard builders work from, out of
 // the live ERP store.
 import { store } from './store.js';
-import { hourlyRateAsOf, dieselRateAsOf, projectRateAsOf } from './rateHistory.js';
+import { dozerRatesAsOf, hourlyRateAsOf, dieselRateAsOf, projectRateAsOf } from './rateHistory.js';
 import { operatorAllowanceForRows, isOwnedOperatorAllowancePaymentFor } from './ownedOperatorAllowance.js';
 import { netPay as dozerPayrollNetPay, liveBalanceOwed } from './views/dozerPayroll.js';
 import { netPay as payrollNetPay } from './views/payroll.js';
@@ -71,6 +71,7 @@ export function liveContext(project) {
     // Staff records are HR data: only Admin accounts can open them in the ERP.
     canViewStaffRecords: getCurrentTier() === 'Admin',
     dieselStockCounts: store.get('dieselStockCounts'),
+    dozerRatesAsOf,
     hourlyRateAsOf,
     dieselRateAsOf,
     projectRateAsOf,

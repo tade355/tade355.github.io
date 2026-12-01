@@ -3,7 +3,7 @@
 // reports can group them by dozer, operator, supervisor or day.
 //
 // Pure: everything comes in through `ctx` (see reportContext.js).
-import { onDashboardBasis, dozerCostFor, dieselLogisticsCost } from './dashboardBasis.js';
+import { onDashboardBasis, createDozerCostLookup, dieselLogisticsCost } from './dashboardBasis.js';
 
 export const EXPECTED_HA_PER_8HRS = 1.3;
 
@@ -23,12 +23,13 @@ export function economicsByOp(ctx, project, ops) {
   const ownershipByName = new Map(ctx.inventory.map((i) => [i.name, i.ownership]));
   const dist = ctx.distributions.filter((d) => d.project === project);
   const assigned = new Set();
+  const rentalLookup=createDozerCostLookup(ctx.operations||ops,ownershipByName,ctx.hourlyRateAsOf,(name,date)=>ctx.dozerRatesAsOf?.(name,date)?.rentalRatePerDay||0);
   const statsByDate = new Map();
   return ops.map((o) => {
     const ownership = ownershipByName.get(o.equipment) || 'Company';
     const rate = ctx.projectRateAsOf(project, o.operationType, o.date).rate || 0;
     const revenue = o.operationType === 'Trekking' ? 0 : (o.quantity || 0) * rate;
-    const dozer = dozerCostFor(o, ownership, ctx.hourlyRateAsOf(o.equipment, o.date));
+    const dozer = rentalLookup(o).cost;
     const diesel = (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date);
     let logistics = 0;
     const key = `${o.date}|${o.equipment}`;

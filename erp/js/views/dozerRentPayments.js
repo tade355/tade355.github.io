@@ -255,9 +255,9 @@ function renderRentalCreditLedger(container, refresh) {
     showDaily();
 
     container.appendChild(el('h3', { class: 'subsection-title' }, 'Extra-Hour Operator Allowance — Internal'));
-    container.appendChild(el('p', { class: 'section-subtitle' }, 'Recorded office hours above 8 in one day: Rented ₦50,000/hr; Partnership and Company ₦10,000/hr. These are calculated entitlements, not recorded payments. They are excluded from owner statements and rental-day usage.'));
+    container.appendChild(el('p', { class: 'section-subtitle' }, 'Office hours above 8 per dozer/day: Rented = dated daily rental ÷ 2 ÷ 8 (Collins ₦220,000 ÷ 8); Partnership and Company operator allowance = ₦10,000/hr. These are calculated entitlements, not recorded payments. They are excluded from owner statements and rental-day usage.'));
     const allowanceTable = el('div'); container.appendChild(allowanceTable);
-    const allowanceRows = internalExtraHourAllowances(store.get('operations'), store.get('inventory'));
+    const allowanceRows = internalExtraHourAllowances(store.get('operations'), store.get('inventory'), dozerRatesAsOf);
     renderTable(allowanceTable, {
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },

@@ -332,7 +332,6 @@ export function printDozerSettlement(settlement, ownerName) {
       </tbody>
       <tfoot><tr><td>Balance Payable to Owner</td><td>${formatCurrency(balance)}</td></tr></tfoot>
     </table>
-    ${settlement.notes ? `<div class="print-block"><strong>Notes:</strong><p>${settlement.notes}</p></div>` : ''}
     ${signatureBlock(['Prepared By', 'Owner Acknowledgement'])}
   `;
   render(html);
@@ -1065,12 +1064,17 @@ export function printHtmlDocument(html) {
 
 export function printDozerRentalStatement(row) {
   const workByDate = new Map();
-  (row.work || []).forEach((work) => {
+  (row.work || []).filter(work => work.workType !== 'Business').forEach((work) => {
     const current = workByDate.get(work.date) || { date: work.date, hours: 0, projects: new Set() };
-    current.hours += Number(work.hoursWorked || 0);
+    current.hours = Math.min(8, current.hours + Math.max(0, Number(work.hoursWorked || 0)));
     if (work.project) current.projects.add(work.project);
     workByDate.set(work.date, current);
   });
+  // Rebuild owner totals from the filtered/capped evidence, never private totals.
+  const ownerHours = [...workByDate.values()].reduce((total, day) => total + day.hours, 0);
+  const ownerDays = ownerHours / 8;
+  const remainingDays = Number(row.remainingDays || 0) + Number(row.workedDays || 0) - ownerDays;
+  row = { ...row, hoursWorked: ownerHours, workedDays: ownerDays, remainingDays, remainingValue: remainingDays * Number(row.rate || 0) };
   const movements = [
     ...(row.credits || []).map((credit) => ({
       date: credit.paymentDate, type: 'Rental payment', days: '+' + Number(credit.daysPaid).toFixed(2),
