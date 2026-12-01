@@ -4,13 +4,14 @@ import { isVehicleLogisticsCost } from './additionalOperatingCosts.js';
 import { isLowbedCost } from './projectLogistics.js';
 import { dieselLogisticsCost } from './rules.js';
 
-export const LOGISTICS_COMPONENTS = ['Diesel transport', 'Staff transport', 'Bike fuel'];
+export const LOGISTICS_COMPONENTS = ['Diesel transport', 'Staff transport', 'Bike fuel', 'Vehicle repairs / servicing'];
 export const COST_TREATMENTS = ['Incurred', 'Additional', 'Linked', 'Settlement', 'Estimate'];
 const dayOK = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && !Number.isNaN(Date.parse(value+'T00:00:00Z')) && new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 const norm = value => String(value || '').trim().toLowerCase().replace(/\s+/g,' ');
 const componentName = value => value === 'Worker transport' ? 'Staff transport' : value;
 export function inferLogisticsComponent(text) {
   text=String(text||'');
+  if (isVehicleLogisticsCost({category:'Logistics',description:text})) return 'Vehicle repairs / servicing';
   if (/bike|motorcycle/i.test(text) && /fuel|petrol|pms/i.test(text)) return 'Bike fuel';
   const diesel=/diesel|\bago\b/i.test(text);
   const staff=/operator|worker|staff|personnel|mechanic/i.test(text);
@@ -21,7 +22,7 @@ export function inferLogisticsComponent(text) {
 }
 export function validateCostBasis(basis, today) {
   if(!basis) return '';
-  if(basis.treatment!=='Settlement' && !LOGISTICS_COMPONENTS.includes(basis.component)) return 'Choose diesel transport, staff transport or bike fuel.';
+  if(basis.treatment!=='Settlement' && !LOGISTICS_COMPONENTS.includes(basis.component)) return 'Choose diesel transport, staff transport, bike fuel or vehicle repairs / servicing.';
   if(!COST_TREATMENTS.includes(basis.treatment)) return 'Choose how this cost should be recorded.';
   if(!dayOK(basis.incurredDate)) return 'Enter the actual service date for each logistics line.';
   if(basis.treatment !== 'Estimate' && today && basis.incurredDate>today) return 'Future transport must be marked Planned / estimate.';
@@ -38,7 +39,7 @@ function ambiguous(text) {
 export function buildLogisticsRegister(ctx, project, from, to) {
   const candidates=[], notes=[];
   const inRange=date=>dayOK(date)&&(!from||date>=from)&&(!to||date<=to);
-  const requests=(ctx.fundRequests||[]).filter(r=>r.project===project&&r.costHead==='Logistics'&&!isVehicleLogisticsCost(r));
+  const requests=(ctx.fundRequests||[]).filter(r=>r.project===project&&r.costHead==='Logistics');
   const structuredRequests=new Set(requests.filter(r=>(r.items||[]).some(i=>i.costBasis)).map(r=>r.id));
   const workflows=(ctx.fuelWorkflows||[]).filter(r=>r.project===project&&r.kind==='Cost'&&LOGISTICS_COMPONENTS.includes(componentName(r.data?.category)));
   const workflowLinked=new Set(workflows.map(r=>r.data?.linkedFundRequestId).filter(Boolean));
@@ -48,7 +49,7 @@ export function buildLogisticsRegister(ctx, project, from, to) {
     candidates.push({...row, amount:Number.isFinite(amount)?amount:0, invalid:row.invalid||!Number.isFinite(amount)||amount<0, counted:false, status:row.status||'Actual', note:row.note||(!Number.isFinite(amount)||amount<0?'Invalid cost amount':'')});
   };
   for(const e of ctx.expenses||[]) {
-    if(e.project!==project||e.category!=='Logistics'||isVehicleLogisticsCost(e)||isLowbedCost(e)||String(e.id).startsWith('FUEL-WF:')) continue;
+    if(e.project!==project||e.category!=='Logistics'||isLowbedCost(e)||String(e.id).startsWith('FUEL-WF:')) continue;
     const explicit=String(e.description||'').match(/^Daily logistics\s*[—–-]\s*(Staff transport|Diesel transport|Bike fuel)\b/i)?.[1];
     const component=LOGISTICS_COMPONENTS.find(c=>norm(c)===norm(explicit))||inferLogisticsComponent(e.description);
     if(!component) continue;
@@ -91,7 +92,7 @@ export function buildLogisticsRegister(ctx, project, from, to) {
     }
     if(!['Approved','Partially Approved','Paid'].includes(r.status)&&!/\bincurred\b/i.test(text)) continue;
     add({ref:'request:'+r.id+':legacy',source:r.id,date:r.date,component,
-      amount:(r.items||[]).reduce((s,i)=>s+Number(i.amount||0),0),priority:60,treatment:'Incurred',
+      amount:(r.items||[]).reduce((s,i)=>s+Number(i.amount||0),0),priority:component==='Vehicle repairs / servicing'&&r.status==='Paid'?65:60,treatment:'Incurred',
       description:r.description,created:r.createdAt||'',provisional:!['Approved','Partially Approved','Paid'].includes(r.status),
       note:'Legacy request date used; verify the service date.'});
   }
@@ -125,7 +126,9 @@ export function buildLogisticsRegister(ctx, project, from, to) {
     description:'Dated transport rate × litres supplied; replaced by reported actual diesel transport.'});
   const buckets=new Map();
   for(const row of candidates) {
-    const key=row.date+'|'+row.component;
+    const vehicle = row.component === 'Vehicle repairs / servicing';
+    const asset = String(row.description||'').match(/tacoma|(?:bike|motorcycle)\s*[-#]?\s*\d+/i)?.[0]?.toLowerCase().replace(/\s+/g,'') || 'unassigned';
+    const key=row.date+'|'+row.component+(vehicle?'|'+asset:'');
     if(!buckets.has(key)) buckets.set(key,[]);
     buckets.get(key).push(row);
   }
@@ -173,6 +176,7 @@ export function buildLogisticsRegister(ctx, project, from, to) {
   const result={rows:candidates.sort((a,b)=>a.date.localeCompare(b.date)||a.component.localeCompare(b.component)||a.ref.localeCompare(b.ref)),
     issues:notes,total:sum(counted),actualTotal:sum(actual),estimateTotal:sum(counted.filter(r=>r.status==='Estimate')),
     staff:sum(actual.filter(r=>r.component==='Staff transport')),bikeFuel:sum(actual.filter(r=>r.component==='Bike fuel')),
+    vehicleRepairs:sum(actual.filter(r=>r.component==='Vehicle repairs / servicing')),
     diesel:sum(actual.filter(r=>r.component==='Diesel transport')),provisional:sum(actual.filter(r=>r.provisional))};
   result.reviewCount=notes.length+candidates.filter(r=>/review/i.test(r.status)||/^Legacy request/.test(r.note)).length;
   return result;

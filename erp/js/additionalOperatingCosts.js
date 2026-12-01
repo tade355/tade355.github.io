@@ -10,10 +10,10 @@ export function isVehicleLogisticsCost(row) {
     && /repair|maintenance|maintain|mentain|servic|tyre|tire|tube|nozzle|pump|oil|workmanship|sprocket|chain/i.test(text);
 }
 export function additionalOperatingCosts(ctx, project, from, to, today) {
-  const result = { manualOperations: 0, vehicleLogistics: 0, provisional: 0, rows: [], issues: [] };
+  const result = { manualOperations: 0, provisional: 0, rows: [], issues: [] };
   const inRange = date => date && date >= DASHBOARD_BASIS_FROM && (!from || date >= from) && (!to || date <= to) && (!today || date <= today);
   const requests = (ctx.fundRequests || []).filter(row => row.project === project && row.status !== 'Rejected'
-    && inRange(row.date) && (row.costHead === 'Manual Operations' || isVehicleLogisticsCost(row)));
+    && inRange(row.date) && row.costHead === 'Manual Operations');
   const rank = row => row.status === 'Paid' ? 3 : ['Approved', 'Partially Approved'].includes(row.status) ? 2 : 1;
   requests.sort((a,b) => rank(b)-rank(a) || String(a.id).localeCompare(String(b.id)));
   const seen = new Map(), countedRequests = new Set();
@@ -28,7 +28,7 @@ export function additionalOperatingCosts(ctx, project, from, to, today) {
       continue;
     }
     seen.set(key, row.id); countedRequests.add(row.id);
-    const component = row.costHead === 'Manual Operations' ? 'manualOperations' : 'vehicleLogistics';
+    const component = 'manualOperations';
     result[component] += amount;
     const provisional = !['Approved', 'Partially Approved', 'Paid'].includes(row.status);
     if (provisional) result.provisional += amount;
@@ -36,12 +36,12 @@ export function additionalOperatingCosts(ctx, project, from, to, today) {
   }
   for (const row of ctx.expenses || []) {
     if (row.project !== project || !inRange(row.date) || String(row.id || '').startsWith('FUEL-WF:')) continue;
-    if (row.category !== 'Manual Operations' && !isVehicleLogisticsCost(row)) continue;
+    if (row.category !== 'Manual Operations') continue;
     const linked = row.fundRequestId || row.requestId;
     if (linked && countedRequests.has(linked)) continue;
     const amount = amountOf(row);
     if (!(amount > 0)) continue;
-    const component = row.category === 'Manual Operations' ? 'manualOperations' : 'vehicleLogistics';
+    const component = 'manualOperations';
     result[component] += amount;
     result.rows.push({ source: row.id, date: row.date, component, amount, provisional: false });
   }

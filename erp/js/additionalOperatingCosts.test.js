@@ -20,16 +20,27 @@ test('linked payment expense does not add a second cost',()=>{
 test('vehicle repairs are logistics; matching paid and unpaid copies count once with a review flag',()=>{
  const source=request('V1','Logistics',70,'Tacoma repairs','Paid');
  const copy={...source,id:'V2',status:'Approved',items:source.items.map(i=>({...i,unit:'Pieces'}))};
- const result=additionalOperatingCosts({fundRequests:[copy,source]},project,date,today,today);
- assert.equal(result.vehicleLogistics,70);assert.equal(result.rows[0].source,'V1');assert.equal(result.issues.length,1);
+ const result=buildLogisticsRegister({fundRequests:[copy,source]},project,date,today);
+ assert.equal(result.vehicleRepairs,70);assert.equal(result.rows.find(row=>row.counted).source,'V1');assert.equal(result.rows.filter(row=>!row.counted).length,1);
  assert.equal(isVehicleLogisticsCost(request('D1','Maintenance',5,'Dozer oil')),false);
  assert.equal(isVehicleLogisticsCost(request('V3','Logistics',5,'Bike servicing oil')),true);
 });
 test('bike repair bundle is not also counted as bike fuel in the transport register',()=>{
  const source=request('V1','Logistics',24,'Bike servicing oil, workmanship and fuel','Paid');
- assert.equal(additionalOperatingCosts({fundRequests:[source]},project,date,today,today).vehicleLogistics,24);
- assert.equal(buildLogisticsRegister({fundRequests:[source]},project,date,today).total,0);
+ const result=buildLogisticsRegister({fundRequests:[source]},project,date,today);
+ assert.equal(result.total,24);assert.equal(result.vehicleRepairs,24);assert.equal(result.bikeFuel,0);
 });
 test('additional costs do not change pre-dashboard-basis calculations',()=>{
  assert.equal(additionalOperatingCosts({fundRequests:[{...request('OLD','Manual Operations',100,'Root picking','Paid'),date:'2026-10-01'}]},project,'2026-10-01',today,today).manualOperations,0);
+});
+
+test('vehicle servicing can be entered with a dated cost basis in the request form',()=>{
+ const row=request('V3','Logistics',70,'Tacoma repair','Pending');
+ row.items[0].costBasis={component:'Vehicle repairs / servicing',treatment:'Incurred',incurredDate:date,eventRef:'repair-test'};
+ const result=buildLogisticsRegister({fundRequests:[row]},project,date,today);
+ assert.equal(result.vehicleRepairs,70);assert.equal(result.provisional,70);
+});
+test('different vehicles are not treated as overlapping jobs on the same date',()=>{
+ const result=buildLogisticsRegister({fundRequests:[request('B1','Logistics',20,'Bike 001 repairs','Paid'),request('B2','Logistics',30,'Bike 002 repairs','Paid')]},project,date,today);
+ assert.equal(result.vehicleRepairs,50);
 });

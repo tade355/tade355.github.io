@@ -241,15 +241,7 @@ export function computeProjectStats(project, from, to) {
 
   const additionalCosts = additionalOperatingCosts({fundRequests: store.get('fundRequests'), expenses: store.get('expenses')}, project, from, to, todayISOString());
   const manualOperationsCost = additionalCosts.manualOperations;
-  const vehicleLogisticsCost = additionalCosts.vehicleLogistics;
-  logisticsRegister.total += vehicleLogisticsCost;
-  logisticsRegister.actualTotal += vehicleLogisticsCost;
-  logisticsRegister.rows.push(...additionalCosts.rows.filter(row => row.component === 'vehicleLogistics').map(row => ({
-    ...row, ref: 'vehicle:' + row.source, component: 'Bike / Tacoma repairs and servicing',
-    status: 'Actual', counted: true, note: row.provisional ? 'Incurred; approval/payment pending' : ''
-  })));
-  logisticsRegister.issues.push(...additionalCosts.issues);
-  logisticsRegister.reviewCount += additionalCosts.issues.length;
+  const vehicleLogisticsCost = logisticsRegister.vehicleRepairs || 0;
   const logisticsCost = legacyExpenses.filter((e) => e.category === 'Logistics' && isStaffOrDieselTransport(e)).reduce((sum, e) => sum + e.amount, 0)
     + legacyRequests.filter((r) => r.costHead === 'Logistics' && isStaffOrDieselTransport(r)).reduce((sum, r) => sum + fundRequestTotal(r), 0)
     + commercialBikeLogisticsForRows(operations)
