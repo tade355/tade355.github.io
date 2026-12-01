@@ -441,7 +441,7 @@ function profitSection(d) {
     ['Revenue', 'provisionalRevenue', 'Ha × contract rate'],
     ['Diesel Cost', 'dieselCost', 'Litres used × diesel price'],
     ['Manual Operations', 'manualOperationsCost', 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
-    ['Logistics', 'logisticsCost', 'Staff/diesel transport, bike fuel and bike/Tacoma repairs and servicing; actual dated costs'],
+    ['Logistics', 'logisticsCost', 'Staff/diesel transport, bike fuel and hotel/accommodation and bike/Tacoma repairs and servicing; actual dated costs'],
     ['Operator Allowance', 'operatorAllowanceCost', 'Owned EMG operators, day rate per 8 hrs'],
     ['Supervisor Sunday Allowance', 'supervisorSundayAllowance', SUNDAY_BONUS_BASIS_TEXT],
     ['Dozer Cost — Owned', 'dozerOwned', OWNED_RENTAL_COST_BASIS_TEXT],

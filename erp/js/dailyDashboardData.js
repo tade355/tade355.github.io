@@ -353,6 +353,7 @@ export function buildDailyDashboard(ctx) {
     };
   }).sort((a, b) => a.net - b.net);
   const extraRows = [];
+  if (todayStats.accommodationCost) extraRows.push({label:'Hotel / accommodation',cost:todayStats.accommodationCost});
   if (todayStats.manualOperationsCost) extraRows.push({label:'Manual operations',cost:todayStats.manualOperationsCost});
   if (todayStats.vehicleLogisticsCost) extraRows.push({label:'Bike / Tacoma repairs and servicing',cost:todayStats.vehicleLogisticsCost});
   if(todayStats.otherWorkflowCosts)extraRows.push({label:'Other fuel / reported project costs',cost:todayStats.otherWorkflowCosts});

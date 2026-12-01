@@ -105,3 +105,33 @@ test('a shared source split across service days reconciles identically by day an
  assert.equal(period.staff,300);
  assert.equal(period.staff,run({fundRequests:[r]}).staff+run({fundRequests:[r]},'2026-11-02','2026-11-02').staff);
 });
+
+test('hotel is a logistics component with actual stay dates',()=>{
+ const r=request('H1',60,basis('Hotel / accommodation'),{description:'Hotel room'});
+ const result=run({fundRequests:[r]});
+ assert.equal(result.accommodation,60);assert.equal(result.staff,0);
+ assert.equal(result.provisional,60);
+});
+test('itemised hotel nights use stay dates, not the later payment date',()=>{
+ const r={id:'H2',project,date:'2026-11-20',costHead:'Logistics',status:'Paid',
+ description:'Hotel 18/11/26@₦20,000 19/11/26@₦30,000',
+ items:[{amount:50000,description:'Hotel'}]};
+ const first=buildLogisticsRegister({fundRequests:[r]},project,'2026-11-18','2026-11-18');
+ const payment=buildLogisticsRegister({fundRequests:[r]},project,'2026-11-20','2026-11-20');
+ assert.equal(first.accommodation,20000);assert.equal(payment.accommodation,0);
+});
+test('outstanding hotel balance needs original stay allocation',()=>{
+ const r={id:'H3',project,date:day,costHead:'Logistics',status:'Paid',description:'Outstanding hotel bill',items:[{amount:100}]};
+ const result=run({fundRequests:[r]});
+ assert.equal(result.accommodation,0);assert.ok(result.issues.some(row=>/original stay/.test(row.note)));
+});
+test('mixed transport and hotel does not put the whole request under accommodation',()=>{
+ const r={id:'H4',project,date:day,costHead:'Logistics',status:'Paid',description:'Travel',
+ items:[{description:'Staff transportation',amount:20},{description:'Hotel',amount:10}]};
+ const result=run({fundRequests:[r]});
+ assert.equal(result.accommodation,10);assert.ok(result.issues.some(row=>/Mixed hotel/.test(row.note)));
+});
+test('rejected structured hotel costs are excluded',()=>{
+ const r=request('H5',100,basis('Hotel / accommodation'),{status:'Rejected',description:'Hotel'});
+ assert.equal(run({fundRequests:[r]}).accommodation,0);
+});

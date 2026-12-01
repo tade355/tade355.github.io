@@ -383,7 +383,7 @@ export function buildDashboardHtml(d, { expectedHaPer8 = 1.3, idealStart = '7:00
     ['Revenue', 'provisionalRevenue', 'Ha × ₦845,000/ha'],
     ['Diesel Cost', 'dieselCost', 'Litres used × diesel price'],
     ['Manual Operations', 'manualOperationsCost', 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
-    ['Logistics', 'logisticsCost', 'Staff/diesel transport, bike fuel and bike/Tacoma repairs and servicing; excludes lowbed'],
+    ['Logistics', 'logisticsCost', 'Staff/diesel transport, bike fuel and hotel/accommodation and bike/Tacoma repairs and servicing; excludes lowbed'],
     ['Operator Allowance', 'operatorAllowanceCost', 'Owned EMG operators, day rate per 8 hrs'],
     ['Supervisor Sunday Allowance', 'supervisorSundayAllowance', SUNDAY_BONUS_BASIS_TEXT],
     ['Dozer Cost — Owned', 'dozerOwned', OWNED_RENTAL_COST_BASIS_TEXT],
