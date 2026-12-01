@@ -1,9 +1,8 @@
-import { linkedMaintenanceAllocations, maintenanceSources } from '../maintenanceJobs.js';
+import { openMaintenanceCostReport, maintenanceCostContext } from '../maintenanceCostReportUi.js';
+import { buildMaintenanceCostReport } from '../maintenanceCostReport.js';
 import { renderMaintenanceJobs } from '../maintenanceJobsUi.js';
 import { getCurrentTier } from '../session.js';
 import { getCurrentUserId } from '../session.js';
-import { maintenanceFuelDetails } from '../fuelLedger.js';
-import { isLowbedCost } from '../projectLogistics.js';
 import { selectableProjects, selectableEmployees, selectableMachines, machineStateAsOf } from '../selectionOptions.js';
 import { engineServiceStatus } from '../serviceTracking.js';
 import { store } from '../store.js';
@@ -234,99 +233,7 @@ function maintenanceFields() {
 }
 
 
-function openMaintenanceExpenseReport() {
-  if (getCurrentUserId() !== 'EMP-26') return;
-  openCustomModal({
-    title: 'Dozer Maintenance Expense Report', wide: true,
-    build: container => {
-      const from = el('input', { type: 'date', 'aria-label': 'Start date' });
-      from.value = todayISOString().slice(0, 7) + '-01';
-      const to = el('input', { type: 'date', 'aria-label': 'End date' }); to.value = todayISOString();
-      const grouping = el('select', { 'aria-label': 'Group maintenance costs' }, [
-        el('option', { value: 'dozer' }, 'Group by dozer'), el('option', { value: 'item' }, 'Group by item'),
-      ]);
-      const preview = el('iframe', { title: 'Maintenance expense report preview', sandbox: '' });
-      preview.style.cssText = 'width:100%;height:65vh;border:1px solid #d3dfd6;border-radius:8px;margin-top:12px;';
-      let html = '';
-      const escape = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-      const money = value => '₦' + Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
-      function buildReport() {
-        if (getCurrentUserId() !== 'EMP-26') throw new Error('This report is available only to Olumide.');
-        if (!from.value || !to.value || from.value > to.value) throw new Error('Choose a valid start and end date.');
-        const inRange = date => date && date >= from.value && date <= to.value;
-        const requests = store.get('fundRequests').filter(row => row.costHead === 'Maintenance' && !isLowbedCost(row)
-          && inRange(row.date) && (['Approved', 'Partially Approved', 'Paid'].includes(row.status)
-            || /\bincurred\b/i.test([row.description, row.notes].join(' '))));
-        const includedRequests = new Set(requests.map(row => row.id));
-        const rows = [];
-        const jobSources=maintenanceSources(Object.fromEntries(['fundRequests','expenses'].map(k=>[k,store.get(k)])));
-        function add(row, item, amount, source, collection, lineIndex=0) {
-          if (!(Number(amount) > 0)) return;
-          const tagged = /^\[([^\]]+)\]\s*(.*)$/.exec(item || '');
-          const allocations=collection?linkedMaintenanceAllocations(collection,row.id,lineIndex,Number(amount),store.get('maintenanceJobLinks'),store.get('maintenanceLogs'),jobSources):[];
-          if(allocations.length){allocations.forEach(a=>rows.push({date:row.date,dozer:a.dozer,item:tagged?tagged[2]:item||'Unitemised maintenance',amount:a.amount,source:source+(a.jobId?' · Job '+a.jobId:''),reference:row.id,project:row.project||row.siteName||''}));return;}
-          const name = String(row.equipment || '');
-          const dozer = tagged ? tagged[1] : name && !name.includes(',') ? name : 'Unallocated / shared — review';
-          rows.push({ date: row.date, dozer, item: tagged ? tagged[2] : item || 'Unitemised maintenance',
-            amount: Number(amount), source, reference: row.id, project: row.project || row.siteName || '' });
-        }
-        requests.forEach(row => (row.items || []).forEach((item,index) => add(row, item.description, item.amount, 'Incurred maintenance request','fundRequests',index)));
-        store.get('expenses').filter(row => row.category === 'Maintenance' && inRange(row.date) && !isLowbedCost(row)
-          && !includedRequests.has(row.fundRequestId) && !String(row.id || '').startsWith('FUEL-WF:'))
-          .forEach(row => add(row, row.description, row.amount, 'Direct expense','expenses'));
-        store.get('fuelWorkflows').filter(row => row.kind === 'Cost' && row.data?.category === 'Maintenance'
-          && !includedRequests.has(row.data.linkedFundRequestId)).forEach(row => {
-            const start = row.data.incurredDate, end = row.data.incurredTo || start;
-            if (!start || end < from.value || start > to.value) return;
-            const totalDays = Math.round((new Date(end) - new Date(start)) / 86400000) + 1;
-            const first = start > from.value ? start : from.value, last = end < to.value ? end : to.value;
-            const days = Math.round((new Date(last) - new Date(first)) / 86400000) + 1;
-            add({ ...row, date: first, equipment: row.data.equipment || '', project: row.project },
-              row.data.description || row.data.reason || 'Earlier maintenance cost', Number(row.data.amount || 0) * days / totalDays, 'Earlier incurred cost');
-          });
-        store.get('dieselSiteDistributions').filter(row => inRange(row.date)).forEach(row => {
-          const fuel = maintenanceFuelDetails(row);
-          if (fuel) add(row, 'Maintenance diesel — ' + fuel.kind + ' (' + fuel.hours + ' hrs)', fuel.cost, 'Maintenance fuel consumption');
-        });
-        rows.sort((a, b) => a.dozer.localeCompare(b.dozer) || a.date.localeCompare(b.date));
-        const groups = new Map();
-        rows.forEach(row => {
-          const key = grouping.value === 'item' ? row.item : row.dozer;
-          if (!groups.has(key)) groups.set(key, []);
-          groups.get(key).push(row);
-        });
-        const total = rows.reduce((sum, row) => sum + row.amount, 0);
-        const body = [...groups].map(([key, entries]) => '<h2>' + escape(key) + ' — ' + money(entries.reduce((sum, row) => sum + row.amount, 0)) + '</h2>' +
-          '<table><thead><tr><th>Date</th><th>Dozer</th><th>Item / service</th><th>Project</th><th>Source / reference</th><th>Cost</th></tr></thead><tbody>' +
-          entries.map(row => '<tr><td>' + escape(row.date) + '</td><td>' + escape(row.dozer) + '</td><td>' + escape(row.item) +
-            '</td><td>' + escape(row.project) + '</td><td>' + escape(row.source + ' / ' + row.reference) + '</td><td class="num">' + money(row.amount) + '</td></tr>').join('') + '</tbody></table>').join('');
-        const logs = store.get('maintenanceLogs').filter(row => inRange(row.date));
-        const logBody = logs.map(row => '<tr><td>' + escape(row.date) + '</td><td>' + escape(row.equipment) + '</td><td>' + escape(row.description) +
-          '</td><td>' + escape(row.id) + '</td><td class="num">' + money(row.cost) + '</td></tr>').join('');
-        html = '<!doctype html><html><head><meta charset="utf-8"><title>Dozer Maintenance Expenses</title><style>body{font:14px Arial;color:#153d26;margin:28px}h1,h2{color:#166534}h2{font-size:17px;margin-top:26px}table{border-collapse:collapse;width:100%;margin:12px 0}th{background:#166534;color:white;text-align:left}td,th{padding:9px;border-bottom:1px solid #d6e2da;vertical-align:top}tr:nth-child(even){background:#f3f8f5}.num{text-align:right;white-space:nowrap}p{line-height:1.5}@media print{body{margin:12px}thead{display:table-header-group}}</style></head><body><h1>Emagrims Ltd — Dozer Maintenance Expenses</h1><p>' +
-          escape(from.value) + ' to ' + escape(to.value) + ' · ' + escape(grouping.value === 'item' ? 'Grouped by item' : 'Grouped by dozer') +
-          '</p><h2>Recorded incurred cost: ' + money(total) + '</h2><p>Includes maintenance requests recorded as incurred/approved, direct expenses, earlier costs and maintenance diesel. Linked direct expenses are excluded when their request is included. Lowbed is excluded. Unallocated costs remain visible for review. This is a cost report, not a cash-payment statement.</p>' +
-          (body || '<p>No maintenance expense records for this period.</p>') +
-          '<h2>Supporting maintenance logs</h2><p>Log costs are shown separately and are not added to the expense total because they may repeat requests or expenses. Missing or unlinked costs require review.</p><table><thead><tr><th>Date</th><th>Dozer</th><th>Work / description</th><th>Reference</th><th>Logged cost</th></tr></thead><tbody>' +
-          (logBody || '<tr><td colspan="5">No maintenance logs in this period.</td></tr>') + '</tbody></table></body></html>';
-        preview.srcdoc = html;
-      }
-      const generate = () => { try { buildReport(); } catch (error) { window.alert(error.message); } };
-      const download = () => {
-        if (getCurrentUserId() !== 'EMP-26') return;
-        try { buildReport(); } catch (error) { window.alert(error.message); return; }
-        const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-        const link = el('a', { href: url, download: 'Maintenance_Expenses_' + from.value + '_' + to.value + '.html' });
-        link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-      };
-      const label = (text, control) => el('label', { class: 'field' }, [el('span', {}, text), control]);
-      container.append(el('div', { class: 'filter-bar' }, [label('Start date', from), label('End date', to), label('Group by', grouping),
-        el('button', { class: 'btn btn-primary', type: 'button', onClick: generate }, 'Preview'),
-        el('button', { class: 'btn btn-ghost', type: 'button', onClick: download }, 'Download HTML')]), preview);
-      generate();
-    },
-  });
-}
+function openMaintenanceExpenseReport() { openMaintenanceCostReport(); }
 
 export function renderFleet(container) {
   container.innerHTML = '';
@@ -601,13 +508,14 @@ export function renderFleet(container) {
     function refresh() {
       const employees = store.get('employees');
       const logs = store.get('maintenanceLogs');
-      const totalSpend = logs.reduce((sum, m) => sum + m.cost, 0);
-      const thisMonthSpend = logs.filter((m) => monthKey(m.date) === monthKey(todayISOString())).reduce((sum, m) => sum + m.cost, 0);
+      const allCosts=getCurrentUserId()==='EMP-26'?buildMaintenanceCostReport(maintenanceCostContext()):null;
+      const totalSpend=allCosts?allCosts.total:logs.reduce((sum,m)=>sum+Number(m.cost||0),0);
+      const thisMonthSpend=allCosts?buildMaintenanceCostReport(maintenanceCostContext(),{from:todayISOString().slice(0,7)+'-01',to:todayISOString()}).total:logs.filter(m=>monthKey(m.date)===monthKey(todayISOString())).reduce((sum,m)=>sum+Number(m.cost||0),0);
       const scheduledCount = logs.filter((m) => m.status === 'Scheduled' || m.status === 'In Progress').length;
 
       summarySlot.innerHTML = '';
       const grid = el('div', { class: 'stats-grid' }, [
-        statCard({ label: 'Total Maintenance Spend', value: formatCurrency(totalSpend) }),
+        statCard({ label: allCosts?'Recorded Maintenance Cost':'Logged Maintenance Value', value: formatCurrency(totalSpend) }),
         statCard({ label: 'This Month', value: formatCurrency(thisMonthSpend) }),
         statCard({ label: 'Scheduled / In Progress', value: String(scheduledCount) }),
       ]);
@@ -624,7 +532,7 @@ export function renderFleet(container) {
           { key: 'nextServiceHours', label: 'Next Due', render: (r) => r.nextServiceHours ?? '—' },
           { key: 'partsCost', label: 'Parts', render: (r) => formatCurrency(r.partsCost || 0) },
           { key: 'laborCost', label: 'Labor', render: (r) => formatCurrency(r.laborCost || 0) },
-          { key: 'cost', label: 'Total Cost', render: (r) => formatCurrency(r.cost) },
+          { key: 'cost', label: 'Logged Cost (reference)', render: (r) => formatCurrency(r.cost) },
           { key: 'performedBy', label: 'Performed By', render: (r) => employees.find((e) => e.id === r.performedBy)?.name || (r.contractorName ? `${r.contractorName} (external)` : 'Unknown') },
           { key: 'status', label: 'Status', render: (r) => statusPill(r.status) },
           {

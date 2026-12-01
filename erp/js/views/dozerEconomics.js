@@ -1,8 +1,9 @@
-import { workflowCostAmountInRange } from '../fuelWorkflow.js';
+import { buildMaintenanceCostReport } from '../maintenanceCostReport.js';
+import { openMaintenanceCostReport, maintenanceCostContext } from '../maintenanceCostReportUi.js';
 import { store } from '../store.js';
 import { formatCurrency, formatDate, el, dateInRange } from '../utils.js';
 import { sectionHeader, statCard, renderTable, statusPill, dateRangeFields } from '../ui.js';
-import { getCurrentTier } from '../session.js';
+import { getCurrentTier, getCurrentUserId } from '../session.js';
 import { hourlyRateAsOf } from '../rateHistory.js';
 
 function companyDozers() {
@@ -12,16 +13,6 @@ function ledgerDozers() {
   return store.get('inventory').filter((i) => i.ownership === 'Partnership' || i.ownership === 'Rented');
 }
 
-function maintenanceCostFor(equipment, from, to) {
-  const logged = store.get('maintenanceLogs')
-    .filter((m) => m.equipment === equipment && dateInRange(m.date, from, to))
-    .reduce((sum, m) => sum + m.cost, 0);
-  const reimbursed = store.get('fuelWorkflows')
-    .filter((r) => r.kind === 'Cost' && r.data?.category === 'Maintenance' && r.data?.equipment === equipment)
-    .reduce((sum, r) => sum + workflowCostAmountInRange(r, from, to), 0);
-  return logged + reimbursed;
-}
-
 function renderCompanyPerformance(container, from, to) {
   // Days Available / % Optimization / Potential Revenue only mean something
   // over a bounded period (a calendar day count) — left blank (all-time),
@@ -29,11 +20,13 @@ function renderCompanyPerformance(container, from, to) {
   const hasRange = Boolean(from && to);
   const daysInPeriod = hasRange ? Math.round((new Date(to) - new Date(from)) / 86400000) + 1 : null;
 
+  const costReport=buildMaintenanceCostReport(maintenanceCostContext(),{from,to});
+  const maintenanceByDozer=new Map(costReport.byDozer.map(r=>[r.dozer,r.amount]));
   const rows = companyDozers().map((d) => {
     const operations = store.get('operations').filter((o) => o.equipment === d.name && dateInRange(o.date, from, to));
     const hours = operations.reduce((sum, o) => sum + (o.hoursWorked || 0), 0);
     const revenueProxy = operations.reduce((sum, o) => sum + (o.hoursWorked || 0) * hourlyRateAsOf(o.equipment, o.date), 0);
-    const maintenanceCost = maintenanceCostFor(d.name, from, to);
+    const maintenanceCost = maintenanceByDozer.get(d.name) || 0;
     const profit = revenueProxy - maintenanceCost;
     const daysWorked = new Set(operations.map((o) => o.date)).size;
     const downtimeDays = hasRange ? Math.max(0, daysInPeriod - daysWorked) : null;
@@ -47,6 +40,7 @@ function renderCompanyPerformance(container, from, to) {
 
   container.appendChild(el('h3', { class: 'subsection-title' }, 'Company-Owned Dozer Performance'));
   container.appendChild(el('p', { class: 'section-subtitle' }, 'Revenue is an estimate (hours worked × the dozer\'s ₦/hr rate in effect on each day — see Fleet Management → Fleet Rate History), not real billed revenue — clients are invoiced per project, not per machine. Days Available, % Optimization, Potential Revenue, and Shortfall need both From and To set — Downtime here means calendar days with no daily operations report, not specifically repair time (see Maintenance Log for that).'));
+  container.appendChild(el('p',{class:'section-subtitle'},'Maintenance cost uses the same request/expense and job-allocation basis as the Maintenance Expense Report; supporting log costs are not added a second time.'));
   const tableContainer = el('div');
   container.appendChild(tableContainer);
   renderTable(tableContainer, {
@@ -135,6 +129,7 @@ export function renderDozerEconomics(container) {
   const filterBar = el('div', { class: 'filter-bar' });
   const { fromInput, toInput, elements } = dateRangeFields({ onChange: () => refreshCompany() });
   elements.forEach((e) => filterBar.appendChild(e));
+  if(getCurrentUserId()==='EMP-26')filterBar.appendChild(el('button',{type:'button',class:'btn btn-ghost',onClick:()=>openMaintenanceCostReport({from:fromInput.value,to:toInput.value})},'Repair Cost Summary'));
   container.appendChild(filterBar);
 
   const companySection = el('div');

@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'erp/js/maintenanceJobs*.js'
+      - 'erp/js/maintenanceCostReport*.js'
+      - 'erp/js/views/dozerEconomics.js'
       - 'erp/js/serviceTracking.js'
       - 'erp/js/views/fleet.js'
       - 'erp/js/store.js'
@@ -35,7 +37,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Validate module syntax
         run: |
-          for file in erp/js/maintenanceJobs*.js erp/js/serviceTracking.js erp/js/views/fleet.js erp/js/store.js; do
+          for file in erp/js/maintenanceJobs*.js erp/js/maintenanceCostReport*.js erp/js/views/dozerEconomics.js erp/js/serviceTracking.js erp/js/views/fleet.js erp/js/store.js; do
             node --check "$file"
           done
       - name: Check links, allocations, completion and access

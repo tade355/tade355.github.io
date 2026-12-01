@@ -1,6 +1,7 @@
+import { openMaintenanceCostReport } from './maintenanceCostReportUi.js';
 import { store } from './store.js';
 import { supabase } from './supabaseClient.js';
-import { getCurrentTier } from './session.js';
+import { getCurrentTier, getCurrentUserId } from './session.js';
 import { selectableMachines, selectableProjects } from './selectionOptions.js';
 import { todayISOString } from './dateUtils.js';
 import { el, formatDate, formatCurrency } from './utils.js';
@@ -20,13 +21,14 @@ export function renderMaintenanceJobs(container) {
  const search=el('input',{type:'search',placeholder:'Search job, fault, part or reference…','aria-label':'Search maintenance history'});
  const from=el('input',{type:'date','aria-label':'Maintenance history from'});
  const to=el('input',{type:'date','aria-label':'Maintenance history to'});
+ const costButton=getCurrentUserId()==='EMP-26'?el('button',{type:'button',class:'btn btn-ghost',onClick:()=>openMaintenanceCostReport({dozers:dozer.value?[dozer.value]:[],from:from.value,to:to.value})},'Repair Cost Summary'):null;
  const refreshButton=el('button',{type:'button',class:'btn btn-ghost',onClick:async()=>{
   refreshButton.disabled=true;try{await Promise.all([...JOB_SOURCE_COLLECTIONS,'maintenanceJobLinks'].map(k=>store.refreshCollection(k)));draw();}catch(e){window.alert(e.message);}finally{refreshButton.disabled=false;}
  }},'Refresh history');
  const field=(label,input)=>el('label',{class:'filter-field'},[el('span',{},label),input]);
  container.append(el('h3',{},'Maintenance Jobs & Dozer History'),
   el('p',{},'A maintenance log reference is the job number. Link existing requests, purchases and stock issues to the job; confirm installed parts or oil used separately from purchase/payment. Linking never creates another expense or stock movement.'),
-  el('div',{class:'filter-bar'},[field('Dozer',dozer),field('Search',search),field('From',from),field('To',to),el('button',{type:'button',class:'btn btn-primary',onClick:()=>openJob()},'+ New Maintenance Job'),refreshButton]));
+  el('div',{class:'filter-bar'},[field('Dozer',dozer),field('Search',search),field('From',from),field('To',to),el('button',{type:'button',class:'btn btn-primary',onClick:()=>openJob()},'+ New Maintenance Job'),refreshButton,costButton]));
  const setup=el('div'),jobs=el('div'),detail=el('section'),unlinked=el('details');
  container.append(setup,jobs,detail,unlinked);
  let selected='';
