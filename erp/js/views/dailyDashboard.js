@@ -335,7 +335,7 @@ function fuelingRequestCard(d) {
       box.checked = chosen.has(name);
       box.addEventListener('change', () => { if (box.checked) chosen.add(name); else chosen.delete(name); redraw(); });
       if (chosen.has(name)) total += need;
-      list.appendChild(el('label', { class: 'dd-kv-row' }, [el('span', {}, [box, ` ${name}`]), el('span', {}, `closing ${lit(closing)}L → needs ${lit(need)}L`)]));
+      list.appendChild(el('label', { class: 'dd-kv-row' }, [el('span', {}, [box, ` ${name}${x.fuelingRoster?.find(r=>r.equipment===name)?.status?' · '+x.fuelingRoster.find(r=>r.equipment===name).status:''}`]), el('span', {}, `closing ${lit(closing)}L → needs ${lit(need)}L`)]));
     });
     const onGround = Number(onGroundInput.value) || 0;
     const actual = Math.max(0, total - onGround);
@@ -348,7 +348,7 @@ function fuelingRequestCard(d) {
   redraw();
   return el('div', { class: 'chart-card' }, [
     el('h4', { class: 'chart-title' }, `Fueling Request — ${formatDate(x.fuelingPlanDate||addDays(d.date, 1))}`),
-    el('p', { class: 'section-subtitle' }, `Need = ${DIESEL_FILL_LITRES}L − closing diesel as at ${formatDate(d.date)}. Availability is checked for ${formatDate(x.fuelingPlanDate||addDays(d.date,1))}; dated machine-status reports take priority, then submitted fuel plans, then the latest known status. Planned active dozers are ticked automatically.`),
+    el('p', { class: 'section-subtitle' }, `Need = ${DIESEL_FILL_LITRES}L − closing diesel as at ${formatDate(d.date)}. All assigned project dozers are available for manual selection, including idle and under-maintenance machines. Suggested selections use status for ${formatDate(x.fuelingPlanDate||addDays(d.date,1))}; dated machine-status reports take priority, then submitted fuel plans, then the latest known status. Tick or untick any dozer to choose your plan.`),
     x.fuelingRoster?.length?el('details',{},[el('summary',{},'Planning roster sources'),...x.fuelingRoster.map(r=>el('p',{},r.equipment+' · '+r.basis))]):null,
     ...(x.fuelingWarnings||[]).map(text=>el('p',{class:'text-warning'},text)),
     list,

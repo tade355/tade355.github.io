@@ -4,7 +4,7 @@ const statusName=value=>{
  const s=String(value||'').trim().toLowerCase();
  return s==='active'?'Active':['idle','not active'].includes(s)?'Idle':['breakdown','down','under maintenance'].includes(s)?'Under Maintenance':'Unreported';
 };
-export function buildFuelingRoster(ctx,{project,planDate,knownRedeployments={}}) {
+export function buildFuelingRoster(ctx,{project,planDate,knownRedeployments={},includeInactive=false}) {
  const key=workReportMachineKey;
  const registry=new Map();
  for(const item of ctx.inventory||[]) {
@@ -35,14 +35,15 @@ export function buildFuelingRoster(ctx,{project,planDate,knownRedeployments={}})
   let status,basis,explicit=false;
   if(exact) {
    status=statusName(exact.status);basis='Machine status for '+planDate;explicit=true;
-   if(matchingPlan&&!!matchingPlan.row.active!==(status==='Active'))warnings.push(item.name+': the submitted fuel plan differs from the machine status for '+planDate+'. The dated machine status determines availability; review the conflicting plan.');
+   if(matchingPlan&&!!matchingPlan.row.active!==(status==='Active'))warnings.push(item.name+': the submitted fuel plan differs from the machine status for '+planDate+'. Status is shown for reference; review the saved manual fuel selection.');
   } else if(matchingPlan) {
    status=matchingPlan.row.active===true?'Active':'Idle';basis='Submitted fuel plan '+matchingPlan.plan.id;explicit=true;
   } else {
    status=reports.length?statusName(reports[0].status):statusName(item.fleetStatus||'Active');
    basis=reports.length?'Latest machine status '+reports[0].date:'Fleet assignment fallback';
   }
-  if(status==='Active')rows.push({equipment:item.name,project:assignedProject,status,basis,explicit});
+  const displayStatus=exact?status:reports.length?statusName(reports[0].status):statusName(item.fleetStatus||'Active');
+  if(includeInactive||status==='Active')rows.push({equipment:item.name,project:assignedProject,status:includeInactive?displayStatus:status,basis,explicit,selectedByPlan:matchingPlan?.row.active});
  }
  for(const plan of latestPlans.values()) {
   if(project!=='all'&&plan.project!==project)continue;

@@ -238,25 +238,26 @@ export function buildDailyDashboard(ctx) {
   }).filter((r) => r.opening || r.distributed || r.used || r.closing || r.worked)
     .sort((a, b) => (b.worked - a.worked) || a.equipment.localeCompare(b.equipment));
 
-  // Availability follows the requested working day; tank readings remain as of date.
+  // List every assigned dozer for manual selection; status only suggests defaults. Tank readings remain as of date.
   const fuelingPlanDate=ctx.fuelingPlanDate||addDays(date,1);
-  const fuelingRoster=buildFuelingRoster(ctx,{project,planDate:fuelingPlanDate,knownRedeployments:KNOWN_PROJECT_REDEPLOYMENTS});
-  const activeRequestFleet=fuelingRoster.rows.map(r=>invByName.get(r.equipment)).filter(Boolean);
-  const activeRequestNames = new Set(activeRequestFleet.map((i) => i.name));
+  const fuelingRoster=buildFuelingRoster(ctx,{project,planDate:fuelingPlanDate,knownRedeployments:KNOWN_PROJECT_REDEPLOYMENTS,includeInactive:true});
+  const projectRequestFleet=fuelingRoster.rows.map(r=>invByName.get(r.equipment)).filter(Boolean);
+  const projectRequestNames = new Set(projectRequestFleet.map((i) => i.name));
+  const recommendedNames=new Set(fuelingRoster.rows.filter(r=>r.selectedByPlan===true||(r.selectedByPlan!==false&&r.status==='Active')).map(r=>r.equipment));
   const suggestedRequestNames = new Set([
     ...fuelingRoster.rows.filter(r=>r.explicit).map(r=>r.equipment),
     ...workingDozers,
     ...dist.filter((d) => aldDay(d) && !/not tank fuel|maintenance diesel/i.test(d.notes || '')).map((d) => d.equipment),
-    ...activeRequestFleet.filter((i) => rangeOps.some((o) => currentDozerName(o.equipment) === i.name)).map((i) => i.name),
+    ...projectRequestFleet.filter((i) => rangeOps.some((o) => currentDozerName(o.equipment) === i.name)).map((i) => i.name),
   ].map(currentDozerName));
-  const fuelingChoices = [...activeRequestNames].sort().map((name) => {
+  const fuelingChoices = [...projectRequestNames].sort().map((name) => {
     const row = diesel.find((d) => d.equipment === name)
       || diesel.find((d) => currentDozerName(d.equipment) === name);
     // A site-reported closing is the physical tank level and takes precedence.
     const closing = Math.max(0, row?.reportedClosing ?? row?.closing ?? 0);
     return { equipment: name, closing, need: Math.max(0, DIESEL_FILL_LITRES - closing) };
   });
-  const fuelingRequest = fuelingChoices.filter((row) => suggestedRequestNames.has(row.equipment));
+  const fuelingRequest = fuelingChoices.filter((row) => recommendedNames.has(row.equipment)&&suggestedRequestNames.has(row.equipment));
   const stationBalance = ctx.stationBalance;
 
   // --------------------------------------------------------------------- fleet

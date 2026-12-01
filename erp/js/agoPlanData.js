@@ -33,6 +33,7 @@ export function planDefaults(ctx, project, closingDate, since = DASHBOARD_BASIS_
   const activeDefault = new Set(availability.diesel.fuelingRequest.map((r) => r.equipment));
   const siteOps = ctx.operations.filter((o) => o.siteName === project);
   const names = availability.diesel.fuelingChoices.map((row) => row.equipment);
+  const roster=new Map((availability.diesel.fuelingRoster||[]).map(row=>[row.equipment,row]));
   const operatorOf = (name) => {
     const last = siteOps.filter((o) => o.equipment === name && o.operatorId && o.date <= planDate).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     return last ? ctx.employees.find((e) => e.id === last.operatorId)?.name || null : null;
@@ -40,7 +41,7 @@ export function planDefaults(ctx, project, closingDate, since = DASHBOARD_BASIS_
   const dozers = names.map((name) => {
     const r = rowBy.get(name);
     return {
-      name, operator: operatorOf(name),
+      name, operator: operatorOf(name), status:roster.get(name)?.status||'Unreported', planningBasis:roster.get(name)?.basis||'',
       distributed: r ? r.distributed : 0,
       closing: r ? Math.max(0, round1(r.reportedClosing ?? r.closing)) : 0,
       active: activeDefault.has(name),

@@ -78,7 +78,8 @@ test('defaults come from the ERP diesel chain: closing diesel, active dozers, on
   assert.equal(e1.distributed, 240);
   assert.equal(e1.active, true);
   assert.equal(e1.operator, 'Op One');
-  assert.equal(d.dozers.some((x) => x.name === 'EMG-2'), false, 'down machines are excluded from the active fueling checklist');
+  assert.equal(d.dozers.some((x) => x.name === 'EMG-2'), true, 'assigned down machines remain available for manual selection');
+  assert.equal(d.dozers.find(x=>x.name==='EMG-2').active,false);
   assert.equal(d.onGround, 60); // 300 counted - 240 distributed since
   assert.equal(d.recipient, 'Oki Christopher');
   assert.equal(d.pmsPrice, 1400);
@@ -147,7 +148,14 @@ test('planner includes a machine reactivated on the plan date and retains earlie
 });
 test('changing the plan date applies status as of that date without leaking future reactivation',()=>{
   const ctx=availabilityDateContext();
-  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-11-29').dozers.some(row=>row.name==='EMG-006'),false);
-  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-11-30').dozers.some(row=>row.name==='EMG-006'),true);
-  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-12-01').dozers.some(row=>row.name==='EMG-006'),false);
+  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-11-29').dozers.find(row=>row.name==='EMG-006').active,false);
+  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-11-30').dozers.find(row=>row.name==='EMG-006').active,true);
+  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-12-01').dozers.find(row=>row.name==='EMG-006').active,false);
+});
+
+test('manual selection includes an assigned maintenance dozer in fuel totals',()=>{
+ const defaults=planDefaults(availabilityDateContext(),'Site A','2026-11-29',undefined,'2026-12-01');
+ assert.equal(defaults.dozers.length,1);assert.equal(defaults.dozers[0].active,false);assert.equal(defaults.dozers[0].status,'Under Maintenance');
+ const plan=buildPlan({dozers:defaults.dozers.map(d=>({...d,active:true})),target:250});
+ assert.equal(plan.activeCount,1);assert.equal(plan.totalNeed,170);
 });

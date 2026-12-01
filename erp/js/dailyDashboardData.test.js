@@ -194,7 +194,7 @@ test('REX honors the selected cumulative date and preserves tank carry-over', ()
 
 
 
-test('moved dozer appears without work and maintenance excludes it from fueling', () => {
+test('moved maintenance dozer remains available for manual fueling selection', () => {
   const inputs = ctx({ project:'New Site', date:'2026-11-14', today:'2026-11-14',
     inventory:[{name:'EMG-006',category:'Heavy Equipment',currentProject:'New Site',fleetStatus:'Active'}],
     operations:[op({date:'2026-11-05',equipment:'EMG-006',siteName:'Old Site',quantity:1,hoursWorked:8})],
@@ -202,7 +202,8 @@ test('moved dozer appears without work and maintenance excludes it from fueling'
   const d=buildDailyDashboard(inputs);
   assert.ok(d.operations.rows.some(r=>r.equipment==='EMG-006'&&r.hours===0));
   assert.equal(d.fleet[0].status,'Under Maintenance');
-  assert.ok(!d.diesel.fuelingChoices.some(r=>r.equipment==='EMG-006'));
+  assert.ok(d.diesel.fuelingChoices.some(r=>r.equipment==='EMG-006'));
+  assert.ok(!d.diesel.fuelingRequest.some(r=>r.equipment==='EMG-006'));
   assert.ok(d.flags.some(r=>r.text.includes('EMG-006')));
   assert.ok(!buildDailyDashboard({...inputs,project:'Old Site'}).fleet.some(r=>r.equipment==='EMG-006'));
 });
@@ -307,4 +308,11 @@ test('AGO planner uses its requested plan date without advancing it an extra day
  const input=ctx({today:'2026-12-01',inventory:[{name:'TEST-PLAN',category:'Heavy Equipment',currentProject:P,fleetStatus:'Under Maintenance'}],operations:[],distributions:[{equipment:'TEST-PLAN',project:P,date:'2026-12-01',purpose:'Dozer',litres:80}],machineStatusReports:[{date:'2026-12-02',project:P,lines:[{equipment:'TEST-PLAN',status:'Active'}]},{date:'2026-12-03',project:P,lines:[{equipment:'TEST-PLAN',status:'Breakdown'}]}]});
  const plan=planDefaults(input,P,'2026-12-01','2026-12-01','2026-12-02');
  assert.equal(plan.dozers.length,1);assert.equal(plan.dozers[0].name,'TEST-PLAN');assert.equal(plan.dozers[0].closing,80);assert.equal(plan.dozers[0].active,true);
+});
+
+test('all assigned statuses are listed and a submitted manual choice is preserved',()=>{
+ const name='TEST-MANUAL';
+ const input=ctx({today:'2026-12-01',date:'2026-12-01',inventory:[{name,category:'Heavy Equipment',currentProject:P,fleetStatus:'Under Maintenance'}],operations:[],distributions:[],machineStatusReports:[{date:'2026-12-02',project:P,lines:[{equipment:name,status:'Breakdown'}]}],fuelWorkflows:[{id:'PLAN',kind:'Fuel',project:P,status:'Submitted',data:{supplyDate:'2026-12-02',planningRows:[{name,active:true}]}}]});
+ const d=buildDailyDashboard(input);assert.equal(d.diesel.fuelingChoices.length,1);assert.equal(d.diesel.fuelingRequest.length,1);
+ assert.equal(d.diesel.fuelingRoster[0].status,'Under Maintenance');
 });
