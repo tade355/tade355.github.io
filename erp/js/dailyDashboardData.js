@@ -1,3 +1,4 @@
+import { isHaOperationType } from './constants.js';
 import { buildFuelingRoster } from './fuelingRoster.js';
 import { dieselEquipmentName, lastDieselReading, transferAfterDieselReading } from './dieselReportChain.js';
 import { machineProjectAsOf, machineStateAsOf, selectableProjects } from './selectionOptions.js';
@@ -87,15 +88,24 @@ export function buildDailyDashboard(ctx) {
   const rev = (o) => (o.operationType === 'Trekking' ? 0 : (o.quantity || 0) * (ctx.projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0));
 
   // ---------------------------------------------------------------- operations
-  const fleetNames = [...new Set([
+  // Today's reporting denominator is the currently assigned roster plus
+  // any dozer that actually submitted a report today.
+  const reportingFleetNames = [...new Set([
     ...inv.filter((i) => equipmentBelongs(i.name)).map((i) => i.name),
-    ...rangeOps.filter((o) => equipmentBelongs(o.equipment)).map((o) => o.equipment),
+    ...dayOps.map((o) => o.equipment),
   ])];
+  // Historical work belongs to the project recorded on that report. A later
+  // transfer, demobilisation or archive must not remove it from cumulative Ha.
+  const fleetNames = [...new Set([
+    ...reportingFleetNames,
+    ...rangeOps.map((o) => o.equipment),
+  ])];
+  const hectaresFor = (o) => isHaOperationType(o.operationType) ? Number(o.quantity) || 0 : 0;
   const operations = fleetNames.map((name) => {
     const rows = dayOps.filter((o) => o.equipment === name);
     const hours = sum(rows, (o) => o.hoursWorked);
-    const ha = sum(rows, (o) => o.quantity);
-    const cumHa = sum(rangeOps.filter((o) => o.equipment === name), (o) => o.quantity);
+    const ha = sum(rows, hectaresFor);
+    const cumHa = sum(rangeOps.filter((o) => o.equipment === name), hectaresFor);
     const lastOp = rows[0] || [...rangeOps].reverse().find((o) => o.equipment === name);
     const op = empName(lastOp?.operatorId);
     return {
@@ -110,7 +120,7 @@ export function buildDailyDashboard(ctx) {
       cumulativeHa: cumHa,
     };
   }).sort((a, b) => (b.reported - a.reported) || a.equipment.localeCompare(b.equipment));
-  const todayHa = sum(dayOps, (o) => o.quantity);
+  const todayHa = sum(dayOps, hectaresFor);
   const todayHours = sum(dayOps, (o) => o.hoursWorked);
 
   // -------------------------------------------------------------------- diesel
@@ -438,7 +448,7 @@ export function buildDailyDashboard(ctx) {
 
   return {
     project, date, since,
-    operations: { rows: operations, reporting: operations.filter((o) => o.reported).length, fleetCount: operations.length, todayHa, todayHours, cumulativeHa: cumStats.areaCleared },
+    operations: { rows: operations, reporting: operations.filter((o) => o.reported).length, fleetCount: reportingFleetNames.length, todayHa, todayHours, cumulativeHa: cumStats.areaCleared },
     diesel: { fuelingPlanDate, fuelingRoster: fuelingRoster.rows, fuelingWarnings:fuelingRoster.warnings, chainSince: dieselSince, efficiency, normLitresPerHa: NORM_LITRES_PER_HA, collectedAgo, soldAgo, collectedPms, distributedToday, otherUseToday, usedToday, usedCost: usedToday * dieselRate, dieselRate, onGround, onGroundDate: latestCount?.date || null, onGroundBase: latestCount ? latestCount.countedLitres : null, onGroundIn: rolledIn, onGroundOut: rolledOut, rows: diesel, fuelingChoices, fuelingRequest, stationBalance, distributionChart: [...distributionByDozer].map(([label, value]) => ({ label, value })) },
     fleet, vendorAccrual, requests,
     profit: { today: todayStats, cumulative: cumStats, contribution, extraRows },

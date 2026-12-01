@@ -316,3 +316,36 @@ test('all assigned statuses are listed and a submitted manual choice is preserve
  const d=buildDailyDashboard(input);assert.equal(d.diesel.fuelingChoices.length,1);assert.equal(d.diesel.fuelingRequest.length,1);
  assert.equal(d.diesel.fuelingRoster[0].status,'Under Maintenance');
 });
+
+test('historical project work remains visible after transfer and demobilisation without inflating today roster',()=>{
+ const base=ctx();
+ const operations=[...base.operations,
+ op({date:'2026-10-10',equipment:'Moved machine',hoursWorked:8,quantity:2,fuelUsed:200}),
+ op({date:'2026-10-10',equipment:'Demobilised machine',hoursWorked:4,quantity:1,fuelUsed:100}),
+ op({siteName:'Site B',date:'2026-10-12',equipment:'Moved machine',hoursWorked:8,quantity:99,fuelUsed:200})];
+ const d=buildDailyDashboard(ctx({today:'2026-10-12',operations,
+ inventory:[...base.inventory,
+ {name:'Moved machine',category:'Heavy Equipment',ownership:'Company',currentProject:'Site B',currentProjectSince:'2026-10-11',fleetStatus:'Active'},
+ {name:'Demobilised machine',category:'Heavy Equipment',ownership:'Rented',currentProject:P,demobilizedAt:'2026-10-11',archivedAt:'2026-10-11'}],
+ statsFor:()=>({...base.statsFor(),areaCleared:4.5})}));
+ assert.deepEqual(d.operations.rows.map(row=>row.equipment).sort(),['Demobilised machine','EMG-1','Moved machine']);
+ assert.equal(d.operations.rows.find(row=>row.equipment==='Moved machine').cumulativeHa,2);
+ assert.equal(d.operations.rows.reduce((sum,row)=>sum+row.cumulativeHa,0),d.operations.cumulativeHa);
+ assert.equal(d.operations.fleetCount,1);assert.equal(d.operations.reporting,1);
+});
+test('operation hectares exclude trekking quantities while keeping hours worked',()=>{
+ const base=ctx();
+ const d=buildDailyDashboard(ctx({operations:[...base.operations,
+ op({date:'2026-10-12',equipment:'EMG-1',operationType:'Trekking',hoursWorked:3,quantity:3,fuelUsed:60})]}));
+ assert.equal(d.operations.todayHa,0.5);assert.equal(d.operations.todayHours,7);
+ assert.equal(d.operations.rows[0].ha,0.5);assert.equal(d.operations.rows[0].cumulativeHa,1.5);
+});
+test('old work is retained even when the machine no longer has a fleet record',()=>{
+ const base=ctx();
+ const d=buildDailyDashboard(ctx({operations:[...base.operations,
+ op({date:'2026-10-10',equipment:'Former machine',hoursWorked:4,quantity:0.4,fuelUsed:100}),
+ op({date:'2026-10-09',equipment:'Before period',hoursWorked:8,quantity:3,fuelUsed:200})]}));
+ assert.equal(d.operations.rows.find(row=>row.equipment==='Former machine').cumulativeHa,0.4);
+ assert.equal(d.operations.rows.some(row=>row.equipment==='Before period'),false);
+ assert.equal(d.operations.fleetCount,1);
+});
