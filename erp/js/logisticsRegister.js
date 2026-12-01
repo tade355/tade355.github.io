@@ -1,3 +1,4 @@
+import { isVehicleLogisticsCost } from './additionalOperatingCosts.js';
 // One profitability register, derived from the original costs. Payments never
 // create new cost rows. Matching is by project, incurred day and component.
 import { isLowbedCost } from './projectLogistics.js';
@@ -37,7 +38,7 @@ function ambiguous(text) {
 export function buildLogisticsRegister(ctx, project, from, to) {
   const candidates=[], notes=[];
   const inRange=date=>dayOK(date)&&(!from||date>=from)&&(!to||date<=to);
-  const requests=(ctx.fundRequests||[]).filter(r=>r.project===project&&r.costHead==='Logistics');
+  const requests=(ctx.fundRequests||[]).filter(r=>r.project===project&&r.costHead==='Logistics'&&!isVehicleLogisticsCost(r));
   const structuredRequests=new Set(requests.filter(r=>(r.items||[]).some(i=>i.costBasis)).map(r=>r.id));
   const workflows=(ctx.fuelWorkflows||[]).filter(r=>r.project===project&&r.kind==='Cost'&&LOGISTICS_COMPONENTS.includes(componentName(r.data?.category)));
   const workflowLinked=new Set(workflows.map(r=>r.data?.linkedFundRequestId).filter(Boolean));
@@ -47,7 +48,7 @@ export function buildLogisticsRegister(ctx, project, from, to) {
     candidates.push({...row, amount:Number.isFinite(amount)?amount:0, invalid:row.invalid||!Number.isFinite(amount)||amount<0, counted:false, status:row.status||'Actual', note:row.note||(!Number.isFinite(amount)||amount<0?'Invalid cost amount':'')});
   };
   for(const e of ctx.expenses||[]) {
-    if(e.project!==project||e.category!=='Logistics'||isLowbedCost(e)||String(e.id).startsWith('FUEL-WF:')) continue;
+    if(e.project!==project||e.category!=='Logistics'||isVehicleLogisticsCost(e)||isLowbedCost(e)||String(e.id).startsWith('FUEL-WF:')) continue;
     const explicit=String(e.description||'').match(/^Daily logistics\s*[—–-]\s*(Staff transport|Diesel transport|Bike fuel)\b/i)?.[1];
     const component=LOGISTICS_COMPONENTS.find(c=>norm(c)===norm(explicit))||inferLogisticsComponent(e.description);
     if(!component) continue;

@@ -440,7 +440,8 @@ function profitSection(d) {
   const lines = [
     ['Revenue', 'provisionalRevenue', 'Ha × contract rate'],
     ['Diesel Cost', 'dieselCost', 'Litres used × diesel price'],
-    ['Logistics', 'logisticsCost', 'Actual dated operator and diesel transport; otherwise the project rate on the diesel distribution date'],
+    ['Manual Operations', 'manualOperationsCost', 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
+    ['Logistics', 'logisticsCost', 'Staff/diesel transport, bike fuel and bike/Tacoma repairs and servicing; actual dated costs'],
     ['Operator Allowance', 'operatorAllowanceCost', 'Owned EMG operators, day rate per 8 hrs'],
     ['Supervisor Sunday Allowance', 'supervisorSundayAllowance', SUNDAY_BONUS_BASIS_TEXT],
     ['Dozer Cost — Owned', 'dozerOwned', OWNED_RENTAL_COST_BASIS_TEXT],
@@ -451,7 +452,7 @@ function profitSection(d) {
     ['PMS — Unallocated / other', 'pmsUnexplained', 'Older or other PMS; review collection notes'],
     ['PMS — Fuel requests', 'pmsWorkflow', 'PMS issued through the fuel workflow'],
   ];
-  const otherT = t.otherCost - t.supervisorSundayAllowance; const otherC = c.otherCost - c.supervisorSundayAllowance;
+  const otherT = t.otherCost - t.supervisorSundayAllowance - (t.manualOperationsCost || 0); const otherC = c.otherCost - c.supervisorSundayAllowance - (c.manualOperationsCost || 0);
   const lineRows = lines.map(([label, key, basis]) => ({ label, today: t[key], cumulative: c[key], basis }));
   if (Math.abs(otherT) > 0.5 || Math.abs(otherC) > 0.5) lineRows.splice(4, 0, { label: 'Other costs (earlier rules)', today: otherT, cumulative: otherC, basis: 'Requests, manager Sunday allowance (before 10 Oct 2026)' });
   const lineTable = sortableTable([

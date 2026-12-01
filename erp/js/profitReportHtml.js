@@ -73,7 +73,8 @@ export function buildProfitReportHtml(r, { title = 'Operations Profitability Rep
     const lines = [
       ['Revenue', t.provisionalRevenue, `${fmt(t.areaCleared, 1)} ha × contract rate`],
       ['Diesel Cost', t.dieselCost, `${fmt(t.fuelUsed)} L used`],
-      ['Logistics', t.logisticsCost, 'Staff and diesel transport plus bike fuel, by date incurred; excludes lowbed and tank withdrawals'],
+      ['Manual Operations', t.manualOperationsCost || 0, 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
+      ['Logistics', t.logisticsCost, 'Staff/diesel transport, bike fuel and bike/Tacoma repairs and servicing, by date incurred; excludes lowbed and tank withdrawals'],
       ['Operator Allowance', t.operatorAllowanceCost, 'Owned EMG operators'],
       ['Supervisor Sunday Allowance', t.supervisorSundayAllowance, SUNDAY_BONUS_BASIS_TEXT],
       ['Dozer Cost — Owned', t.dozerOwned, OWNED_RENTAL_COST_BASIS_TEXT],
@@ -81,7 +82,7 @@ export function buildProfitReportHtml(r, { title = 'Operations Profitability Rep
       ['Dozer Cost — Partnership', t.dozerPartnership, 'Hours × hourly rate'],
       ['PMS — Tacoma', t.pmsTacoma, 'PMS collected at the station'],
     ];
-    const other = t.otherCost - t.supervisorSundayAllowance;
+    const other = t.otherCost - t.supervisorSundayAllowance - (t.manualOperationsCost || 0);
     const lineRows = lines.map(([l, v, b]) => `      <tr><td>${l}</td><td class="num">${fmt(v)}</td><td>${b}</td></tr>`);
     if (Math.abs(other) > 0.5) lineRows.splice(4, 0, `      <tr><td>Other costs (earlier rules)</td><td class="num">${fmt(other)}</td><td>Requests, manager Sunday allowance (before 10 Oct 2026)</td></tr>`);
     lineRows.push(`      <tr style="font-weight:700;background:var(--serious-bg)"><td>Operations Profit</td><td class="num">${signed(t.opsProfit)}</td><td>Revenue less all costs above</td></tr>`);
