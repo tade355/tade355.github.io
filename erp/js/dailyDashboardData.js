@@ -90,8 +90,10 @@ export function buildDailyDashboard(ctx) {
   // ---------------------------------------------------------------- operations
   // Today's reporting denominator is the currently assigned roster plus
   // any dozer that actually submitted a report today.
+  const retiredByViewDate = item => ['archivedAt','withdrawnAt','disengagedAt','demobilizedAt']
+    .some(field => item[field] && String(item[field]).slice(0,10) <= date);
   const reportingFleetNames = [...new Set([
-    ...inv.filter((i) => equipmentBelongs(i.name)).map((i) => i.name),
+    ...inv.filter((i) => equipmentBelongs(i.name) && !retiredByViewDate(i)).map((i) => i.name),
     ...dayOps.map((o) => o.equipment),
   ])];
   // Historical work belongs to the project recorded on that report. A later
@@ -433,7 +435,7 @@ export function buildDailyDashboard(ctx) {
   }
   const late = staff.filter((s) => s.role !== 'Supervisor' && s.lateMinutesToday !== null && s.lateMinutesToday >= LATE_FLAG_MINUTES);
   if (late.length) flags.push({ tone: 'warning', text: `Late starts (ideal ${IDEAL_START} AM): ${late.map((s) => `${s.name} ${s.lateToday} late`).join(', ')}.` });
-  const silent = inv.filter((i) => fleetState(i) === 'Active' && equipmentBelongs(i.name) && !workingDozers.includes(i.name) && (i.ownership || 'Company') === 'Company');
+  const silent = inv.filter((i) => !retiredByViewDate(i) && fleetState(i) === 'Active' && equipmentBelongs(i.name) && !workingDozers.includes(i.name) && (i.ownership || 'Company') === 'Company');
   if (dayOps.length && silent.length) flags.push({ tone: 'warning', text: `${silent.map((i) => i.name).join(', ')} listed active but no report today.`, action: 'Send the end-of-day report, or confirm the machine did not work.' });
   const corrections = dayOps.filter((o) => (o.hoursWorked || 0) > 0 && !(o.quantity > 0));
   if (corrections.length) flags.push({ tone: 'warning', text: `Zero output despite hours worked (correction day): ${corrections.map((o) => `${o.equipment} ${o.hoursWorked} hrs`).join(', ')}.` });

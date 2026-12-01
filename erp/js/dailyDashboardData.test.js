@@ -349,3 +349,11 @@ test('old work is retained even when the machine no longer has a fleet record',(
  assert.equal(d.operations.rows.some(row=>row.equipment==='Before period'),false);
  assert.equal(d.operations.fleetCount,1);
 });
+
+test('an archived machine stays in historical hectares but not today expected reporting roster',()=>{
+ const base=ctx();
+ const d=buildDailyDashboard(ctx({inventory:[...base.inventory,{name:'Archived machine',category:'Heavy Equipment',ownership:'Company',currentProject:P,archivedAt:'2026-10-11T09:00:00Z'}],
+ operations:[...base.operations,op({date:'2026-10-10',equipment:'Archived machine',hoursWorked:4,quantity:0.4,fuelUsed:100})]}));
+ assert.equal(d.operations.rows.find(row=>row.equipment==='Archived machine').cumulativeHa,0.4);
+ assert.equal(d.operations.fleetCount,1);
+});
