@@ -4,13 +4,14 @@ import { isVehicleLogisticsCost } from './additionalOperatingCosts.js';
 import { isLowbedCost } from './projectLogistics.js';
 import { dieselLogisticsCost } from './rules.js';
 
-export const LOGISTICS_COMPONENTS = ['Diesel transport', 'Staff transport', 'Bike fuel', 'Vehicle repairs / servicing'];
+export const LOGISTICS_COMPONENTS = ['Diesel transport', 'Staff transport', 'Bike fuel', 'Vehicle repairs / servicing', 'Hotel / accommodation'];
 export const COST_TREATMENTS = ['Incurred', 'Additional', 'Linked', 'Settlement', 'Estimate'];
 const dayOK = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && !Number.isNaN(Date.parse(value+'T00:00:00Z')) && new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 const norm = value => String(value || '').trim().toLowerCase().replace(/\s+/g,' ');
 const componentName = value => value === 'Worker transport' ? 'Staff transport' : value;
 export function inferLogisticsComponent(text) {
   text=String(text||'');
+  if (/hotel|accomm?odat/i.test(text)) return 'Hotel / accommodation';
   if (isVehicleLogisticsCost({category:'Logistics',description:text})) return 'Vehicle repairs / servicing';
   if (/bike|motorcycle/i.test(text) && /fuel|petrol|pms/i.test(text)) return 'Bike fuel';
   const diesel=/diesel|\bago\b/i.test(text);
@@ -22,10 +23,10 @@ export function inferLogisticsComponent(text) {
 }
 export function validateCostBasis(basis, today) {
   if(!basis) return '';
-  if(basis.treatment!=='Settlement' && !LOGISTICS_COMPONENTS.includes(basis.component)) return 'Choose diesel transport, staff transport, bike fuel or vehicle repairs / servicing.';
+  if(basis.treatment!=='Settlement' && !LOGISTICS_COMPONENTS.includes(basis.component)) return 'Choose diesel transport, staff transport, bike fuel, vehicle repairs / servicing or hotel / accommodation.';
   if(!COST_TREATMENTS.includes(basis.treatment)) return 'Choose how this cost should be recorded.';
   if(!dayOK(basis.incurredDate)) return 'Enter the actual service date for each logistics line.';
-  if(basis.treatment !== 'Estimate' && today && basis.incurredDate>today) return 'Future transport must be marked Planned / estimate.';
+  if(basis.treatment !== 'Estimate' && today && basis.incurredDate>today) return 'Future costs must be marked Planned / estimate.';
   if(basis.treatment === 'Linked' && !basis.sourceRef) return 'Select the existing cost this request will pay.';
   if(basis.treatment === 'Additional' && (!String(basis.serviceRef||'').trim() || !String(basis.note||'').trim()))
     return 'Give the additional trip reference and explain why it is a separate cost.';
@@ -36,12 +37,35 @@ function ambiguous(text) {
     || /\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}.*\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}/s.test(text);
 }
 
+
+export function hotelCostAllocations(request) {
+  const items = request.items || [];
+  const total = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const description = String(request.description || '');
+  const dated = [...description.matchAll(/(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\s*@\s*(?:₦|NGN|N)?\s*([\d,]+(?:\.\d{1,2})?)/gi)].map(match => ({
+    date: String(match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3])) + '-' + match[2].padStart(2, '0') + '-' + match[1].padStart(2, '0'),
+    amount: Number(match[4].replaceAll(',', ''))
+  }));
+  if (dated.length) {
+    if (dated.every(row => dayOK(row.date)) && Math.abs(dated.reduce((sum,row)=>sum+row.amount,0)-total)<0.01)
+      return {rows:dated, note:''};
+    return {rows:[],note:'Hotel stay dates/amounts do not reconcile to the request total; allocate before counting.'};
+  }
+  if (/outstanding|previous balance|balance brought|balance b\/f|arrears/i.test(description))
+    return {rows:[],note:'Outstanding hotel balance: allocate the original stay dates and link earlier costs; payment is not a new hotel cost.'};
+  const hotelItems = items.filter(item => /hotel|accomm?odat/i.test(item.description || ''));
+  if (hotelItems.length && hotelItems.length !== items.length)
+    return {rows:[{date:request.date,amount:hotelItems.reduce((sum,item)=>sum+(Number(item.amount)||0),0)}],
+      note:'Mixed hotel request: only the identified hotel lines are allocated here; classify/date the remaining lines separately.'};
+  return {rows:total>0?[{date:request.date,amount:total}]:[],note:'Legacy request date used for hotel stay; verify the actual stay date.'};
+}
+
 export function buildLogisticsRegister(ctx, project, from, to) {
   const candidates=[], notes=[];
   const inRange=date=>dayOK(date)&&(!from||date>=from)&&(!to||date<=to);
-  const requests=(ctx.fundRequests||[]).filter(r=>r.project===project&&r.costHead==='Logistics');
+  const requests=(ctx.fundRequests||[]).filter(r=>r.project===project&&r.costHead==='Logistics'&&r.status!=='Rejected');
   const structuredRequests=new Set(requests.filter(r=>(r.items||[]).some(i=>i.costBasis)).map(r=>r.id));
-  const workflows=(ctx.fuelWorkflows||[]).filter(r=>r.project===project&&r.kind==='Cost'&&LOGISTICS_COMPONENTS.includes(componentName(r.data?.category)));
+  const workflows=(ctx.fuelWorkflows||[]).filter(r=>r.project===project&&r.kind==='Cost'&&r.status!=='Rejected'&&LOGISTICS_COMPONENTS.includes(componentName(r.data?.category)));
   const workflowLinked=new Set(workflows.map(r=>r.data?.linkedFundRequestId).filter(Boolean));
   const add=row=>{
     if(!inRange(row.date)) return;
@@ -51,6 +75,14 @@ export function buildLogisticsRegister(ctx, project, from, to) {
   for(const e of ctx.expenses||[]) {
     if(e.project!==project||e.category!=='Logistics'||isLowbedCost(e)||String(e.id).startsWith('FUEL-WF:')) continue;
     const explicit=String(e.description||'').match(/^Daily logistics\s*[—–-]\s*(Staff transport|Diesel transport|Bike fuel)\b/i)?.[1];
+    if (/hotel|accomm?odat/i.test(e.description || '')) {
+      if (e.fundRequestId && requests.some(r=>r.id===e.fundRequestId && /hotel|accomm?odat/i.test([r.description,...(r.items||[]).map(item=>item.description)].join(' ')))) continue;
+      if (ambiguous(e.description || '')) {
+        if (inRange(e.date)) notes.push({source:e.id,date:e.date,amount:Number(e.amount)||0,
+          note:'Hotel settlement expense needs its original stay dates or a link to the original request; not a new cost on the payment date.'});
+        continue;
+      }
+    }
     const component=LOGISTICS_COMPONENTS.find(c=>norm(c)===norm(explicit))||inferLogisticsComponent(e.description);
     if(!component) continue;
     if(e.fundRequestId&&(structuredRequests.has(e.fundRequestId)||workflowLinked.has(e.fundRequestId))) continue;
@@ -79,6 +111,17 @@ export function buildLogisticsRegister(ctx, project, from, to) {
     }
     if(grouped.size || workflowLinked.has(r.id)) continue;
     const text=[r.description,...(r.items||[]).map(i=>i.description)].join(' ');
+    if (/hotel|accomm?odat/i.test(text)) {
+      if (!['Approved','Partially Approved','Paid'].includes(r.status) && !/\bincurred\b/i.test(text)) continue;
+      const hotel = hotelCostAllocations(r);
+      if (hotel.note && inRange(r.date)) notes.push({source:r.id,date:r.date,
+        amount:(r.items||[]).reduce((sum,item)=>sum+(Number(item.amount)||0),0),note:hotel.note});
+      hotel.rows.forEach((row,index)=>add({ref:'request:'+r.id+':hotel:'+index,source:r.id,
+        date:row.date,component:'Hotel / accommodation',amount:row.amount,priority:r.status==='Paid'?65:60,
+        treatment:'Incurred',description:r.description,created:r.createdAt||'',
+        provisional:!['Approved','Partially Approved','Paid'].includes(r.status),note:hotel.note}));
+      continue;
+    }
     if(ambiguous(text)) {
       if(inRange(r.date)) notes.push({source:r.id,date:r.date,amount:(r.items||[]).reduce((s,i)=>s+Number(i.amount||0),0),
         note:'Bundled period or previous balance: assign dated cost lines; payment total is excluded.'});
@@ -177,6 +220,7 @@ export function buildLogisticsRegister(ctx, project, from, to) {
     issues:notes,total:sum(counted),actualTotal:sum(actual),estimateTotal:sum(counted.filter(r=>r.status==='Estimate')),
     staff:sum(actual.filter(r=>r.component==='Staff transport')),bikeFuel:sum(actual.filter(r=>r.component==='Bike fuel')),
     vehicleRepairs:sum(actual.filter(r=>r.component==='Vehicle repairs / servicing')),
+    accommodation:sum(actual.filter(r=>r.component==='Hotel / accommodation')),
     diesel:sum(actual.filter(r=>r.component==='Diesel transport')),provisional:sum(actual.filter(r=>r.provisional))};
   result.reviewCount=notes.length+candidates.filter(r=>/review/i.test(r.status)||/^Legacy request/.test(r.note)).length;
   return result;

@@ -297,6 +297,7 @@ export function computeProjectStats(project, from, to) {
     logisticsCost,
     manualOperationsCost,
     vehicleLogisticsCost,
+    accommodationCost: logisticsRegister.accommodation || 0,
     additionalCostIssues: additionalCosts.issues,
     lowbedCost,
     otherCost,
@@ -629,7 +630,7 @@ function renderDashboardBasis(body, project, from, to) {
   const lines = [
     ['Revenue', s.provisionalRevenue, `${s.areaCleared.toFixed(1)} ha × contract rate`],
     ['Diesel Cost', s.dieselCost, `${s.fuelUsed.toLocaleString()} L used × diesel price`],
-    ['Logistics', s.logisticsCost, 'Staff/diesel transport, bike fuel, and bike/Tacoma repairs and servicing; excludes lowbed'],
+    ['Logistics', s.logisticsCost, 'Staff/diesel transport, bike fuel, and hotel/accommodation and bike/Tacoma repairs and servicing; excludes lowbed'],
     ['Manual Operations', s.manualOperationsCost || 0, 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
     ['Operator Allowance', s.operatorAllowanceCost, 'Owned EMG fleet: day rate per 8 hrs (₦50,000 on Sundays)'],
     ['Supervisor Sunday Allowance', s.supervisorSundayAllowance, SUNDAY_BONUS_BASIS_TEXT],

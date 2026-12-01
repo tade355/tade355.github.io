@@ -74,7 +74,7 @@ export function buildProfitReportHtml(r, { title = 'Operations Profitability Rep
       ['Revenue', t.provisionalRevenue, `${fmt(t.areaCleared, 1)} ha × contract rate`],
       ['Diesel Cost', t.dieselCost, `${fmt(t.fuelUsed)} L used`],
       ['Manual Operations', t.manualOperationsCost || 0, 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
-      ['Logistics', t.logisticsCost, 'Staff/diesel transport, bike fuel and bike/Tacoma repairs and servicing, by date incurred; excludes lowbed and tank withdrawals'],
+      ['Logistics', t.logisticsCost, 'Staff/diesel transport, bike fuel and hotel/accommodation and bike/Tacoma repairs and servicing, by date incurred; excludes lowbed and tank withdrawals'],
       ['Operator Allowance', t.operatorAllowanceCost, 'Owned EMG operators'],
       ['Supervisor Sunday Allowance', t.supervisorSundayAllowance, SUNDAY_BONUS_BASIS_TEXT],
       ['Dozer Cost — Owned', t.dozerOwned, OWNED_RENTAL_COST_BASIS_TEXT],
