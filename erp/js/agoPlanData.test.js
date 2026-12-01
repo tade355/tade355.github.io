@@ -150,7 +150,7 @@ test('changing the plan date applies status as of that date without leaking futu
   const ctx=availabilityDateContext();
   assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-11-29').dozers.find(row=>row.name==='EMG-006').active,false);
   assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-11-30').dozers.find(row=>row.name==='EMG-006').active,true);
-  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-12-01').dozers.some(row=>row.name==='EMG-006'),false);
+  assert.equal(planDefaults(ctx,'Site A','2026-11-29',undefined,'2026-12-01').dozers.find(row=>row.name==='EMG-006').active,false);
 });
 
 test('manual selection includes an assigned maintenance dozer in fuel totals',()=>{
