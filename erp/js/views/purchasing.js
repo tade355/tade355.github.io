@@ -1,3 +1,5 @@
+import { renderPriceGlossary } from '../priceGlossaryUi.js';
+import { getCurrentTier } from '../session.js';
 import { selectableMachines } from '../selectionOptions.js';
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
@@ -70,10 +72,12 @@ export function renderPurchasing(container) {
   const suppliersTabBtn = el('button', { class: 'tab-btn', type: 'button', onClick: () => setTab('suppliers') }, 'Suppliers');
   const fuelCreditTabBtn = el('button', { class: 'tab-btn', type: 'button', onClick: () => setTab('fuelCredit') }, 'Fuel Credit');
   const historyTabBtn = el('button', { class: 'tab-btn', type: 'button', onClick: () => setTab('history') }, 'Purchase History');
+  const glossaryTabBtn = ['Admin','Accounts'].includes(getCurrentTier()) ? el('button', {class:'tab-btn',type:'button',onClick:()=>setTab('glossary')}, 'Price Glossary') : null;
   tabBar.appendChild(ordersTabBtn);
   tabBar.appendChild(fuelCreditTabBtn);
   tabBar.appendChild(suppliersTabBtn);
   tabBar.appendChild(historyTabBtn);
+  if (glossaryTabBtn) tabBar.appendChild(glossaryTabBtn);
 
   const actionSlot = el('div');
   container.appendChild(sectionHeader('Purchasing & Suppliers', 'Purchase orders, supplier records, and fuel credit', actionSlot));
@@ -88,7 +92,9 @@ export function renderPurchasing(container) {
     suppliersTabBtn.classList.toggle('active', tab === 'suppliers');
     fuelCreditTabBtn.classList.toggle('active', tab === 'fuelCredit');
     historyTabBtn.classList.toggle('active', tab === 'history');
-    if (tab === 'orders') renderOrdersTab();
+    glossaryTabBtn?.classList.toggle('active',tab === 'glossary');
+    if (tab === 'glossary' && glossaryTabBtn) { actionSlot.innerHTML='';renderPriceGlossary(body); }
+    else if (tab === 'orders') renderOrdersTab();
     else if (tab === 'suppliers') renderSuppliersTab();
     else if (tab === 'history') renderHistoryTab();
     else renderFuelCreditTab();
