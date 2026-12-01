@@ -75,3 +75,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 
 
 - `0084_access_hardening.sql` — project-scoped supervisor access for finance and fuel vouchers; private training submissions, materials, and videos. Apply after 0083.
+
+- `20261201_maintenance_job_links.sql` — audited links from dozer maintenance jobs to existing request lines, purchase receipts, stock withdrawals and supporting services. Adds actual completion dates; new link metadata is Admin/Accounts only. Run manually; existing screens work before setup.

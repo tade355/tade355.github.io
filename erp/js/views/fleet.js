@@ -217,6 +217,7 @@ function maintenanceFields() {
     ] },
     { name: 'description', label: 'Description', required: true },
     { name: 'workDone', label: 'Work Done / Findings' },
+    ...((store.getHealth().maintenanceJobLinks?.ok && !store.getHealth().maintenanceJobLinks?.optionalUnavailable) ? [{ name:'completedDate',label:'Actual completion date',type:'date' }] : []),
     { name: 'hourMeter', label: 'Hour Meter at Service', type: 'number', min: 0 },
     { name: 'nextServiceHours', label: 'Next Service Due at Hour Meter', type: 'number', min: 0 },
     { name: 'vendorName', label: 'Mechanic / Vendor' },

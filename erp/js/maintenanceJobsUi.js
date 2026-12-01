@@ -133,7 +133,7 @@ export function renderMaintenanceJobs(container) {
   const job=allJobs.find(j=>j.id===selected);
   if(job){
    detail.append(el('h3',{},job.id+' — '+job.equipment),el('p',{},job.description||''),el('p',{},'Work completed / findings: '+(job.workDone||'Not confirmed')+' · Mechanic/vendor: '+(job.vendorName||job.contractorName||job.performedBy||'Not recorded')+' · Status: '+job.status),
-    el('p',{},'Actual completion: '+formatDate(job.completedDate || (job.status==='Completed'?job.date:null))+' · Hour meter: '+(job.hourMeter??'Not recorded')+' · Next service at: '+(job.nextServiceHours??'Not recorded')),
+    el('p',{},'Completion date: '+(job.completedDate?formatDate(job.completedDate):job.status==='Completed'?'Legacy log date '+formatDate(job.date)+' (actual date not recorded)':'Not recorded')+' · Hour meter: '+(job.hourMeter??'Not recorded')+' · Next service at: '+(job.nextServiceHours??'Not recorded')),
     el('button',{type:'button',class:'btn btn-ghost',onClick:()=>openJob(job)},'Update job / confirm completion'));
    const add=el('button',{type:'button',class:'btn btn-primary',onClick:()=>openLink(job)},'Link request / purchase / issue');add.disabled=!isReady;detail.appendChild(add);
    const timeline=el('div');detail.appendChild(timeline);
