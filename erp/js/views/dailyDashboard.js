@@ -258,7 +258,7 @@ function operationsSection(d) {
     { label: 'Cumulative Ha', num: true, render: (r) => num(r.cumulativeHa), sortValue: (r) => r.cumulativeHa },
   ], o.rows, { rowClass: (r) => (!r.reported ? 'dd-missing' : (r.pctExpected !== null && r.pctExpected < 71.9 ? 'row-warning' : undefined)) });
   return section('operations', 1, 'Operation Reports — Hours Worked & Hectares Cleared', [
-    el('p', { class: 'section-subtitle' }, `Expected: ${EXPECTED_HA_PER_8HRS} ha per 8 hrs. Cumulative Ha = each dozer's total since ${formatDate(d.since)}.`),
+    el('p', { class: 'section-subtitle' }, `Expected: ${EXPECTED_HA_PER_8HRS} ha per 8 hrs. Cumulative Ha = each dozer's total since ${formatDate(d.since)}, including transferred, demobilised and archived machines. The reporting count uses the roster for the viewed day.`),
     tiles, table,
   ]);
 }

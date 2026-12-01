@@ -472,7 +472,7 @@ ${flagItems}
 <!-- ============ SECTION 1 — OPERATIONS ============ -->
 <section id="operations">
   <h2><span class="n">1.</span> Operation Reports — Hours Worked &amp; Hectares Cleared</h2>
-  <p class="lead">Expected: ${expectedHaPer8} ha per 8 hrs. Cumulative Ha = each dozer's total since ${onDay(d.since)}.</p>
+  <p class="lead">Expected: ${expectedHaPer8} ha per 8 hrs. Cumulative Ha = each dozer's total since ${onDay(d.since)}, including transferred, demobilised and archived machines. The reporting count uses the roster for the viewed day.</p>
 
   <div class="tiles">
 ${opsTiles}
