@@ -26,7 +26,7 @@ export function validateCostBasis(basis, today) {
   if(basis.treatment!=='Settlement' && !LOGISTICS_COMPONENTS.includes(basis.component)) return 'Choose diesel transport, staff transport, bike fuel, vehicle repairs / servicing or hotel / accommodation.';
   if(!COST_TREATMENTS.includes(basis.treatment)) return 'Choose how this cost should be recorded.';
   if(!dayOK(basis.incurredDate)) return 'Enter the actual service date for each logistics line.';
-  if(basis.treatment !== 'Estimate' && today && basis.incurredDate>today) return 'Future transport must be marked Planned / estimate.';
+  if(basis.treatment !== 'Estimate' && today && basis.incurredDate>today) return 'Future costs must be marked Planned / estimate.';
   if(basis.treatment === 'Linked' && !basis.sourceRef) return 'Select the existing cost this request will pay.';
   if(basis.treatment === 'Additional' && (!String(basis.serviceRef||'').trim() || !String(basis.note||'').trim()))
     return 'Give the additional trip reference and explain why it is a separate cost.';
@@ -75,6 +75,14 @@ export function buildLogisticsRegister(ctx, project, from, to) {
   for(const e of ctx.expenses||[]) {
     if(e.project!==project||e.category!=='Logistics'||isLowbedCost(e)||String(e.id).startsWith('FUEL-WF:')) continue;
     const explicit=String(e.description||'').match(/^Daily logistics\s*[—–-]\s*(Staff transport|Diesel transport|Bike fuel)\b/i)?.[1];
+    if (/hotel|accomm?odat/i.test(e.description || '')) {
+      if (e.fundRequestId && requests.some(r=>r.id===e.fundRequestId && /hotel|accomm?odat/i.test([r.description,...(r.items||[]).map(item=>item.description)].join(' ')))) continue;
+      if (ambiguous(e.description || '')) {
+        if (inRange(e.date)) notes.push({source:e.id,date:e.date,amount:Number(e.amount)||0,
+          note:'Hotel settlement expense needs its original stay dates or a link to the original request; not a new cost on the payment date.'});
+        continue;
+      }
+    }
     const component=LOGISTICS_COMPONENTS.find(c=>norm(c)===norm(explicit))||inferLogisticsComponent(e.description);
     if(!component) continue;
     if(e.fundRequestId&&(structuredRequests.has(e.fundRequestId)||workflowLinked.has(e.fundRequestId))) continue;

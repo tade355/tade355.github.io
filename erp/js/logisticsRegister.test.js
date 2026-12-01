@@ -135,3 +135,10 @@ test('rejected structured hotel costs are excluded',()=>{
  const r=request('H5',100,basis('Hotel / accommodation'),{status:'Rejected',description:'Hotel'});
  assert.equal(run({fundRequests:[r]}).accommodation,0);
 });
+
+test('linked hotel payment expense does not repeat the original stay cost',()=>{
+ const hotel={id:'H6',project,date:day,costHead:'Logistics',status:'Paid',description:'Hotel room',items:[{amount:100}]};
+ const payment={id:'EP6',project,date:'2026-11-05',category:'Logistics',description:'Hotel payment',amount:100,fundRequestId:'H6'};
+ const result=buildLogisticsRegister({fundRequests:[hotel],expenses:[payment]},project,day,'2026-11-05');
+ assert.equal(result.accommodation,100);
+});
