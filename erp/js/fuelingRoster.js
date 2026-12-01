@@ -42,7 +42,8 @@ export function buildFuelingRoster(ctx,{project,planDate,knownRedeployments={},i
    status=reports.length?statusName(reports[0].status):statusName(item.fleetStatus||'Active');
    basis=reports.length?'Latest machine status '+reports[0].date:'Fleet assignment fallback';
   }
-  if(includeInactive||status==='Active')rows.push({equipment:item.name,project:assignedProject,status,basis,explicit,selectedByPlan:matchingPlan?.row.active});
+  const displayStatus=exact?status:reports.length?statusName(reports[0].status):statusName(item.fleetStatus||'Active');
+  if(includeInactive||status==='Active')rows.push({equipment:item.name,project:assignedProject,status:includeInactive?displayStatus:status,basis,explicit,selectedByPlan:matchingPlan?.row.active});
  }
  for(const plan of latestPlans.values()) {
   if(project!=='all'&&plan.project!==project)continue;
