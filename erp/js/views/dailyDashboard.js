@@ -1,3 +1,4 @@
+import { RENTED_RENTAL_COST_BASIS_TEXT, OWNED_RENTAL_COST_BASIS_TEXT } from '../dashboardBasis.js';
 import { renderOperatorDashboard } from './operatorDashboard.js';
 import { isOperatorAccount } from '../operatorPortalData.js';
 // Daily Operations Dashboard — the ERP version of the daily HTML dashboards:
@@ -442,8 +443,8 @@ function profitSection(d) {
     ['Logistics', 'logisticsCost', 'Actual dated operator and diesel transport; otherwise the project rate on the diesel distribution date'],
     ['Operator Allowance', 'operatorAllowanceCost', 'Owned EMG operators, day rate per 8 hrs'],
     ['Supervisor Sunday Allowance', 'supervisorSundayAllowance', SUNDAY_BONUS_BASIS_TEXT],
-    ['Dozer Cost — Owned', 'dozerOwned', 'Hours × hourly rate'],
-    ['Dozer Cost — Rented', 'dozerRented', 'Hours × hourly rate'],
+    ['Dozer Cost — Owned', 'dozerOwned', OWNED_RENTAL_COST_BASIS_TEXT],
+    ['Dozer Cost — Rented', 'dozerRented', RENTED_RENTAL_COST_BASIS_TEXT],
     ['Dozer Cost — Partnership', 'dozerPartnership', 'Hours × hourly rate'],
     ['PMS — Tacoma', 'pmsTacoma', 'Station PMS assigned to Tacoma'],
     ['PMS — Bikes', 'pmsBikes', 'Station PMS assigned to bikes'],

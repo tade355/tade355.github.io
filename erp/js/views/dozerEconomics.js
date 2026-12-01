@@ -1,10 +1,11 @@
+import { createDozerCostLookup } from '../dashboardBasis.js';
 import { buildMaintenanceCostReport } from '../maintenanceCostReport.js';
 import { openMaintenanceCostReport, maintenanceCostContext } from '../maintenanceCostReportUi.js';
 import { store } from '../store.js';
 import { formatCurrency, formatDate, el, dateInRange } from '../utils.js';
 import { sectionHeader, statCard, renderTable, statusPill, dateRangeFields } from '../ui.js';
 import { getCurrentTier, getCurrentUserId } from '../session.js';
-import { hourlyRateAsOf } from '../rateHistory.js';
+import { hourlyRateAsOf, dozerRatesAsOf } from '../rateHistory.js';
 
 function companyDozers() {
   return store.get('inventory').filter((i) => i.ownership === 'Company' || !i.ownership);
@@ -25,7 +26,9 @@ function renderCompanyPerformance(container, from, to) {
   const rows = companyDozers().map((d) => {
     const operations = store.get('operations').filter((o) => o.equipment === d.name && dateInRange(o.date, from, to));
     const hours = operations.reduce((sum, o) => sum + (o.hoursWorked || 0), 0);
-    const revenueProxy = operations.reduce((sum, o) => sum + (o.hoursWorked || 0) * hourlyRateAsOf(o.equipment, o.date), 0);
+    const rentalCost = createDozerCostLookup(store.get('operations'), new Map(store.get('inventory').map(asset => [asset.name, asset.ownership || 'Company'])),
+      hourlyRateAsOf, (equipment, date) => dozerRatesAsOf(equipment, date).rentalRatePerDay);
+    const revenueProxy = operations.filter(o => o.workType !== 'Business').reduce((sum, o) => sum + rentalCost(o).cost, 0);
     const maintenanceCost = maintenanceByDozer.get(d.name) || 0;
     const profit = revenueProxy - maintenanceCost;
     const daysWorked = new Set(operations.map((o) => o.date)).size;

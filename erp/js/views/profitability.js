@@ -7,39 +7,31 @@ import { weekOf, isSunday } from '../dateUtils.js';
 import { sectionHeader, statCard, renderTable, dateRangeFields } from '../ui.js';
 import { renderBarChart, CATEGORICAL_COLORS } from '../charts.js';
 import { isHaOperationType } from '../constants.js';
-import { hourlyRateAsOf, dieselRateAsOf, pmsRateAsOf, projectRateAsOf } from '../rateHistory.js';
+import { dozerRatesAsOf, hourlyRateAsOf, dieselRateAsOf, pmsRateAsOf, projectRateAsOf } from '../rateHistory.js';
 import { printProfitabilityReport } from '../print.js';
 import { operatorAllowanceForRows, isOwnedOperatorAllowancePayment } from '../ownedOperatorAllowance.js';
 import {
   DASHBOARD_BASIS_FROM, onDashboardBasis, dieselLogisticsBasis, rollingTransportCosts, supervisorSundayAllowanceBasis,
-  pmsKind, pmsBasis, maintenanceBasis, machineRecoveredBasis, dozerCostFor, SUNDAY_BONUS_BASIS_TEXT,
+  pmsKind, pmsBasis, maintenanceBasis, machineRecoveredBasis, createDozerCostLookup, RENTED_RENTAL_COST_BASIS_TEXT, OWNED_RENTAL_COST_BASIS_TEXT, SUNDAY_BONUS_BASIS_TEXT,
 } from '../dashboardBasis.js';
 
 export function projectNames() {
   return store.get('projects').map((p) => p.name);
 }
 
-// Rental Cost = hours worked/trekked x the dozer's hourly rate, for every
-// dozer regardless of ownership. The one exception: trekking time is free
-// (no rental cost) for Company and Partnership dozers, but a hired/Rented
-// dozer (e.g. Collins) still bills rental for trekking the same as working
-// time — the owner is paid by the hour however the machine is used.
-function dozerCostForRows(rows) {
-  let total = 0;
-  rows.forEach((o) => {
-    const ownership = store.get('inventory').find((i) => i.name === o.equipment)?.ownership;
-    total += dozerCostFor(o, ownership, hourlyRateAsOf(o.equipment, o.date));
-  });
-  return total;
+function rentalLookupFor(rows) {
+ const dates=new Set(rows.map(o=>o.date));
+ const allRows=store.get('operations').filter(o=>dates.has(o.date));
+ const owners=new Map(store.get('inventory').map(i=>[i.name,i.ownership||'Company']));
+ return createDozerCostLookup(allRows,owners,hourlyRateAsOf,(name,date)=>dozerRatesAsOf(name,date).rentalRatePerDay);
 }
-
-function dozerCostByOwnership(rows) {
-  const out = { Company: 0, Rented: 0, Partnership: 0 };
-  rows.forEach((o) => {
-    const ownership = store.get('inventory').find((i) => i.name === o.equipment)?.ownership || 'Company';
-    out[ownership] = (out[ownership] || 0) + dozerCostFor(o, ownership, hourlyRateAsOf(o.equipment, o.date));
-  });
-  return out;
+function dozerCostForRows(rows,lookup=rentalLookupFor(rows)) {
+ return rows.reduce((total,o)=>total+lookup(o).cost,0);
+}
+function dozerCostByOwnership(rows,lookup=rentalLookupFor(rows)) {
+ const out={Company:0,Rented:0,Partnership:0};
+ rows.forEach(o=>{const entry=lookup(o);out[entry.ownership]=(out[entry.ownership]||0)+entry.cost;});
+ return out;
 }
 
 // The slice of Rental/Dozer Cost that's for Company-owned equipment only —
@@ -48,11 +40,11 @@ function dozerCostByOwnership(rows) {
 // isn't new external cash, but counting it back as internal revenue shows
 // management the full economic picture of owned-fleet utilization,
 // separate from reported project profit.
-function ownedDozerRentalForRows(rows) {
+function ownedDozerRentalForRows(rows,lookup=rentalLookupFor(rows)) {
   return dozerCostForRows(rows.filter((o) => {
     const ownership = store.get('inventory').find((i) => i.name === o.equipment)?.ownership;
     return ownership === 'Company' || !ownership;
-  }));
+  }),lookup);
 }
 
 // Categories that never belong in Other Cost: Logistics is counted
@@ -213,8 +205,9 @@ export function computeProjectStats(project, from, to) {
   // Computed per-day rather than as a single total x current rate, so a
   // rate change partway through the selected period is reflected correctly
   // instead of applying today's rate retroactively to the whole range.
-  const dozerCost = dozerCostForRows(operations);
-  const ownedDozerRental = ownedDozerRentalForRows(operations);
+  const rentalLookup=rentalLookupFor(operations);
+  const dozerCost = dozerCostForRows(operations,rentalLookup);
+  const ownedDozerRental = ownedDozerRentalForRows(operations,rentalLookup);
   const dieselCost = operations.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date), 0);
   const operatorAllowanceCost = operatorAllowanceForRows(operations);
 
@@ -242,7 +235,7 @@ export function computeProjectStats(project, from, to) {
   const pms = pmsBasis(pmsCollections.filter(c=>pmsKind(c)!=='bikes'));
   const dieselLogistics = logisticsRegister.estimateTotal;
   const supervisorSundayAllowance = supervisorSundayAllowanceBasis(operations, store.get('operations').filter((o) => o.siteName === project));
-  const dozerByOwnership = dozerCostByOwnership(operations);
+  const dozerByOwnership = dozerCostByOwnership(operations,rentalLookup);
 
   const logisticsCost = legacyExpenses.filter((e) => e.category === 'Logistics' && isStaffOrDieselTransport(e)).reduce((sum, e) => sum + e.amount, 0)
     + legacyRequests.filter((r) => r.costHead === 'Logistics' && isStaffOrDieselTransport(r)).reduce((sum, r) => sum + fundRequestTotal(r), 0)
@@ -272,7 +265,7 @@ export function computeProjectStats(project, from, to) {
   const totalCost = dozerCost + dieselCost + operatorAllowanceCost + logisticsCost + otherCost + pmsCost + lowbedCost;
 
   // Machine Recovery (dashboard basis only).
-  const mcRecovered = machineRecoveredBasis(operations, ownershipByName, hourlyRateAsOf);
+  const mcRecovered = machineRecoveredBasis(operations, ownershipByName, hourlyRateAsOf,(name,date)=>dozerRatesAsOf(name,date).rentalRatePerDay,store.get('operations'));
   const maintenanceIncurred = maintenanceBasis({ fundRequests, expenses, fundRequestTotal, pms, distributions }) + workflow.maintenance;
 
   const revenue = invoices.reduce((sum, i) => sum + invoiceTotal(i), 0);
@@ -437,12 +430,13 @@ export function computeGroupedStats({ groupBy, from, to, project }) {
     dateInRange(o.date, from, to) && (!project || project === 'all' || o.siteName === project));
   const keyFn = GROUP_KEY_FNS[groupBy];
   const keys = [...new Set(opsInRange.map(keyFn))];
+  const rentalLookup=rentalLookupFor(opsInRange);
 
   return keys.map((key) => {
     const rows = opsInRange.filter((o) => keyFn(o) === key);
     const areaCleared = rows.filter((o) => isHaOperationType(o.operationType)).reduce((sum, o) => sum + o.quantity, 0);
     const fuelUsed = rows.reduce((sum, o) => sum + o.fuelUsed, 0);
-    const dozerCost = dozerCostForRows(rows);
+    const dozerCost = dozerCostForRows(rows,rentalLookup);
     const dieselCost = rows.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date), 0);
     const operatorAllowanceCost = operatorAllowanceForRows(rows);
     const revenue = provisionalRevenueForRows(rows);
@@ -630,8 +624,8 @@ function renderDashboardBasis(body, project, from, to) {
     ['Logistics', s.logisticsCost, 'Actual costs by incurred day and component; estimates only where actual diesel transport is missing'],
     ['Operator Allowance', s.operatorAllowanceCost, 'Owned EMG fleet: day rate per 8 hrs (₦50,000 on Sundays)'],
     ['Supervisor Sunday Allowance', s.supervisorSundayAllowance, SUNDAY_BONUS_BASIS_TEXT],
-    ['Dozer Cost — Owned', s.dozerOwned, 'Hours × hourly rate'],
-    ['Dozer Cost — Rented', s.dozerRented, 'Hours × hourly rate (deal days at the deal rate)'],
+    ['Dozer Cost — Owned', s.dozerOwned, OWNED_RENTAL_COST_BASIS_TEXT],
+    ['Dozer Cost — Rented', s.dozerRented, RENTED_RENTAL_COST_BASIS_TEXT],
     ['Dozer Cost — Partnership', s.dozerPartnership, 'Hours × hourly rate'],
     ['PMS — Tacoma', s.pmsTacoma, 'PMS collected at the station'],
     ['PMS cost', s.pmsCost, 'PMS purchases charged to the selected period'],

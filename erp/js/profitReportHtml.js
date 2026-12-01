@@ -1,3 +1,4 @@
+import { RENTED_RENTAL_COST_BASIS_TEXT, OWNED_RENTAL_COST_BASIS_TEXT } from './dashboardBasis.js';
 // Builds the downloadable Operations Profitability Report: a single
 // self-contained HTML file in the same design (colours, fonts, tables, mobile
 // layout) as the daily dashboard reports, containing only the sections that
@@ -75,8 +76,8 @@ export function buildProfitReportHtml(r, { title = 'Operations Profitability Rep
       ['Logistics', t.logisticsCost, 'Staff and diesel transport plus bike fuel, by date incurred; excludes lowbed and tank withdrawals'],
       ['Operator Allowance', t.operatorAllowanceCost, 'Owned EMG operators'],
       ['Supervisor Sunday Allowance', t.supervisorSundayAllowance, SUNDAY_BONUS_BASIS_TEXT],
-      ['Dozer Cost — Owned', t.dozerOwned, 'Hours × hourly rate'],
-      ['Dozer Cost — Rented', t.dozerRented, 'Hours × hourly rate'],
+      ['Dozer Cost — Owned', t.dozerOwned, OWNED_RENTAL_COST_BASIS_TEXT],
+      ['Dozer Cost — Rented', t.dozerRented, RENTED_RENTAL_COST_BASIS_TEXT],
       ['Dozer Cost — Partnership', t.dozerPartnership, 'Hours × hourly rate'],
       ['PMS — Tacoma', t.pmsTacoma, 'PMS collected at the station'],
     ];

@@ -1,3 +1,5 @@
+import { dozerRatesAsOf } from '../rateHistory.js';
+import { businessDealEntitlement } from '../dozerRentalPolicy.js';
 import { previousDieselClosing, precedingDieselReports, unallocatedDieselSupply } from '../dieselReportChain.js';
 import { selectableProjects, selectableEmployees, selectableMachines } from '../selectionOptions.js';
 import { operationMilestones } from '../operationMilestones.js';
@@ -339,6 +341,20 @@ function openForm(record, refresh) {
       ], record?.workType || 'Office');
       const businessAmountField = textField('businessAmount', "Business Amount (₦) — operator's additional earning for this day", 'number', record?.businessAmount);
       const workTypeWrap = el('div', { class: 'form-grid-2' }, [workTypeField, businessAmountField]);
+      function updateBusinessEntitlement() {
+        const equipment = equipmentField.querySelector('select').value;
+        const input = businessAmountField.querySelector('input');
+        const calculated = equipmentOwnership(equipment) === 'Rented';
+        input.readOnly = calculated;
+        if (calculated) {
+          const rates = dozerRatesAsOf(equipment, dateField.querySelector('input').value);
+          input.value = workTypeField.querySelector('select').value === 'Business'
+            ? businessDealEntitlement(equipment, hoursField.querySelector('input').value, rates.rentalRatePerDay, rates.hourlyRate).toFixed(2) : '';
+        }
+      }
+      [equipmentField, workTypeField].forEach(field => field.querySelector('select').addEventListener('change', updateBusinessEntitlement));
+      [dateField, hoursField, timeResumedField, timeClosedField, downtimeField].forEach(field => field.querySelector('input').addEventListener('input', updateBusinessEntitlement));
+      updateBusinessEntitlement();
 
       function updateWorkTypeVisibility() {
         workTypeWrap.style.display = needsWorkType(equipmentField.querySelector('select').value) ? '' : 'none';
@@ -378,6 +394,7 @@ function openForm(record, refresh) {
       const submitBtn = actions.lastChild;
 
       submitBtn.addEventListener('click', async () => {
+        updateBusinessEntitlement();
         recomputeOpeningDiesel();
         recomputeDieselUsed();
         recomputeClosingDiesel();

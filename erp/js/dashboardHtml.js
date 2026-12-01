@@ -1,3 +1,4 @@
+import { RENTED_RENTAL_COST_BASIS_TEXT, OWNED_RENTAL_COST_BASIS_TEXT } from './dashboardBasis.js';
 // Builds the downloadable Daily Operations Dashboard: one self-contained HTML
 // file with the same design, colours, sections and behaviour as the daily
 // dashboard reports (sortable tables, bar charts, mobile layout).
@@ -384,8 +385,8 @@ export function buildDashboardHtml(d, { expectedHaPer8 = 1.3, idealStart = '7:00
     ['Diesel Logistics', 'logisticsCost', 'Dated project diesel transport rate'],
     ['Operator Allowance', 'operatorAllowanceCost', 'Owned EMG operators, day rate per 8 hrs'],
     ['Supervisor Sunday Allowance', 'supervisorSundayAllowance', SUNDAY_BONUS_BASIS_TEXT],
-    ['Dozer Cost — Owned', 'dozerOwned', 'Hours × hourly rate'],
-    ['Dozer Cost — Rented', 'dozerRented', 'Hours × hourly rate'],
+    ['Dozer Cost — Owned', 'dozerOwned', OWNED_RENTAL_COST_BASIS_TEXT],
+    ['Dozer Cost — Rented', 'dozerRented', RENTED_RENTAL_COST_BASIS_TEXT],
     ['Dozer Cost — Partnership', 'dozerPartnership', 'Hours × hourly rate'],
     ['PMS — Tacoma', 'pmsTacoma', 'Station PMS assigned to Tacoma'],
     ['PMS — Bikes', 'pmsBikes', 'Station PMS assigned to bikes'],

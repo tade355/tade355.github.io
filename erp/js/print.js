@@ -332,7 +332,6 @@ export function printDozerSettlement(settlement, ownerName) {
       </tbody>
       <tfoot><tr><td>Balance Payable to Owner</td><td>${formatCurrency(balance)}</td></tr></tfoot>
     </table>
-    ${settlement.notes ? `<div class="print-block"><strong>Notes:</strong><p>${settlement.notes}</p></div>` : ''}
     ${signatureBlock(['Prepared By', 'Owner Acknowledgement'])}
   `;
   render(html);
@@ -1065,9 +1064,9 @@ export function printHtmlDocument(html) {
 
 export function printDozerRentalStatement(row) {
   const workByDate = new Map();
-  (row.work || []).forEach((work) => {
+  (row.work || []).filter(work => work.workType !== 'Business').forEach((work) => {
     const current = workByDate.get(work.date) || { date: work.date, hours: 0, projects: new Set() };
-    current.hours += Number(work.hoursWorked || 0);
+    current.hours = Math.min(8, current.hours + Math.max(0, Number(work.hoursWorked || 0)));
     if (work.project) current.projects.add(work.project);
     workByDate.set(work.date, current);
   });

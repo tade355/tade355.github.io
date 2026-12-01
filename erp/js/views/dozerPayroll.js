@@ -1,3 +1,5 @@
+import { createDozerCostLookup } from '../dashboardBasis.js';
+import { dozerRatesAsOf, hourlyRateAsOf } from '../rateHistory.js';
 import { selectableEmployees } from '../selectionOptions.js';
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
@@ -75,7 +77,14 @@ function operatorStatsFor(employeeId, from, to) {
   });
   // Preserve fractional hours in pay calculations; round currency, not days.
 
-  const businessEarnings = allRows.filter((o) => o.workType === 'Business').reduce((sum, o) => sum + (o.businessAmount || 0), 0);
+  const ownership = new Map(store.get('inventory').map(asset => [asset.name, asset.ownership || 'Company']));
+  const entitlement = createDozerCostLookup(store.get('operations'), ownership, hourlyRateAsOf,
+    (equipment, date) => dozerRatesAsOf(equipment, date).rentalRatePerDay);
+  const businessEarnings = allRows.reduce((sum, o) => {
+    const entry = entitlement(o);
+    if (o.workType === 'Business') return sum + (entry.ownership === 'Rented' ? entry.cost : Number(o.businessAmount || 0));
+    return sum + (entry.ownership === 'Rented' ? entry.operatorExtraCost : 0);
+  }, 0);
   const equipment = [...new Set(allRows.map((o) => o.equipment))].join(', ');
   return { daysWorked, overtimeHours, businessEarnings, equipment };
 }

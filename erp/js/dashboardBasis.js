@@ -1,3 +1,5 @@
+import { officialDailyRental, businessDealEntitlement, operatorExtraHourRate, ownedExtraHourRentalRate } from './dozerRentalPolicy.js';
+import { workReportMachineKey } from './workReportCoverage.js';
 import { maintenanceFuelDetails } from './fuelLedger.js';
 // "Daily Dashboard basis" — the cost rules behind the Daily Operations
 // Dashboards, applied to every operation dated on/after DASHBOARD_BASIS_FROM.
@@ -8,7 +10,7 @@ import { maintenanceFuelDetails } from './fuelLedger.js';
 // figures can be unit-tested and reconciled against the dashboards.
 import { isSunday, addDays } from './dateUtils.js';
 
-import { DASHBOARD_BASIS_FROM, DIESEL_LOGISTICS_PER_LITRE, dieselLogisticsCost, SUNDAY_BONUS_MIN_HOURS, SUNDAY_BONUS_TIERS, SUNDAY_BONUS_DAYS } from './rules.js';
+import { DASHBOARD_BASIS_FROM, DIESEL_LOGISTICS_PER_LITRE, dieselLogisticsCost, TARGET_HOURS, SUNDAY_BONUS_MIN_HOURS, SUNDAY_BONUS_TIERS, SUNDAY_BONUS_DAYS } from './rules.js';
 
 export { DASHBOARD_BASIS_FROM, DIESEL_LOGISTICS_PER_LITRE, dieselLogisticsCost };
 export const onDashboardBasis = (date) => !!date && date >= DASHBOARD_BASIS_FROM;
@@ -131,20 +133,60 @@ export function maintenanceBasis({ fundRequests, expenses, fundRequestTotal, pms
   return fromRequests + fromExpenses + pms.maintenance + maintenanceFuel;
 }
 
-// Rental / dozer cost of one operation. Trekking is free for Company and
-// Partnership dozers. A deal ("Business") day on a hired dozer costs what was
-// actually paid for the deal, not hours x hourly rate.
-export function dozerCostFor(o, ownership, hourlyRate) {
-  if (o.operationType === 'Trekking' && ownership !== 'Rented') return 0;
-  if (o.workType === 'Business' && o.businessAmount && ownership && ownership !== 'Company') return o.businessAmount;
-  return (o.hoursWorked || 0) * hourlyRate;
+export const RENTED_RENTAL_COST_BASIS_TEXT = 'Office rental: first 8 hours at daily rental ÷ 8. Extra hours paid to operator at deal-day rate ÷ 8; deal-day rate = daily rental ÷ 2 (Collins ₦220,000). Business deals are internal only.';
+export const OWNED_RENTAL_COST_BASIS_TEXT = 'First 8 office hours at the dated hourly rate; extra machine rental/recovery = daily rental ÷ 2 ÷ 8, plus separate operator allowance of ₦10,000/hr. Company trekking is free.';
+
+// hoursBefore is office work already allocated to this dozer on this date.
+export function dozerCostFor(o, ownership, hourlyRate, hoursBefore = 0, dailyRentalRate = 0) {
+  const own = ownership || 'Company';
+  const hours = Math.max(0, Number(o.hoursWorked) || 0), rate = Math.max(0, Number(hourlyRate) || 0);
+  if (o.operationType === 'Trekking' && own !== 'Rented') return 0;
+  if (!onDashboardBasis(o.date)) {
+    if (o.workType === 'Business' && o.businessAmount && own !== 'Company') return Number(o.businessAmount);
+    return hours * rate;
+  }
+  if (o.workType === 'Business') return own === 'Rented'
+    ? businessDealEntitlement(o.equipment, hours, dailyRentalRate, rate)
+    : own !== 'Company' && o.businessAmount ? Number(o.businessAmount) : hours * rate;
+  if (own === 'Partnership') return hours * rate;
+  const regular = Math.min(hours, Math.max(0, TARGET_HOURS - Math.max(0, Number(hoursBefore) || 0)));
+  const extra = hours - regular;
+  const regularRate = own === 'Rented' ? officialDailyRental(dailyRentalRate, rate) / TARGET_HOURS : rate;
+  const extraRate = own === 'Rented' ? operatorExtraHourRate(own, o.equipment, dailyRentalRate, rate) : ownedExtraHourRentalRate(dailyRentalRate, rate);
+  return regular * regularRate + extra * extraRate;
 }
 
-// Machine Recovery: hours worked by Company-owned dozers × their hourly rate
-// (cost avoided by not renting). Deal ("Business") days are excluded.
-// Use the rental calculation so Company trekking remains free on both sides.
-export function machineRecoveredBasis(rows, ownershipByName, hourlyRateAsOf) {
-  return rows
-    .filter((o) => onDashboardBasis(o.date) && o.workType !== 'Business' && (ownershipByName.get(o.equipment) || 'Company') === 'Company')
-    .reduce((sum, o) => sum + dozerCostFor(o, 'Company', hourlyRateAsOf(o.equipment, o.date)), 0);
+// Allocate eight regular hours once per dozer/day across all reports/projects.
+// Operator extras for Rented are included once in cost, never in owner accrual.
+export function createDozerCostLookup(rows, ownershipFor, hourlyRateAsOf, dailyRateAsOf = () => 0) {
+  const own = name => typeof ownershipFor === 'function' ? (ownershipFor(name) || 'Company') : (ownershipFor.get(name) || 'Company');
+  const buckets = new Map(), byRow = new Map(), byId = new Map();
+  const minutes = o => { const p = String(o.timeResumed || '').split(':').map(Number); return p.length === 2 && p.every(Number.isFinite) ? p[0] * 60 + p[1] : Infinity; };
+  const ordered = (rows || []).map((row, index) => ({ row, index })).sort((a, b) => String(a.row.date || '').localeCompare(String(b.row.date || '')) || minutes(a.row) - minutes(b.row) || a.index - b.index);
+  const calculate = (o, before = 0) => {
+    const ownership = own(o.equipment), rate = hourlyRateAsOf(o.equipment, o.date), daily = dailyRateAsOf(o.equipment, o.date);
+    const hours = Math.max(0, Number(o.hoursWorked) || 0);
+    const freeTrekking = o.operationType === 'Trekking' && ownership !== 'Rented';
+    const office = o.workType !== 'Business' && !freeTrekking;
+    const regular = office ? Math.min(hours, Math.max(0, TARGET_HOURS - before)) : 0;
+    const extraHours = office ? hours - regular : 0;
+    const cost = dozerCostFor(o, ownership, rate, before, daily);
+    const ownerRate = ownership === 'Rented' ? officialDailyRental(daily, rate) / TARGET_HOURS : Math.max(0, Number(rate) || 0);
+    const ownerRentalCost = !office || ownership === 'Company' ? 0 : onDashboardBasis(o.date) ? regular * ownerRate : cost;
+    const operatorExtraCost = extraHours * operatorExtraHourRate(ownership, o.equipment, daily, rate);
+    return { cost, ownerRentalCost, operatorExtraCost, regularHours: regular, extraHours, ownership, office, hours };
+  };
+  for (const { row: o } of ordered) {
+    const key = String(o.date || '') + '|' + workReportMachineKey(o.equipment);
+    const before = buckets.get(key) || 0, entry = calculate(o, before);
+    if (entry.office && onDashboardBasis(o.date)) buckets.set(key, before + entry.hours);
+    byRow.set(o, entry); if (o.id) byId.set(o.id, entry);
+  }
+  return o => byRow.get(o) || (o.id && byId.get(o.id)) || calculate(o);
+}
+
+export function machineRecoveredBasis(rows, ownershipByName, hourlyRateAsOf, dailyRateAsOf = () => 0, allRows = rows) {
+  const cost = createDozerCostLookup(allRows, ownershipByName, hourlyRateAsOf, dailyRateAsOf);
+  return rows.filter(o => onDashboardBasis(o.date) && o.workType !== 'Business' && (ownershipByName.get(o.equipment) || 'Company') === 'Company')
+    .reduce((total, o) => total + cost(o).cost, 0);
 }
