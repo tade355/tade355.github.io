@@ -1,3 +1,6 @@
+import { linkedMaintenanceAllocations, maintenanceSources } from '../maintenanceJobs.js';
+import { renderMaintenanceJobs } from '../maintenanceJobsUi.js';
+import { getCurrentTier } from '../session.js';
 import { getCurrentUserId } from '../session.js';
 import { maintenanceFuelDetails } from '../fuelLedger.js';
 import { isLowbedCost } from '../projectLogistics.js';
@@ -255,18 +258,21 @@ function openMaintenanceExpenseReport() {
             || /\bincurred\b/i.test([row.description, row.notes].join(' '))));
         const includedRequests = new Set(requests.map(row => row.id));
         const rows = [];
-        function add(row, item, amount, source) {
+        const jobSources=maintenanceSources(Object.fromEntries(['fundRequests','expenses'].map(k=>[k,store.get(k)])));
+        function add(row, item, amount, source, collection, lineIndex=0) {
           if (!(Number(amount) > 0)) return;
           const tagged = /^\[([^\]]+)\]\s*(.*)$/.exec(item || '');
+          const allocations=collection?linkedMaintenanceAllocations(collection,row.id,lineIndex,Number(amount),store.get('maintenanceJobLinks'),store.get('maintenanceLogs'),jobSources):[];
+          if(allocations.length){allocations.forEach(a=>rows.push({date:row.date,dozer:a.dozer,item:tagged?tagged[2]:item||'Unitemised maintenance',amount:a.amount,source:source+(a.jobId?' · Job '+a.jobId:''),reference:row.id,project:row.project||row.siteName||''}));return;}
           const name = String(row.equipment || '');
           const dozer = tagged ? tagged[1] : name && !name.includes(',') ? name : 'Unallocated / shared — review';
           rows.push({ date: row.date, dozer, item: tagged ? tagged[2] : item || 'Unitemised maintenance',
             amount: Number(amount), source, reference: row.id, project: row.project || row.siteName || '' });
         }
-        requests.forEach(row => (row.items || []).forEach(item => add(row, item.description, item.amount, 'Incurred maintenance request')));
+        requests.forEach(row => (row.items || []).forEach((item,index) => add(row, item.description, item.amount, 'Incurred maintenance request','fundRequests',index)));
         store.get('expenses').filter(row => row.category === 'Maintenance' && inRange(row.date) && !isLowbedCost(row)
           && !includedRequests.has(row.fundRequestId) && !String(row.id || '').startsWith('FUEL-WF:'))
-          .forEach(row => add(row, row.description, row.amount, 'Direct expense'));
+          .forEach(row => add(row, row.description, row.amount, 'Direct expense','expenses'));
         store.get('fuelWorkflows').filter(row => row.kind === 'Cost' && row.data?.category === 'Maintenance'
           && !includedRequests.has(row.data.linkedFundRequestId)).forEach(row => {
             const start = row.data.incurredDate, end = row.data.incurredTo || start;
@@ -336,6 +342,8 @@ export function renderFleet(container) {
   tabBar.appendChild(rosterTabBtn);
   tabBar.appendChild(statusReportTabBtn);
   tabBar.appendChild(maintenanceTabBtn);
+  const jobsTabBtn=['Admin','Accounts'].includes(getCurrentTier())?el('button',{class:'tab-btn',type:'button',onClick:()=>setTab('maintenanceJobs')},'Maintenance Jobs & History'):null;
+  if(jobsTabBtn)tabBar.appendChild(jobsTabBtn);
   tabBar.appendChild(inventoryTabBtn);
   tabBar.appendChild(rateHistoryTabBtn);
   tabBar.appendChild(dozerEconomicsTabBtn);
@@ -353,12 +361,14 @@ export function renderFleet(container) {
     tab = next;
     rosterTabBtn.classList.toggle('active', tab === 'roster');
     maintenanceTabBtn.classList.toggle('active', tab === 'maintenance');
+    jobsTabBtn?.classList.toggle('active',tab==='maintenanceJobs');
     statusReportTabBtn.classList.toggle('active', tab === 'statusReport');
     inventoryTabBtn.classList.toggle('active', tab === 'inventory');
     rateHistoryTabBtn.classList.toggle('active', tab === 'rateHistory');
     dozerEconomicsTabBtn.classList.toggle('active', tab === 'dozerEconomics');
     summarySlot.innerHTML = '';
     if (tab === 'roster') renderRosterTab();
+    else if (tab === 'maintenanceJobs' && jobsTabBtn) { actionSlot.replaceChildren();summarySlot.replaceChildren();renderMaintenanceJobs(body); }
     else if (tab === 'maintenance') renderMaintenanceTab();
     else if (tab === 'statusReport') renderStatusReportTab();
     else if (tab === 'rateHistory') renderRateHistoryTab();

@@ -13,6 +13,7 @@ const LAST_BACKUP_KEY = 'emagrims_erp_last_backup';
 // collections that used to store a nested array (invoice line items,
 // payroll lines, etc.) — the child table that now holds those rows.
 const CONFIG = {
+  maintenanceJobLinks: { table: 'maintenance_job_links', prefix: 'MJL', optional: true, direct: true },
   fuelWorkflows: { table: 'fuel_workflows', prefix: 'FP', optional: true },
   recordSupersessions: { table: 'record_supersessions', prefix: 'DUP' },
   staffActionItems: { table: 'staff_action_items', prefix: 'ACT', optional: true, direct: true },
