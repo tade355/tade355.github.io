@@ -1,3 +1,4 @@
+import { buildWorkReportCoverage, workReportCoverageText } from '../workReportCoverage.js';
 import { renderOperatorDashboard } from './operatorDashboard.js';
 import { isOperatorAccount } from '../operatorPortalData.js';
 import { store } from '../store.js';
@@ -224,12 +225,18 @@ export function renderDashboard(container) {
     // Keep operational decisions first. A missing work report is unknown, not zero.
     const activeProjects = selectableProjects(store.get('projects'));
     const projectNamesToday = activeProjects.map((p) => p.name);
-    const activeMachines = dozers.filter((item) => fleetStatus(item) === 'Active');
-    const normalizedMachine = (name) => /^(BIG-001|BIG-01|BIG 01)$/i.test(String(name || '')) ? 'EMG-005' : name;
-    const reportedMachines = new Set(daysOps.map((o) => normalizedMachine(o.equipment)));
-    const activeReported = activeMachines.filter((item) => reportedMachines.has(item.name)).length;
-    const missingReports = Math.max(0, activeMachines.length - activeReported);
+    const reportCoverage=buildWorkReportCoverage(dozers,daysOps,fleetStatus);
+    const coverageText=workReportCoverageText(reportCoverage);
+    const missingReports=reportCoverage.missing.length;
     const hasWorkReports = daysOps.length > 0;
+    const coverageDetails=el('details',{style:'margin:12px 0;'},[
+      el('summary',{style:'cursor:pointer;font-weight:600;'},'Work report coverage details'),
+      el('p',{},'Reporting dozers: '+(reportCoverage.represented.map(m=>m.name+' ('+m.entries+' '+(m.entries===1?'entry':'entries')+')').join(', ')||'None')),
+      el('p',{},'Active dozers awaiting a report: '+(reportCoverage.missing.join(', ')||'None')),
+      reportCoverage.outsideActive.length?el('p',{},'Reports outside the Active list: '+reportCoverage.outsideActive.map(m=>m.name+' — '+m.status).join('; ')+'. Review the dated machine status; these entries are still included in total reports.'):null,
+      reportCoverage.unnamedEntries?el('p',{},reportCoverage.unnamedEntries+' report entry/entries have no dozer name and need review.'):null,
+      el('p',{},'Multiple work entries for one dozer count once towards dozer coverage. They remain separate entries in the work-report total.'),
+    ]);
     const projectCoverage = activeProjects.map((p) => ({
       name: p.name,
       reported: daysOps.some((o) => o.siteName === p.name),
@@ -248,9 +255,14 @@ export function renderDashboard(container) {
     body.appendChild(el('h3', { class: 'subsection-title' }, 'Operations at a glance'));
     body.appendChild(el('div', { class: 'kpi-grid dashboard-priority-grid' }, [
       statCard({
-        icon: 'documents', label: 'Daily work reports', value: `${activeReported} of ${activeMachines.length}`,
-        hint: `${missingReports} active machine${missingReports === 1 ? '' : 's'} awaiting a work report · ${daysOps.length} report${daysOps.length === 1 ? '' : 's'} submitted`,
+        icon: 'documents', label: 'Active dozers reporting', value: coverageText.activeValue,
+        hint: coverageText.activeHint,
         tone: missingReports ? 'warning' : 'good', href: '#/operations',
+      }),
+      statCard({
+        icon: 'documents', label: 'Daily report entries', value: coverageText.entriesValue,
+        hint: coverageText.entriesHint,
+        tone: reportCoverage.outsideActive.length || reportCoverage.unnamedEntries ? 'warning' : 'good', href: '#/operations',
       }),
       statCard({
         icon: 'leaf', label: 'Active projects', value: String(activeProjects.length),
@@ -282,6 +294,7 @@ export function renderDashboard(container) {
       }),
     ]));
 
+    body.appendChild(coverageDetails);
     body.appendChild(el('h3', { class: 'subsection-title' }, 'Finance and people'));
     body.appendChild(el('div', { class: 'kpi-grid dashboard-support-grid' }, [
       statCard({
