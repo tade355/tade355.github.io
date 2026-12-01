@@ -62,15 +62,20 @@ export function renderAgoPlanner(container) {
     field('Target hours', hours), field('Diesel per hour (L)', lph), field('Reserve in tank (L)', reserve),
     field('Target opening diesel (L)', target), el('div', { class: 'filter-field' }, [el('span', {}, ' '), autoBtn]), field('Keg size (L)', kegSize),
   ]));
-  container.appendChild(el('p', { class: 'section-subtitle' }, 'Target opening diesel = target hours × diesel per hour + the reserve left in the tank (8 × 25 + 50 = 250 L). Type over it to set a different target. Tick the dozers that will work, correct any closing diesel, or type a different Balance needed for a dozer. Auto beside that row restores the calculated balance.'));
+  container.appendChild(el('p', { class: 'section-subtitle' }, 'Target opening diesel = target hours × diesel per hour + the reserve left in the tank (8 × 25 + 50 = 250 L). Type over it to set a different target. Every assigned dozer is listed, including idle and under-maintenance machines. Tick or untick any dozer to choose your fuel plan; its status is shown for reference. Correct any closing diesel, or type a different Balance needed for a dozer. Auto beside that row restores the calculated balance.'));
 
   // ----------------------------------------------------------------- dozers
   const tableBody = el('tbody');
   const totalRow = el('tfoot');
   container.appendChild(el('div', { class: 'table-wrap' }, [el('table', { class: 'data-table' }, [
-    el('thead', {}, [el('tr', {}, ['Active', 'Dozer', 'Distributed on closing day (L)', 'Closing diesel (L)', 'Target hours', 'Balance needed (L)'].map((h, i) => el('th', { class: i > 1 ? 'dd-num' : undefined }, h)))]),
+    el('thead', {}, [el('tr', {}, ['Include', 'Dozer / status', 'Distributed on closing day (L)', 'Closing diesel (L)', 'Target hours', 'Balance needed (L)'].map((h, i) => el('th', { class: i > 1 ? 'dd-num' : undefined }, h)))]),
     tableBody, totalRow,
   ])]));
+
+  container.appendChild(el('div',{class:'row-actions'},[
+    el('button',{type:'button',class:'btn btn-ghost',onClick:()=>{rowRefs.forEach(r=>{r.box.checked=true;});update();}},'Select all dozers'),
+    el('button',{type:'button',class:'btn btn-ghost',onClick:()=>{rowRefs.forEach(r=>{r.box.checked=false;});update();}},'Clear selection'),
+  ]));
 
   // ---------------------------------------------------------------- summary
   const onGround = el('input', { type: 'number', min: '0', step: '1', class: 'dd-small-input' });
@@ -134,7 +139,7 @@ export function renderAgoPlanner(container) {
     defaults = planDefaults(ctx, siteSel.value, closingDate.value || today, undefined, planDate.value || addDays(closingDate.value || today, 1));
     tableBody.innerHTML = '';
     rowRefs = defaults.dozers.map((d) => {
-      const box = el('input', { type: 'checkbox' }); box.checked = d.active;
+      const box = el('input', { type: 'checkbox', 'aria-label': 'Include '+d.name+' in fuel plan' }); box.checked = d.active;
       const closing = el('input', { type: 'number', min: '0', step: '0.5', class: 'dd-small-input', value: String(d.closing) });
       const rowHours=el('input',{type:'number',min:0,max:24,step:0.5,value:hours.value,class:'dd-small-input'});
       rowHours.addEventListener('input',update);
@@ -143,7 +148,7 @@ export function renderAgoPlanner(container) {
       const need = el('td', { class: 'dd-num' }, el('div', { class: 'ago-need-edit' }, [needInput, needAuto]));
       const tr = el('tr', {}, [
         el('td', {}, [box]),
-        el('td', {}, [el('strong', {}, d.name), d.operator ? el('span', { class: 'dd-muted' }, ` · ${d.operator}`) : null]),
+        el('td', {}, [el('strong', {}, d.name), d.operator ? el('span', { class: 'dd-muted' }, ` · ${d.operator}`) : null,el('span',{class:'dd-muted'},' · '+d.status)]),
         el('td', { class: 'dd-num' }, L(d.distributed)),
         el('td', { class: 'dd-num' }, [closing]),
         el('td', { class: 'dd-num' }, [rowHours]),
@@ -216,7 +221,7 @@ export function renderAgoPlanner(container) {
     totalRow.appendChild(el('tr', {}, [el('td'), el('td', {}, el('strong', {}, 'Total')), el('td', { class: 'dd-num' }, el('strong', {}, L(plan.totalDistributed))), el('td', { class: 'dd-num' }, el('strong', {}, L(plan.totalClosing))), el('td'), el('td', { class: 'dd-num' }, el('strong', {}, L(plan.totalNeed)))]));
     summary.innerHTML = '';
     [
-      statCard({ icon: 'fuelCan', label: 'Total for active dozers', value: `${L(plan.totalNeed)} L`, hint: `${plan.activeCount} dozer(s) to ${L(plan.target)} L` }),
+      statCard({ icon: 'fuelCan', label: 'Total for selected dozers', value: `${L(plan.totalNeed)} L`, hint: `${plan.activeCount} dozer(s) to ${L(plan.target)} L` }),
       statCard({ icon: 'bag', label: 'Additional AGO to supply', value: `${L(plan.additional)} L`, tone: plan.additional ? 'warning' : 'good', hint: `${L(plan.kegs)} kegs of ${plan.kegLitres} L · less ${L(plan.onGround)} L on ground` }),
       statCard({ icon: 'banknote', label: 'AGO cost', value: formatCurrency(plan.agoCost), hint: `at ${formatCurrency(plan.dieselPrice)} per litre` }),
       statCard({ icon: 'wallet', label: 'PMS cost', value: formatCurrency(plan.pmsCost), hint: `${L(plan.pmsLitres)} L at ${formatCurrency(plan.pmsPrice)}` }),

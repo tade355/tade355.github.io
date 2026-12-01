@@ -38,3 +38,11 @@ test('known machine aliases and latest edited same-day report are handled consis
  const ctx={inventory:[{name:'EMG-005',category:'Heavy Equipment',currentProject:project,fleetStatus:'Under Maintenance'}],machineStatusReports:[{date,project,updatedAt:'2026-12-01T10:00:00Z',lines:[{equipment:'BIG-001',status:'Breakdown'}]},{date,project,updatedAt:'2026-12-01T12:00:00Z',lines:[{equipment:'Big Fish',status:'Active'}]}]};
  assert.equal(buildFuelingRoster(ctx,{project,planDate:date}).rows[0].equipment,'EMG-005');
 });
+
+test('manual-selection roster includes idle and maintenance machines but excludes other projects',()=>{
+ const items=inventory();items.push({name:'OTHER',category:'Heavy Equipment',currentProject:'Other Site',fleetStatus:'Active'});
+ const ctx={inventory:items};
+ const r=buildFuelingRoster(ctx,{project,planDate:date,includeInactive:true});
+ assert.equal(r.rows.length,5);assert.equal(r.rows.filter(r=>r.status==='Under Maintenance').length,2);
+ assert.ok(!r.rows.some(r=>r.equipment==='OTHER'));
+});
