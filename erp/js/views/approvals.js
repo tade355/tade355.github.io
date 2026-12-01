@@ -1,4 +1,3 @@
-import { buildPriceHistory, priceHistoryPanel } from '../requestPriceHistoryUi.js';
 import { loadSignatureStates, signatureSummary, signatureActions, awaitingSignature, paymentAuthorization } from '../fundSignatures.js';
 import { renderFuelWorkflow } from './fuelWorkflow.js';
 import { requestSubmissionDate } from '../dateUtils.js';
@@ -206,7 +205,6 @@ export function renderApprovals(container, onRefresh = () => {}) {
     tableContainer.appendChild(search);
     const cards = el('div', { class: 'approval-card-list' });
     tableContainer.appendChild(cards);
-    const priceHistory = canDecideFundRequests() ? buildPriceHistory(filterFundRequests(store.get('fundRequests')), store.get('purchaseOrders'), store.get('suppliers')) : [];
     const draw = () => {
       const query = search.value.trim().toLowerCase();
       const visible = rows.filter(r => [r.summary,r.by,r.record.project,r.record.id].join(' ').toLowerCase().includes(query));
@@ -225,7 +223,6 @@ export function renderApprovals(container, onRefresh = () => {}) {
           r.record.approvalNote ? el('p',{},'Latest feedback: '+r.record.approvalNote) : null,
           r.collection === 'fundRequests' ? paymentCard(signatures && !paymentAuthorization(r.record,signatures.get(r.record.id)).allowed ? {...r.record,status:'Held'} : r.record) : null,
           breakdown,
-          r.collection === 'fundRequests' && canDecideFundRequests() ? priceHistoryPanel(r.record, priceHistory) : null,
           r.collection === 'fundRequests' && r.record.status==='Pending' ? el('button',{type:'button',class:'btn btn-ghost',onClick:async()=>{
             const message=window.prompt('What should the requester clarify?'); if(!message?.trim())return;
             try { const updated=await store.update('fundRequests',r.record.id,{approvalNote:'Clarification requested: '+message.trim()});

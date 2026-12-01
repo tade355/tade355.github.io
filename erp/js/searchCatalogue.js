@@ -11,7 +11,6 @@ export const CATALOGUE = [
  {kind:'Feature',route:'fleet',tabs:['Maintenance'],label:'Dozer Repair Cost Summary',words:'repairs maintenance expenses cost expended one multiple group dozers selected period start end dates html report',perm:'profitReports'},
  {kind:'Tab',route:'fleet',tabs:['Maintenance Jobs & History'],label:'Dozer Maintenance Jobs & History',words:'repairs parts oil lubricant requests purchases installed work done service job history timeline unlinked'},
  {kind:'Tab',route:'purchasing',tabs:['Price Glossary'],label:'Price Glossary',words:'price glossary grossary old previous approved item prices unit rate amount search catalogue'},
-  {kind:'Feature',route:'fundRequests',tabs:['Approvals'],label:'Previous-price crosscheck',words:'compare old previous item purchase unit prices approval supplier history'},
   {kind:'Tab',route:'fundRequests',tabs:['Fuel & Earlier Costs'],label:'Fuel & Earlier Costs',words:'credit diesel PMS oil payment arrears incurred transport profitability'},
   {kind:'Feature',route:'resourceManagement',tabs:['Diesel','Planner'],label:'Submit fuel plan',words:'AGO planning station credit approval release oil PMS'},
   { kind:'Page', route:'staffActivity', label:'Staff Activity Monitor', words:'visits logins actions time modules devices browser location usage monitoring' },
