@@ -1070,6 +1070,11 @@ export function printDozerRentalStatement(row) {
     if (work.project) current.projects.add(work.project);
     workByDate.set(work.date, current);
   });
+  // Rebuild owner totals from the filtered/capped evidence, never private totals.
+  const ownerHours = [...workByDate.values()].reduce((total, day) => total + day.hours, 0);
+  const ownerDays = ownerHours / 8;
+  const remainingDays = Number(row.remainingDays || 0) + Number(row.workedDays || 0) - ownerDays;
+  row = { ...row, hoursWorked: ownerHours, workedDays: ownerDays, remainingDays, remainingValue: remainingDays * Number(row.rate || 0) };
   const movements = [
     ...(row.credits || []).map((credit) => ({
       date: credit.paymentDate, type: 'Rental payment', days: '+' + Number(credit.daysPaid).toFixed(2),

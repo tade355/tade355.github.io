@@ -261,7 +261,7 @@ function openRunForm(record, onSaved) {
 
       const itemsHeader = el('div', { class: 'dozer-line-header' }, [
         el('span', {}, 'Operator'), el('span', {}, 'Days'), el('span', {}, 'Day Rate'), el('span', {}, 'OT Hours'),
-        el('span', {}, 'Business'), el('span', {}, 'Deductions'), el('span', {}, 'Paid'), el('span', {}, 'Net Pay'), el('span', {}, ''), el('span', {}, ''),
+        el('span', {}, 'Deals / rented extras'), el('span', {}, 'Deductions'), el('span', {}, 'Paid'), el('span', {}, 'Net Pay'), el('span', {}, ''), el('span', {}, ''),
       ]);
       const itemsContainer = el('div', { class: 'line-items-container' });
       const totalDisplay = el('strong', {}, formatCurrency(0));
