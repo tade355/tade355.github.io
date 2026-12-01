@@ -1,3 +1,5 @@
+import { additionalOperatingCosts } from '../additionalOperatingCosts.js';
+import { todayISOString } from '../dateUtils.js';
 import { buildLogisticsRegister } from '../logisticsRegister.js';
 import { workflowCosts } from '../fuelWorkflow.js';
 import { incurredLogisticsCosts, ordinaryProjectLogistics, isLowbedCost, isStaffOrDieselTransport } from '../projectLogistics.js';
@@ -237,6 +239,9 @@ export function computeProjectStats(project, from, to) {
   const supervisorSundayAllowance = supervisorSundayAllowanceBasis(operations, store.get('operations').filter((o) => o.siteName === project));
   const dozerByOwnership = dozerCostByOwnership(operations,rentalLookup);
 
+  const additionalCosts = additionalOperatingCosts({fundRequests: store.get('fundRequests'), expenses: store.get('expenses')}, project, from, to, todayISOString());
+  const manualOperationsCost = additionalCosts.manualOperations;
+  const vehicleLogisticsCost = logisticsRegister.vehicleRepairs || 0;
   const logisticsCost = legacyExpenses.filter((e) => e.category === 'Logistics' && isStaffOrDieselTransport(e)).reduce((sum, e) => sum + e.amount, 0)
     + legacyRequests.filter((r) => r.costHead === 'Logistics' && isStaffOrDieselTransport(r)).reduce((sum, r) => sum + fundRequestTotal(r), 0)
     + commercialBikeLogisticsForRows(operations)
@@ -253,7 +258,7 @@ export function computeProjectStats(project, from, to) {
   const otherCost = legacyExpenses.filter((e) => !NON_OPERATIONS_COST_CATEGORIES.has(e.category) && !isLowbedCost(e) && !isOwnedOperatorAllowancePayment(e.payee, e.category)).reduce((sum, e) => sum + e.amount, 0)
     + legacyRequests.filter((r) => !NON_OPERATIONS_COST_CATEGORIES.has(r.costHead) && !isLowbedCost(r)).reduce((sum, r) => sum + fundRequestTotal(r), 0)
     + managerSundayAllowanceForRows(operations, project)
-    + supervisorSundayAllowance + workflow.other;
+    + supervisorSundayAllowance + workflow.other + manualOperationsCost;
   // PMS (Tacoma + any unexplained litres) on the dashboard basis; PMS used
   // for maintenance is counted under Maintenance Incurred instead.
   const pmsCost = pms.tacoma + pms.bikes + pms.unexplained + workflow.pms;
@@ -290,6 +295,9 @@ export function computeProjectStats(project, from, to) {
     dieselCost,
     operatorAllowanceCost,
     logisticsCost,
+    manualOperationsCost,
+    vehicleLogisticsCost,
+    additionalCostIssues: additionalCosts.issues,
     lowbedCost,
     otherCost,
     dieselLogistics,
@@ -297,7 +305,7 @@ export function computeProjectStats(project, from, to) {
     actualDieselTransport: logisticsRegister.diesel,
     actualDieselTransportRecorded: logisticsRegister.rows.some(r=>r.counted&&r.component==='Diesel transport'&&r.status==='Actual'),
     logisticsRegister,
-    provisionalReportedCosts: workflow.provisional + logisticsRegister.provisional,
+    provisionalReportedCosts: workflow.provisional + logisticsRegister.provisional + additionalCosts.provisional,
     otherWorkflowCosts: workflow.other,
     supervisorSundayAllowance,
     dozerOwned: dozerByOwnership.Company,
@@ -621,7 +629,8 @@ function renderDashboardBasis(body, project, from, to) {
   const lines = [
     ['Revenue', s.provisionalRevenue, `${s.areaCleared.toFixed(1)} ha × contract rate`],
     ['Diesel Cost', s.dieselCost, `${s.fuelUsed.toLocaleString()} L used × diesel price`],
-    ['Logistics', s.logisticsCost, 'Actual costs by incurred day and component; estimates only where actual diesel transport is missing'],
+    ['Logistics', s.logisticsCost, 'Staff/diesel transport, bike fuel, and bike/Tacoma repairs and servicing; excludes lowbed'],
+    ['Manual Operations', s.manualOperationsCost || 0, 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
     ['Operator Allowance', s.operatorAllowanceCost, 'Owned EMG fleet: day rate per 8 hrs (₦50,000 on Sundays)'],
     ['Supervisor Sunday Allowance', s.supervisorSundayAllowance, SUNDAY_BONUS_BASIS_TEXT],
     ['Dozer Cost — Owned', s.dozerOwned, OWNED_RENTAL_COST_BASIS_TEXT],

@@ -391,6 +391,7 @@ function openRequestForm(record, onSaved) {
 
       container.appendChild(topGrid);
       container.appendChild(el('div', { class: 'form-grid-2' }, [costHeadField, equipmentField]));
+      container.appendChild(el('p', {class:'section-subtitle'}, 'Manual Operations: root picking, cross cutting and manual fieldwork. Bulldozer maintenance: machine oils, pumps, heater parts and welding. Logistics: bike/Tacoma repairs, servicing and oils, plus staff and diesel transport.'));
       container.appendChild(descriptionField);
       container.appendChild(el('h3', { class: 'subsection-title' }, 'Line Items'));
       container.appendChild(itemsContainer);

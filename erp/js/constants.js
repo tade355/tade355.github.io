@@ -155,6 +155,7 @@ export const EXPENSE_CATEGORIES = [
   'Mobilization & Demobilization',
   'Salary and Allowance',
   'Labour',
+  'Manual Operations',
   'MSc',
   'M&E',
   'IMPREST',
