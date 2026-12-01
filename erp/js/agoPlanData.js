@@ -27,8 +27,8 @@ export function targetOpeningFor({ targetHours = DEFAULTS.targetHours, litresPer
 
 // Balances come from closingDate; eligibility and suggested machines come from planDate.
 export function planDefaults(ctx, project, closingDate, since = DASHBOARD_BASIS_FROM, planDate = addDays(closingDate, 1)) {
-  const dash = buildDailyDashboard({ ...ctx, project, date: closingDate, since: since > closingDate ? closingDate : since });
-  const availability = planDate === closingDate ? dash : buildDailyDashboard({ ...ctx, project, date: planDate, since: since > planDate ? planDate : since });
+  const dash = buildDailyDashboard({ ...ctx, project, date: closingDate, fuelingPlanDate:planDate, since: since > closingDate ? closingDate : since });
+  const availability = dash;
   const rowBy = new Map(dash.diesel.rows.map((r) => [r.equipment, r]));
   const activeDefault = new Set(availability.diesel.fuelingRequest.map((r) => r.equipment));
   const siteOps = ctx.operations.filter((o) => o.siteName === project);

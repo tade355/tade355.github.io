@@ -1,3 +1,4 @@
+import { buildFuelingRoster } from './fuelingRoster.js';
 import { dieselEquipmentName, lastDieselReading, transferAfterDieselReading } from './dieselReportChain.js';
 import { machineProjectAsOf, machineStateAsOf, selectableProjects } from './selectionOptions.js';
 // Data behind the Daily Operations Dashboard view (views/dailyDashboard.js):
@@ -74,7 +75,6 @@ export function buildDailyDashboard(ctx) {
   const fleetState = (item) => machineStateAsOf(item, date, ctx.machineStatusReports || [])?.status || 'Unreported';
   // The fueling planner may suggest a newly assigned machine before its first
   // status report, but the daily dashboard must not call that status reported.
-  const planningState = (item) => machineStateAsOf(item, date, ctx.machineStatusReports || [])?.status || item.fleetStatus || 'Active';
   const equipmentBelongs = (name) => allProjects || equipmentProjectAsOf(name) === project;
   const empName = (id) => ctx.employees.find((e) => e.id === id)?.name || null;
 
@@ -238,17 +238,13 @@ export function buildDailyDashboard(ctx) {
   }).filter((r) => r.opening || r.distributed || r.used || r.closing || r.worked)
     .sort((a, b) => (b.worked - a.worked) || a.equipment.localeCompare(b.equipment));
 
-  // Offer every currently active dozer assigned to this project, even when it
-  // has no report or diesel distribution in the selected dashboard period.
-  // BIG-001 is the former fleet name for EMG-005; historical fuel rows can
-  // still supply its closing balance, but the checklist uses the current name.
-  const activeRequestFleet = inv.filter((i) => {
-    if (planningState(i) !== 'Active') return false;
-    if (i.name === 'BIG-001' && inv.some((item) => item.name === 'EMG-005')) return false;
-    return equipmentBelongs(i.name);
-  });
+  // Availability follows the requested working day; tank readings remain as of date.
+  const fuelingPlanDate=ctx.fuelingPlanDate||addDays(date,1);
+  const fuelingRoster=buildFuelingRoster(ctx,{project,planDate:fuelingPlanDate,knownRedeployments:KNOWN_PROJECT_REDEPLOYMENTS});
+  const activeRequestFleet=fuelingRoster.rows.map(r=>invByName.get(r.equipment)).filter(Boolean);
   const activeRequestNames = new Set(activeRequestFleet.map((i) => i.name));
   const suggestedRequestNames = new Set([
+    ...fuelingRoster.rows.filter(r=>r.explicit).map(r=>r.equipment),
     ...workingDozers,
     ...dist.filter((d) => aldDay(d) && !/not tank fuel|maintenance diesel/i.test(d.notes || '')).map((d) => d.equipment),
     ...activeRequestFleet.filter((i) => rangeOps.some((o) => currentDozerName(o.equipment) === i.name)).map((i) => i.name),
@@ -438,7 +434,7 @@ export function buildDailyDashboard(ctx) {
   return {
     project, date, since,
     operations: { rows: operations, reporting: operations.filter((o) => o.reported).length, fleetCount: operations.length, todayHa, todayHours, cumulativeHa: cumStats.areaCleared },
-    diesel: { chainSince: dieselSince, efficiency, normLitresPerHa: NORM_LITRES_PER_HA, collectedAgo, soldAgo, collectedPms, distributedToday, otherUseToday, usedToday, usedCost: usedToday * dieselRate, dieselRate, onGround, onGroundDate: latestCount?.date || null, onGroundBase: latestCount ? latestCount.countedLitres : null, onGroundIn: rolledIn, onGroundOut: rolledOut, rows: diesel, fuelingChoices, fuelingRequest, stationBalance, distributionChart: [...distributionByDozer].map(([label, value]) => ({ label, value })) },
+    diesel: { fuelingPlanDate, fuelingRoster: fuelingRoster.rows, fuelingWarnings:fuelingRoster.warnings, chainSince: dieselSince, efficiency, normLitresPerHa: NORM_LITRES_PER_HA, collectedAgo, soldAgo, collectedPms, distributedToday, otherUseToday, usedToday, usedCost: usedToday * dieselRate, dieselRate, onGround, onGroundDate: latestCount?.date || null, onGroundBase: latestCount ? latestCount.countedLitres : null, onGroundIn: rolledIn, onGroundOut: rolledOut, rows: diesel, fuelingChoices, fuelingRequest, stationBalance, distributionChart: [...distributionByDozer].map(([label, value]) => ({ label, value })) },
     fleet, vendorAccrual, requests,
     profit: { today: todayStats, cumulative: cumStats, contribution, extraRows },
     staff, flags,

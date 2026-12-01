@@ -510,7 +510,7 @@ ${dieselTiles}
     </div>
     <div class="chart-card">
       <h4>Fueling Request — ${esc(nextDayLong)}</h4>
-      <p class="lead" style="margin:0 0 10px;font-size:11.5px">Need = ${DIESEL_FILL_LITRES}L target − closing diesel, for the dozers listed below.</p>
+      <p class="lead" style="margin:0 0 10px;font-size:11.5px">Need = ${DIESEL_FILL_LITRES}L target − closing diesel as at ${esc(onDay(d.date))}. Availability follows the planning date; dated machine status takes priority over submitted fuel plans and older status.</p>
       <div class="kv">
 ${frLines}
         <dt>Total to balance</dt><dd>${lit(frTotal)} L</dd>
