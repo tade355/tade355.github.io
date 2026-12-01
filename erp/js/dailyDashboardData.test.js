@@ -287,3 +287,24 @@ test('dashboard distribution tile uses the same explicit-or-report issue as site
   assert.equal(explicit.diesel.distributedToday, 200);
   assert.equal(explicit.diesel.onGround, 1400);
 });
+
+test('tomorrow fueling uses five planned-active dozers while retaining today balances and status', () => {
+ const names=['TEST-1','TEST-2','TEST-3','TEST-4','TEST-5'];
+ const input=ctx({date:'2026-12-01',since:'2026-12-01',today:'2026-12-01',
+  inventory:names.map((name,i)=>({name,category:'Heavy Equipment',currentProject:P,fleetStatus:i<3?'Active':'Under Maintenance'})),
+  operations:[],
+  distributions:names.map((equipment,i)=>({equipment,project:P,date:'2026-12-01',purpose:'Dozer',litres:10*(i+1)})),
+  machineStatusReports:[{date:'2026-12-01',project:P,lines:names.map((equipment,i)=>({equipment,status:i<3?'Active':'Breakdown'}))},{date:'2026-12-02',project:P,lines:names.map(equipment=>({equipment,status:'Active'}))}]
+ });
+ const d=buildDailyDashboard(input);
+ assert.equal(d.diesel.fuelingPlanDate,'2026-12-02');
+ assert.equal(d.diesel.fuelingChoices.length,5);assert.equal(d.diesel.fuelingRequest.length,5);
+ assert.equal(d.diesel.fuelingChoices.find(r=>r.equipment==='TEST-5').closing,50);
+ assert.equal(d.fleet.find(r=>r.equipment==='TEST-5').fleetStatus,'Under Maintenance');
+});
+test('AGO planner uses its requested plan date without advancing it an extra day', async () => {
+ const {planDefaults}=await import('./agoPlanData.js');
+ const input=ctx({today:'2026-12-01',inventory:[{name:'TEST-PLAN',category:'Heavy Equipment',currentProject:P,fleetStatus:'Under Maintenance'}],operations:[],distributions:[{equipment:'TEST-PLAN',project:P,date:'2026-12-01',purpose:'Dozer',litres:80}],machineStatusReports:[{date:'2026-12-02',project:P,lines:[{equipment:'TEST-PLAN',status:'Active'}]},{date:'2026-12-03',project:P,lines:[{equipment:'TEST-PLAN',status:'Breakdown'}]}]});
+ const plan=planDefaults(input,P,'2026-12-01','2026-12-01','2026-12-02');
+ assert.equal(plan.dozers.length,1);assert.equal(plan.dozers[0].name,'TEST-PLAN');assert.equal(plan.dozers[0].closing,80);assert.equal(plan.dozers[0].active,true);
+});

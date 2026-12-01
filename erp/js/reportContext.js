@@ -36,7 +36,7 @@ export function dailyDashboardForCurrentUser(project, date, since = DASHBOARD_BA
     ? ctx.operations.filter((o) => assignedProject && o.siteName === assignedProject)
     : own;
   const scopedProject = tier === 'Supervisor' && assignedProject ? assignedProject : project;
-  return buildDailyDashboard({ ...ctx, project: scopedProject, operations: scoped, employees: ctx.employees.filter((e) => e.id === getCurrentUserId() || (assignedProject && e.assignedProject === assignedProject)), fundRequests: [], expenses: [], fuelCreditCollections: [], fuelCreditPayments: [], dieselReceipts: [], dieselStockCounts: [], invoices: [], purchaseOrders: [], loans: [], invoicePayments: [], scopedView: true, date, since: since <= date ? since : date });
+  return buildDailyDashboard({ ...ctx, project: scopedProject, operations: scoped, employees: ctx.employees.filter((e) => e.id === getCurrentUserId() || (assignedProject && e.assignedProject === assignedProject)), fundRequests: [], fuelWorkflows: [], expenses: [], fuelCreditCollections: [], fuelCreditPayments: [], dieselReceipts: [], dieselStockCounts: [], invoices: [], purchaseOrders: [], loans: [], invoicePayments: [], scopedView: true, date, since: since <= date ? since : date });
 }
 
 export function liveContext(project) {
@@ -44,6 +44,7 @@ export function liveContext(project) {
     project,
     today: todayISOString(),
     machineStatusReports: store.get('machineStatusReports'),
+    fuelWorkflows: store.get('fuelWorkflows'),
     operations: store.get('operations'),
     inventory: store.get('inventory'),
     employees: store.get('employees'),

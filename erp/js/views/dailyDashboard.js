@@ -347,8 +347,10 @@ function fuelingRequestCard(d) {
   onGroundInput.addEventListener('input', redraw);
   redraw();
   return el('div', { class: 'chart-card' }, [
-    el('h4', { class: 'chart-title' }, `Fueling Request — ${formatDate(addDays(d.date, 1))}`),
-    el('p', { class: 'section-subtitle' }, `Need = ${DIESEL_FILL_LITRES}L − closing diesel. All active dozers assigned to this project are listed. Recent work and tank fueling suggest the ticked dozers; tick or untick to match tomorrow's plan.`),
+    el('h4', { class: 'chart-title' }, `Fueling Request — ${formatDate(x.fuelingPlanDate||addDays(d.date, 1))}`),
+    el('p', { class: 'section-subtitle' }, `Need = ${DIESEL_FILL_LITRES}L − closing diesel as at ${formatDate(d.date)}. Availability is checked for ${formatDate(x.fuelingPlanDate||addDays(d.date,1))}; dated machine-status reports take priority, then submitted fuel plans, then the latest known status. Planned active dozers are ticked automatically.`),
+    x.fuelingRoster?.length?el('details',{},[el('summary',{},'Planning roster sources'),...x.fuelingRoster.map(r=>el('p',{},r.equipment+' · '+r.basis))]):null,
+    ...(x.fuelingWarnings||[]).map(text=>el('p',{class:'text-warning'},text)),
     list,
     el('label', { class: 'dd-kv-row' }, [el('span', {}, 'On ground (L)'), onGroundInput]),
     totals,
