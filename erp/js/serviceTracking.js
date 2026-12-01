@@ -7,7 +7,7 @@ export function completedEngineService(log) {
 }
 
 export function engineServiceStatus(item, logs, operations, asOf) {
-  const dates = logs.filter(log => log.equipment === item.name && log.date <= asOf && completedEngineService(log)).map(log => log.date).sort();
+  const dates = logs.filter(log => log.equipment === item.name && (log.completedDate || log.date) <= asOf && completedEngineService(log)).map(log => log.completedDate || log.date).sort();
   const since = dates.at(-1) || null;
   const interval = Number(item.serviceIntervalHours) > 0 ? Number(item.serviceIntervalHours) : 250;
   const hours = since ? operations.filter(row => row.equipment === item.name && row.date > since && row.date <= asOf)

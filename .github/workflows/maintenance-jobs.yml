@@ -1,0 +1,48 @@
+name: Maintenance job traceability checks
+on:
+  pull_request:
+    paths:
+      - 'erp/js/maintenanceJobs*.js'
+      - 'erp/js/serviceTracking.js'
+      - 'erp/js/views/fleet.js'
+      - 'erp/js/store.js'
+      - 'erp/supabase/20261201_maintenance_job_links.sql'
+      - 'tools/maintenance-jobs/**'
+      - '.github/workflows/maintenance-jobs.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'erp/supabase/20261201_maintenance_job_links.sql'
+      - 'tools/maintenance-jobs/**'
+permissions:
+  contents: read
+jobs:
+  database-and-syntax:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: maintenance_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate module syntax
+        run: |
+          for file in erp/js/maintenanceJobs*.js erp/js/serviceTracking.js erp/js/views/fleet.js erp/js/store.js; do
+            node --check "$file"
+          done
+      - name: Check links, allocations, completion and access
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d maintenance_test -f tools/maintenance-jobs/fixtures.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d maintenance_test -f erp/supabase/20261201_maintenance_job_links.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d maintenance_test -f erp/supabase/20261201_maintenance_job_links.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d maintenance_test -f tools/maintenance-jobs/assertions.sql
