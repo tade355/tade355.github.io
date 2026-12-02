@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { isOperatorAllowanceWork } from '../rules.js';
 import { todayISOString } from '../dateUtils.js';
 import { el, formatCurrency, formatDate } from '../utils.js';
 import { ALLOWANCE_EQUIPMENT, operatorAllowanceForRows, isOwnedOperatorAllowancePaymentFor } from '../ownedOperatorAllowance.js';
@@ -48,7 +49,7 @@ export function buildOperatorAllowanceStatement(employeeId, from, to) {
     adjustment: 0, note: expense.description || 'Accounts allowance payment',
   }));
   const uncovered = store.get('operations').filter((row) =>
-    row.operatorId === employeeId && ALLOWANCE_EQUIPMENT.has(row.equipment)
+    row.operatorId === employeeId && ALLOWANCE_EQUIPMENT.has(row.equipment) && isOperatorAllowanceWork(row)
     && (!coveredThrough || row.date > coveredThrough)
   );
   const workByDate = new Map();
@@ -162,7 +163,7 @@ export function renderOperatorAllowanceStatements(container) {
   const card = el('div', { class: 'dd-tool dd-static' });
   card.appendChild(el('h3', { class: 'subsection-title' }, 'Period allowance statement'));
   card.appendChild(el('p', { class: 'section-subtitle' },
-    'Select an operator and period to see the opening balance, dated earnings, Accounts payments and running balance. Print and choose Save as PDF.'));
+    'Select an operator and period to see the opening balance, dated earnings, Accounts payments and running balance. Trekking and maintenance hours do not earn allowance. Print and choose Save as PDF.'));
   const selector = el('select');
   selector.appendChild(el('option', { value: 'all' }, 'All operators'));
   operatorIds().forEach((id) => selector.appendChild(el('option', { value: id }, operatorName(id))));

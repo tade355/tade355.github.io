@@ -1,4 +1,5 @@
 import { createDozerCostLookup } from '../dashboardBasis.js';
+import { isOperatorAllowanceWork } from '../rules.js';
 import { dozerRatesAsOf, hourlyRateAsOf } from '../rateHistory.js';
 import { selectableEmployees } from '../selectionOptions.js';
 import { store } from '../store.js';
@@ -37,7 +38,7 @@ function payableEquipmentNames() {
 function projectHoursSplit(employeeId, from, to) {
   const equipmentNames = payableEquipmentNames();
   const rows = store.get('operations').filter((o) =>
-    o.operatorId === employeeId && dateInRange(o.date, from, to) && equipmentNames.has(o.equipment));
+    o.operatorId === employeeId && dateInRange(o.date, from, to) && equipmentNames.has(o.equipment) && isOperatorAllowanceWork(o));
   const hoursByProject = {};
   let total = 0;
   rows.forEach((o) => {
@@ -58,7 +59,7 @@ function operatorStatsFor(employeeId, from, to) {
   // a Partnership or Rented dozer's normal days are paid by its owner, not
   // the company. Business-day earnings are tracked regardless of dozer
   // category, since that's the operator's side arrangement, not the normal wage.
-  const payRows = allRows.filter((o) => equipmentNames.has(o.equipment));
+  const payRows = allRows.filter((o) => equipmentNames.has(o.equipment) && isOperatorAllowanceWork(o));
 
   // Field logs report a fractional "Comb Work Day" (e.g. a half day), not a
   // flat 1.0 for any date with a report — so days worked is hours-based.
@@ -439,7 +440,7 @@ export function renderDozerPayroll(container) {
   container.appendChild(el('h3', { class: 'subsection-title' }, 'Operator Balances'));
   const balancesContainer = el('div');
   container.appendChild(balancesContainer);
-  container.appendChild(el('p', { class: 'section-subtitle' }, "Balance owed includes recorded pay, uncovered work and payments already recorded. Review each operator before settling."));
+  container.appendChild(el('p', { class: 'section-subtitle' }, "Balance owed includes recorded pay, uncovered work and payments already recorded. Trekking and maintenance do not count as allowance hours. Review each operator before settling."));
 
   function refresh() {
     const rows = store.get('dozerPayrollRuns').slice().sort((a, b) => (a.periodStart < b.periodStart ? 1 : -1));
