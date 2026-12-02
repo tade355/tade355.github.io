@@ -1,6 +1,7 @@
 import { officialDailyRental, businessDealEntitlement, operatorExtraHourRate, ownedExtraHourRentalRate } from './dozerRentalPolicy.js';
 import { workReportMachineKey } from './workReportCoverage.js';
 import { maintenanceFuelDetails } from './fuelLedger.js';
+import { requestLineCategory } from './requestCostClassification.js';
 // "Daily Dashboard basis" — the cost rules behind the Daily Operations
 // Dashboards, applied to every operation dated on/after DASHBOARD_BASIS_FROM.
 // Earlier dates keep the legacy Profitability rules, so history entered
@@ -123,8 +124,8 @@ export function pmsBasis(collections) {
 // Operations Profit.
 export function maintenanceBasis({ fundRequests, expenses, fundRequestTotal, pms, distributions = [] }) {
   const fromRequests = fundRequests
-    .filter((r) => onDashboardBasis(r.date) && (r.status === 'Approved' || r.status === 'Paid') && r.costHead === 'Maintenance')
-    .reduce((sum, r) => sum + fundRequestTotal(r), 0);
+    .filter((r) => onDashboardBasis(r.date) && (r.status === 'Approved' || r.status === 'Paid'))
+    .reduce((sum, r) => sum + fundRequestTotal({...r,items:(r.items||[]).filter(item=>requestLineCategory(r,item)==='Maintenance')}), 0);
   const fromExpenses = expenses
     .filter((e) => onDashboardBasis(e.date) && e.category === 'Maintenance' && !String(e.id || '').startsWith('FUEL-WF:'))
     .reduce((sum, e) => sum + (e.amount || 0), 0);

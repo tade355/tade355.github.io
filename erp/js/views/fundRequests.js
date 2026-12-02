@@ -1,4 +1,5 @@
 import { attachLogisticsFields } from '../logisticsForm.js';
+import { requestCategoryLabel } from '../requestCostClassification.js';
 import { loadSignatureStates, signatureSummary, decideSignature, canEditRequestBeforeApproval } from '../fundSignatures.js';
 import { selectableProjects, selectableEmployees, selectableMachines } from '../selectionOptions.js';
 import { requestSubmissionDate } from '../dateUtils.js';
@@ -566,7 +567,7 @@ function renderRequestsTab(container, onRefresh = () => {}) {
         { key: 'project', label: 'Project', render: (r) => r.project || '—' },
         { key: 'approvedAmount', label: 'Approved', render: (r) => r.approvedAmount != null ? formatCurrency(r.approvedAmount) : '—' },
         { key: 'paidAmount', label: 'Paid', render: (r) => r.paidAmount != null ? formatCurrency(r.paidAmount) : '—' },
-        { key: 'costHead', label: 'Category', render: (r) => r.costHead === 'Administration' ? 'Admin / office' : r.costHead === 'Maintenance' ? 'Bulldozer maintenance' : r.costHead || '—' },
+        { key: 'costHead', label: 'Category', render: requestCategoryLabel },
         { key: 'equipment', label: 'Dozer code', render: (r) => r.equipment || '—' },
         { key: 'paidAt', label: 'Payment Date', render: (r) => r.paidAt ? formatDate(r.paidAt) : '—' },
         { key: 'attachments', label: 'Files', render: (r) => (r.attachments?.length ? el('span', { class: 'attach-count' }, [ico('paperclip'), String(r.attachments.length)]) : '—') },

@@ -1,6 +1,7 @@
 import { linkedMaintenanceAllocations, maintenanceSources } from './maintenanceJobs.js';
 import { maintenanceFuelDetails } from './fuelLedger.js';
 import { isLowbedCost } from './projectLogistics.js';
+import { requestLineCategory, requestLineDescription } from './requestCostClassification.js';
 export const UNALLOCATED_MAINTENANCE='Unallocated / shared — review';
 const sum=rows=>rows.reduce((s,r)=>s+r.amount,0);
 const validAmount=value=>Number.isFinite(Number(value))&&Number(value)>0;
@@ -17,7 +18,7 @@ export function buildMaintenanceCostReport(ctx,{from='',to='',dozers=[]}={}) {
  const links=ctx.maintenanceJobLinks||[],jobs=ctx.maintenanceLogs||[];
  const sources=maintenanceSources({fundRequests:ctx.fundRequests||[],expenses:ctx.expenses||[]});
  const rows=[],warnings=[];
- const requests=(ctx.fundRequests||[]).filter(r=>r.costHead==='Maintenance'&&(['Approved','Partially Approved','Paid'].includes(r.status)||/\bincurred\b/i.test([r.description,r.notes].join(' '))));
+ const requests=(ctx.fundRequests||[]).filter(r=>(r.items||[]).some(item=>requestLineCategory(r,item)==='Maintenance')&&(['Approved','Partially Approved','Paid'].includes(r.status)||/\bincurred\b/i.test([r.description,r.notes].join(' '))));
  const canonicalRequests=new Set(requests.map(r=>r.id));
  function add(record,description,value,source,collection,index=0,explicitComponent) {
   if(!validAmount(value))return;
@@ -38,7 +39,8 @@ export function buildMaintenanceCostReport(ctx,{from='',to='',dozers=[]}={}) {
   }
  }
  requests.filter(r=>inRange(r.date)).forEach(r=>(r.items||[]).forEach((item,index)=>{
-  if(!isLowbedCost({description:item.description||r.description}))add(r,item.description,item.amount,'Maintenance request', 'fundRequests',index);
+  const description=requestLineDescription(item);
+  if(requestLineCategory(r,item)==='Maintenance'&&!isLowbedCost({description:description||r.description}))add(r,description,item.amount,'Maintenance request', 'fundRequests',index);
  }));
  (ctx.expenses||[]).filter(r=>r.category==='Maintenance'&&inRange(r.date)&&!isLowbedCost(r)&&!canonicalRequests.has(r.fundRequestId)&&!String(r.id||'').startsWith('FUEL-WF:'))
   .forEach(r=>add(r,r.description,r.amount,'Direct expense','expenses'));
