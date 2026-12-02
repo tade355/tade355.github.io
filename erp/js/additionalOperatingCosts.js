@@ -1,5 +1,6 @@
 // Additional incurred operating costs; payments are not new cost sources.
 import { DASHBOARD_BASIS_FROM } from './rules.js';
+import { requestLineCategory } from './requestCostClassification.js';
 const amountOf = row => row.items ? row.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) : Number(row.amount) || 0;
 const textOf = row => [row.description, ...(row.items || []).map(item => item.description)].join(' ');
 const normal = text => String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -13,7 +14,10 @@ export function additionalOperatingCosts(ctx, project, from, to, today) {
   const result = { manualOperations: 0, provisional: 0, rows: [], issues: [] };
   const inRange = date => date && date >= DASHBOARD_BASIS_FROM && (!from || date >= from) && (!to || date <= to) && (!today || date <= today);
   const requests = (ctx.fundRequests || []).filter(row => row.project === project && row.status !== 'Rejected'
-    && inRange(row.date) && row.costHead === 'Manual Operations');
+    && inRange(row.date)).map(row => Array.isArray(row.items)
+      ? {...row, items: row.items.filter(item => requestLineCategory(row,item) === 'Manual Operations')}
+      : row.costHead === 'Manual Operations' ? row : {...row,items:[]})
+    .filter(row => !Array.isArray(row.items) || row.items.length);
   const rank = row => row.status === 'Paid' ? 3 : ['Approved', 'Partially Approved'].includes(row.status) ? 2 : 1;
   requests.sort((a,b) => rank(b)-rank(a) || String(a.id).localeCompare(String(b.id)));
   const seen = new Map(), countedRequests = new Set();

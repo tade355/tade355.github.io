@@ -1,4 +1,5 @@
 // Traceability only: linking evidence never posts an expense, payment or stock movement.
+import { requestLineCategory, requestLineDescription } from './requestCostClassification.js';
 export const JOB_SOURCE_COLLECTIONS=['fundRequests','purchaseOrders','expenses','dozerPartWithdrawals','inventoryWithdrawals','maintenanceLogs'];
 export const JOB_COMPONENTS=['Parts','Oil / lubricant','Labour / workmanship','Transport','Other'];
 export function stagesForSource(collection) {
@@ -10,12 +11,13 @@ export function maintenanceSources(ctx) {
   const lines=['fundRequests','purchaseOrders'].includes(collection)?record.items || []:[record];
   lines.forEach((line,index)=>{
    const description=line.description || line.partName || line.itemName || '';
-   const tagged=/^\[([^\]]+)\]\s*(.*)$/.exec(description);
+   const classifiedDescription=collection==='fundRequests'?requestLineDescription(line):description;
+   const tagged=/^\[([^\]]+)\]\s*(.*)$/.exec(classifiedDescription);
    const equipment=tagged?tagged[1]:record.equipment || '';
    const amount=collection==='purchaseOrders'?Number(line.qty)*Number(line.price):line.amount;
    const quantity=line.quantity ?? line.qty ?? null;
    const snapshot={date:record.date || null,description,quantity,unit:line.unit || null,amount:amount ?? null,equipment:record.equipment || null,project:record.project || record.siteName || null,status:record.status || null};
-   result.push({key:collection+':'+record.id+':'+index,collection,id:record.id,index,date:record.date,description,equipment,project:record.project || record.siteName || '',quantity,unit:line.unit || '',amount:amount == null?null:Number(amount),status:record.status || '',fundRequestId:record.fundRequestId || null,snapshot,category:record.costHead || record.category || '',record});
+   result.push({key:collection+':'+record.id+':'+index,collection,id:record.id,index,date:record.date,description,equipment,project:record.project || record.siteName || '',quantity,unit:line.unit || '',amount:amount == null?null:Number(amount),status:record.status || '',fundRequestId:record.fundRequestId || null,snapshot,category:collection==='fundRequests'?requestLineCategory(record,line):record.category || '',record});
   });
  }
  return result;

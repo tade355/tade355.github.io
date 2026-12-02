@@ -1,4 +1,5 @@
 import { isIncurredLogisticsExpense } from './projectLogistics.js';
+import { classifiedRequestCostRows } from './requestCostClassification.js';
 // Recorded cash and unpaid commitments are separate reporting bases.
 export function financialActivity(ctx, basis = 'cash') {
   const requests = ctx.fundRequests || [];
@@ -7,7 +8,7 @@ export function financialActivity(ctx, basis = 'cash') {
     project: r.project || '', type: 'Expenditure', costHead: r.costHead || 'Uncategorized',
     description: r.description || `Fund request ${r.id}`, amount: basis === 'commitments' ? (Number(r.approvedAmount) || requestTotal(r)) : (Number(r.paidAmount) || requestTotal(r)),
     source: basis === 'commitments' ? 'Approved Commitment' : 'Paid Fund Request' });
-  if (basis === 'commitments') return requests.filter((r) => ['Approved', 'Partially Approved'].includes(r.status)).map(requestRow);
+  if (basis === 'commitments') return requests.filter((r) => ['Approved', 'Partially Approved'].includes(r.status)).flatMap(r=>classifiedRequestCostRows(r,requestRow(r)));
   const workflowRequests=ctx.fuelWorkflows||[];
   const invoices = new Map((ctx.invoices || []).map((i) => [i.id, i]));
   const rows = (ctx.invoicePayments || []).map((p) => {
@@ -24,12 +25,17 @@ export function financialActivity(ctx, basis = 'cash') {
     linkedExpenseTotals.set(expense.fundRequestId,
       (linkedExpenseTotals.get(expense.fundRequestId) || 0) + (Number(expense.amount) || 0));
   });
-  cashExpenses.forEach((e) => rows.push({ id: e.id, date: e.date, project: e.project || '', type: 'Expenditure',
-    costHead: e.category || 'Other', description: e.description, amount: Number(e.amount) || 0, source: 'Expense' }));
+  cashExpenses.forEach((e) => {
+    const row={ id: e.id, date: e.date, project: e.project || '', type: 'Expenditure',
+      costHead: e.category || 'Other', description: e.description, amount: Number(e.amount) || 0, source: 'Expense' };
+    const linked=requests.find(r=>r.id===e.fundRequestId);
+    // Explicit line classification also follows the existing linked payment.
+    rows.push(...(linked&&(linked.items||[]).some(i=>/^\[Category:/i.test(i.description||''))?classifiedRequestCostRows(linked,row):[row]));
+  });
   requests.filter((r) => r.status === 'Paid').forEach((r) => {
     const paid = Number(r.paidAmount) || requestTotal(r);
     const remaining = Math.max(0, paid - (linkedExpenseTotals.get(r.id) || 0));
-    if (remaining > 0.005) rows.push({ ...requestRow(r), amount: remaining });
+    if (remaining > 0.005) rows.push(...classifiedRequestCostRows(r,{ ...requestRow(r), amount: remaining }));
   });
   (ctx.financialEntries || []).forEach((f) => rows.push({ ...f, project: f.project || '', source: 'Manual', record: f }));
   workflowRequests.filter(r=>r.kind==='Fuel').forEach(r=>(r.events||[]).filter(e=>e.type==='payment').forEach(e=>{
@@ -46,7 +52,7 @@ export function expenseLedgerRows(ctx) {
   return financialActivity(ctx)
     .filter(row => row.type === 'Expenditure' && ['Expense', 'Paid Fund Request'].includes(row.source))
     .map(row => {
-      if (row.source === 'Expense') return { ...expenses.get(row.id), source: 'Expense', sourceId: row.id };
+      if (row.source === 'Expense') return { ...expenses.get(row.id),category:row.costHead,description:row.description,amount:row.amount, source: 'Expense', sourceId: row.id };
       const request = requests.get(row.id);
       const payees = [...new Set((request.items || []).map(item => item.accountName).filter(Boolean))];
       return {
