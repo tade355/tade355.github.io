@@ -24,6 +24,13 @@ export const LATE_FLAG_MINUTES = 60; // a start this much past IDEAL_START is fl
 export const DOZER_OVERTIME_RATE_DEFAULT = 10000; // naira per hour beyond TARGET_HOURS
 export const SUNDAY_FLAT_DAY_RATE = 50000;
 
+// Only working time earns the company operator allowance. Keep non-working
+// activities in Operations for fuel/maintenance history, outside paid hours.
+export function isOperatorAllowanceWork(row) {
+  return !/\btrek(?:king)?\b|\bmaintenance\b|\brepairs?\b|\btest[\s-]*running\b|\bidling\b/i
+    .test([row?.operationType,row?.workType].filter(Boolean).join(' '));
+}
+
 // Sunday bonus policy for supervisors: dozers working at least the minimum hours -> naira, then a factor for days worked that week.
 export const SUNDAY_BONUS_MIN_HOURS = 6;
 export const SUNDAY_BONUS_TIERS = [[3, 20000], [2, 10000], [1, 5000]]; // [dozers at minimum hours or more, naira]

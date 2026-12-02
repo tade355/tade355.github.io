@@ -6,8 +6,7 @@
 // record still said ₦30,000 after Profitability's formula had already been
 // corrected to his real ₦25,000).
 import { store } from './store.js';
-import { isSunday } from './dateUtils.js';
-import { DOZER_OVERTIME_RATE_DEFAULT, SUNDAY_FLAT_DAY_RATE } from './rules.js';
+import { calculateOperatorAllowance } from './operatorAllowanceCalculation.js';
 
 // Owned dozers eligible for Operator Allowance — Partnership/Rented dozer
 // operators are paid by their own side arrangement, not this one.
@@ -15,7 +14,6 @@ export const ALLOWANCE_EQUIPMENT = new Set(['EMG-004', 'EMG-006', 'EMG-007', 'EM
 
 // Only used if an operator's own employee record has no Day Rate set at all.
 const ALLOWANCE_DAY_RATE_FALLBACK = 30000;
-const ALLOWANCE_SUNDAY_FLAT_RATE = SUNDAY_FLAT_DAY_RATE;
 
 function dayRateFor(operatorId) {
   return store.get('employees').find((e) => e.id === operatorId)?.dayRate || ALLOWANCE_DAY_RATE_FALLBACK;
@@ -27,21 +25,7 @@ function dayRateFor(operatorId) {
 // Sunday, overriding their usual rate) by hours/8 for the first 8 hours,
 // plus a flat overtime rate for every hour beyond 8, Sunday included.
 export function operatorAllowanceForRows(rows) {
-  const hoursByOperatorDate = {};
-  rows.forEach((o) => {
-    if (!ALLOWANCE_EQUIPMENT.has(o.equipment) || !o.operatorId) return;
-    const key = `${o.operatorId}|${o.date}`;
-    hoursByOperatorDate[key] = (hoursByOperatorDate[key] || 0) + (o.hoursWorked || 0);
-  });
-  let total = 0;
-  Object.entries(hoursByOperatorDate).forEach(([key, hours]) => {
-    const [operatorId, date] = key.split('|');
-    const dayRate = isSunday(date) ? ALLOWANCE_SUNDAY_FLAT_RATE : dayRateFor(operatorId);
-    const first8 = Math.min(hours, 8);
-    const extra = Math.max(0, hours - 8);
-    total += (first8 / 8) * dayRate + extra * DOZER_OVERTIME_RATE_DEFAULT;
-  });
-  return total;
+  return calculateOperatorAllowance(rows,dayRateFor,ALLOWANCE_EQUIPMENT);
 }
 
 // Payee name variants seen in the data for each owned-fleet operator,
