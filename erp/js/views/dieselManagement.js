@@ -357,15 +357,20 @@ function renderSiteDistributionTab(container) {
     const by = el('select', {}, employeeOptions().map(p => el('option', { value: p.value }, p.label)));
     const notes = el('textarea', { rows: 2 });
     const list = el('div', { style: 'overflow-x:auto' });
+    const confirmedTotal = el('p', { role: 'status', 'aria-live': 'polite', class: 'card', style: 'padding:12px;font-weight:600' });
     const error = el('p', { role: 'alert' });
     let saving = false;
 
     function drawMachines() {
       list.innerHTML = '';
+      confirmedTotal.textContent = 'Select a project to see the saved confirmed total.';
       if (!project.value) return;
       const machines = selectableMachines(fleetItems()).filter(m => machineProjectAsOf(m, date.value, store.get('operations'), store.get('machineStatusReports'), todayISOString()) === project.value);
       const comparisons = new Map(siteFuelComparisons(store.get('dieselSiteDistributions'), store.get('operations'))
         .filter(r => r.date === date.value && r.project === project.value).map(r => [dieselEquipmentName(r.equipment), r]));
+      const savedConfirmations = [...comparisons.values()].filter(r => r.hasConfirmation);
+      const savedLitres = savedConfirmations.reduce((total, r) => total + Number(r.confirmed || 0), 0);
+      confirmedTotal.textContent = `Saved confirmed total: ${savedLitres.toLocaleString(undefined, { maximumFractionDigits: 2 })} L · ${savedConfirmations.length} dozer(s) · ${formatDate(date.value)}. Unsaved changes are not included.`;
       const columns = 'minmax(110px,1fr) minmax(110px,140px) minmax(125px,155px) minmax(65px,85px)';
       list.appendChild(el('div', { style: `display:grid;grid-template-columns:${columns};gap:10px;min-width:530px;font-weight:600;margin-top:12px` }, [
         el('span', {}, 'Dozer'), el('span', {}, 'Manager submitted'), el('span', {}, 'Site confirmed'), el('span', {}, ''),
@@ -430,7 +435,7 @@ function renderSiteDistributionTab(container) {
     form.append(el('h3', {}, 'Confirm daily diesel by dozer'),
       el('p', {}, 'Enter the total physically issued to each dozer for this date. If it was fueled twice, enter the combined total once. Site confirmed overrides the manager report for stock and dashboard calculations.'),
       field('Date', date), field('Project', project), field('Confirmed by', by), field('Notes (optional)', notes),
-      list, error, el('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { entrySlot.innerHTML = ''; } }, 'Close'));
+      confirmedTotal, list, error, el('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { entrySlot.innerHTML = ''; } }, 'Close'));
     project.addEventListener('change', drawMachines);
     date.addEventListener('change', drawMachines);
     entrySlot.appendChild(form);
