@@ -66,16 +66,36 @@ async function syncMaintenanceLogFor(equipment, status, date, notes, project) {
 
 export function renderMachineStatusReport(container) {
   container.innerHTML = '';
-  container.appendChild(sectionHeader('Daily Machine Status Report', "Report the status of every dozer assigned to the selected project. Select Active, Idle or Under Maintenance for each assigned dozer."));
-  const refreshReport = renderMachineHandoverReport(container);
-  container.appendChild(el('style',{},'@media(max-width:640px){.machine-status-line{grid-template-columns:1fr!important;gap:8px}.machine-status-head{display:none!important}}'));
+  const page = el('div',{class:'machine-status-page'});
+  container.appendChild(page);container=page;
+  container.appendChild(sectionHeader('Daily Machine Status', 'Select each dozer’s status. Add repair details only where needed.'));
+  container.appendChild(el('style',{},`
+    .machine-status-page{max-width:1080px;margin:0 auto}
+    .machine-status-page .field{display:flex;flex-direction:column;gap:7px;min-width:0;margin:0}
+    .machine-status-page input,.machine-status-page select,.machine-status-page textarea{box-sizing:border-box;width:100%;min-width:0;min-height:42px;font:inherit}
+    .machine-status-page textarea{resize:vertical;min-height:76px}
+    .machine-status-form{padding:22px;margin-bottom:20px}
+    .machine-status-meta{display:grid;grid-template-columns:160px minmax(0,1fr) minmax(0,1fr);gap:16px;margin:18px 0}
+    .machine-status-card{padding:18px;border:1px solid var(--border);border-radius:12px;margin:14px 0;background:var(--surface-1)}
+    .machine-status-card-head{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:14px}
+    .machine-status-card-head h4{margin:0;font-size:17px}.machine-status-card-head .field{width:240px;max-width:100%}
+    .machine-status-repair{margin-top:14px;border-top:1px solid var(--border);padding-top:12px}
+    .machine-status-page summary{cursor:pointer;font-weight:600;line-height:1.5}
+    .machine-status-repair-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
+    .machine-status-repair-grid .ms-wide{grid-column:1/-1}
+    .machine-status-dates{margin-top:14px}.machine-status-progress{color:var(--text-secondary);font-size:13px;margin:12px 0}
+    .machine-status-history{padding:18px;margin:20px 0}.machine-status-form>.field{margin-top:18px}
+    @media(max-width:700px){.machine-status-meta,.machine-status-repair-grid{grid-template-columns:1fr}.machine-status-form{padding:16px}.machine-status-card{padding:14px}.machine-status-card-head{display:block}.machine-status-card-head h4{margin-bottom:12px}.machine-status-card-head .field{width:100%}.machine-status-repair-grid .ms-wide{grid-column:auto}}
+  `));
 
-  const formContainer = el('div');
+  const formContainer = el('div',{class:'card machine-status-form'});
   container.appendChild(formContainer);
+  const refreshReport = renderMachineHandoverReport(container);
 
-  container.appendChild(el('h3', { class: 'subsection-title' }, 'Report History'));
+  const history = el('details',{class:'card machine-status-history'},[el('summary',{},'Previous reports')]);
+  container.appendChild(history);
   const historyContainer = el('div');
-  container.appendChild(historyContainer);
+  history.appendChild(historyContainer);
 
   let editingId = null;
 
@@ -91,13 +111,13 @@ export function renderMachineStatusReport(container) {
     dateInput.value = record?.date || todayISOString();
     const projectSelect = selectEl(projectOptions(), record?.project);
     const supervisor = getCurrentTier() === 'Supervisor';
-    const submittedBySelect = selectEl(supervisor ? employeeOptions().filter((e) => e.value === getCurrentUser()?.id) : [{ value: '', label: '— Select —' }, ...employeeOptions()], supervisor ? getCurrentUser()?.id : (record?.submittedBy || ''));
+    const submittedBySelect = selectEl(supervisor ? employeeOptions().filter((e) => e.value === getCurrentUser()?.id) : [{ value: '', label: '— Select —' }, ...employeeOptions()], supervisor ? getCurrentUser()?.id : (record?.submittedBy || getCurrentUser()?.id || ''));
     submittedBySelect.disabled = supervisor;
 
-    const headerGrid = el('div', { class: 'form-grid-2' }, [
+    const headerGrid = el('div', { class: 'machine-status-meta' }, [
       el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Date *'), dateInput]),
       el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Project / Site *'), projectSelect]),
-      el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Submitted By (Site Manager) *'), submittedBySelect]),
+      el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Reported by *'), submittedBySelect]),
     ]);
     formContainer.appendChild(el('h3', { class: 'subsection-title' }, editingId ? 'Edit Report' : 'Submit Today\'s Report'));
     formContainer.appendChild(headerGrid);
@@ -113,11 +133,9 @@ export function renderMachineStatusReport(container) {
     ];
 
     let rowEls = [];
-    const linesHeader = el('div', { class: 'form-grid-2 machine-status-head', style: 'grid-template-columns: 1fr 1fr 2fr; font-weight: 600;' }, [
-      el('span', {}, 'Dozer'), el('span', {}, 'Status'), el('span', {}, 'Notes'),
-    ]);
+    const progressText=el('p',{class:'machine-status-progress',role:'status','aria-live':'polite'});
     const rowsContainer = el('div');
-    formContainer.appendChild(linesHeader);
+    formContainer.appendChild(progressText);
     formContainer.appendChild(rowsContainer);
     function renderProjectMachines() {
       rowsContainer.replaceChildren();
@@ -128,31 +146,43 @@ export function renderMachineStatusReport(container) {
         const statusSelect = selectEl(statusOptions, storedStatus);
         statusSelect.setAttribute('aria-label',`Machine status for ${item.name}`);
         const savedHandover = readHandover(existing?.notes);
-        const notesInput = el('textarea', { rows: 2, placeholder: 'Fault / challenge (or no fault reported)', 'aria-label': `Fault details for ${item.name}` });
+        const notesInput = el('textarea', { rows: 2, placeholder: 'Add a fault or remark, if any.', 'aria-label': `Fault details for ${item.name}` });
         notesInput.value = savedHandover.fault;
-        const row = el('div', { class: 'form-grid-2 machine-status-line', style: 'grid-template-columns: 1fr 1fr 2fr; align-items: center;' }, [
-          el('span', {}, item.name),
-          el('span', { class: 'field' }, statusSelect),
-          el('span', { class: 'field' }, notesInput),
+        const row = el('article', { class: 'machine-status-card' }, [
+          el('div',{class:'machine-status-card-head'},[
+            el('h4',{},item.name),
+            el('label',{class:'field'},[el('span',{class:'field-label'},'Status *'),statusSelect]),
+          ]),
+          el('label',{class:'field'},[el('span',{class:'field-label'},'Fault / remarks'),notesInput]),
         ]);
         rowsContainer.appendChild(row);
         const controls = {};
-        const detail = el('details', { style: 'margin:0 0 16px;padding:10px;border:1px solid var(--border,#ddd)' }, [
-          el('summary', {}, `${item.name} — Repair progress & next-day handover`),
-          el('p', { class: 'section-subtitle' }, 'For unresolved repairs, record where work stopped, who is responsible and the next action. These details appear in the printable report.'),
+        const detail = el('details', { class:'machine-status-repair' }, [
+          el('summary', {}, 'Repair details & tomorrow’s plan'),
         ]);
-        const grid = el('div', { class: 'form-grid-2' });
-        for (const [key, label] of HANDOVER_FIELDS) {
+        const grid = el('div', { class: 'machine-status-repair-grid' });
+        const datesGrid=el('div',{class:'machine-status-repair-grid'});
+        const dates=el('details',{class:'machine-status-dates'},[el('summary',{},'Target dates (optional)'),datesGrid]);
+        for (const key of ['progress','responsible','workDone','blocker','nextAction','expectedReturn','deadline']) {
+          const label=HANDOVER_FIELDS.find(([field])=>field===key)[1];
           const control = key === 'progress' ? selectEl([
             {value:'',label:'— Select progress —'},
             ...['Awaiting inspection','Awaiting estimate','Awaiting approval','Awaiting funds','Awaiting parts','Awaiting technician','Repair in progress','Testing','Completed'].map(value=>({value,label:value})),
-          ], savedHandover[key]) : el('input', {type: ['expectedReturn','deadline'].includes(key)?'date':'text',value:savedHandover[key]||'', 'aria-label':`${label} for ${item.name}`});
+          ], savedHandover[key]) : ['workDone','blocker','nextAction'].includes(key) ? el('textarea',{rows:2,'aria-label':`${label} for ${item.name}`}) : el('input', {type: ['expectedReturn','deadline'].includes(key)?'date':'text',value:savedHandover[key]||'', 'aria-label':`${label} for ${item.name}`});
+          if(key!=='progress')control.value=savedHandover[key]||'';
           controls[key] = control;
-          grid.appendChild(el('label', {class:'field'}, [el('span',{class:'field-label'},label),control]));
+          (['expectedReturn','deadline'].includes(key)?datesGrid:grid).appendChild(el('label', {class:key==='nextAction'?'field ms-wide':'field'}, [el('span',{class:'field-label'},label),control]));
         }
-        detail.appendChild(grid);rowsContainer.appendChild(detail);
+        detail.append(grid,dates);row.appendChild(detail);
+        detail.open=storedStatus==='Breakdown';
+        if(savedHandover.expectedReturn||savedHandover.deadline)dates.open=true;
+        statusSelect.addEventListener('change',()=>{
+          detail.open=statusSelect.value==='Breakdown';
+          progressText.textContent=`${rowEls.filter(r=>r.statusSelect.value).length} of ${rowEls.length} dozer statuses selected`;
+        });
         return { equipment: item.name, statusSelect, notesInput, controls };
       });
+      progressText.textContent=`${rowEls.filter(r=>r.statusSelect.value).length} of ${rowEls.length} dozer statuses selected`;
       if (!rowEls.length) rowsContainer.appendChild(el('p', { class: 'section-subtitle' }, 'No dozers are assigned to this project in the Fleet Roster.'));
     }
     projectSelect.addEventListener('change', renderProjectMachines);

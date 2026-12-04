@@ -28,8 +28,8 @@ export function renderMachineHandoverReport(container) {
   const finalise = el('button',{type:'button',class:'btn btn-ghost',disabled:true},'Finalise / Save Revision');
   const canFinalise=['Admin','Supervisor'].includes(getCurrentTier()) || /secretary|maintenance|manager/i.test(user?.role||'');
   const field=(name,control)=>el('label',{class:'field',style:'min-width:0;max-width:100%'},[el('span',{class:'field-label'},name),control]);
-  const panel=el('details',{class:'card',open:true,style:'padding:16px;margin-bottom:20px'},[
-    el('summary',{},'Daily Machine Status & Maintenance Report'),
+  const panel=el('details',{class:'card machine-status-downloads',style:'padding:18px;margin-bottom:20px'},[
+    el('summary',{},'Preview / print daily report'),
     el('p',{class:'section-subtitle'},'Choose one project for the mechanic group, or All projects for management. Save the machine updates below before generating the report. Downloads contain operational details, not financial or bank records.'),
     el('div',{class:'filter-bar',style:'display:flex;gap:12px;flex-wrap:wrap;margin:14px 0'},[field('Date',date),field('Project',project),field('Version',versions)]),
     el('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},[preview,print,html,image,...(canFinalise?[finalise]:[])]),message,frame,
