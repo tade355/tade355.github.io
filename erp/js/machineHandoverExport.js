@@ -34,9 +34,12 @@ export async function machineHandoverImages(report) {
   const wrap = (text, width) => {
     const lines = []; let line = '';
     for (const token of String(text || '—').split(/\s+/)) {
-      for (const word of token.match(/.{1,70}/g) || ['']) {
-        if (line && ctx.measureText(line + ' ' + word).width > width) { lines.push(line); line = ''; }
-        line += (line ? ' ' : '') + word;
+      if (ctx.measureText(token).width > width) {
+        if(line){lines.push(line);line='';}
+        for(const character of token){if(line && ctx.measureText(line+character).width>width){lines.push(line);line='';}line+=character;}
+      } else {
+        if (line && ctx.measureText(line + ' ' + token).width > width) { lines.push(line); line = ''; }
+        line += (line ? ' ' : '') + token;
       }
     }
     if (line) lines.push(line);
