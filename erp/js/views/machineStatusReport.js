@@ -15,6 +15,8 @@ import { formatDate, el } from '../utils.js';
 import { renderTable, actionButtons, statusPill, sectionHeader, confirmDelete } from '../ui.js';
 import { fleetItems } from './fleet.js';
 import { getCurrentUser, getCurrentTier } from '../session.js';
+import { renderMachineHandoverReport } from './machineHandoverReport.js';
+import { HANDOVER_FIELDS, readHandover, writeHandover } from '../machineHandover.js';
 
 function projectOptions() {
   const user = getCurrentUser();
@@ -42,7 +44,7 @@ function selectEl(options, selectedValue) {
 // or closes out any open one — called from the report's own submit, so a
 // reported fault/fix is what actually drives the Maintenance Log instead of
 // requiring someone to separately remember to log it there too.
-async function syncMaintenanceLogFor(equipment, status, date, notes) {
+async function syncMaintenanceLogFor(equipment, status, date, notes, project) {
   const openLog = store.get('maintenanceLogs')
     .filter((m) => m.equipment === equipment && m.status !== 'Completed')
     .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
@@ -51,6 +53,7 @@ async function syncMaintenanceLogFor(equipment, status, date, notes) {
     await store.add('maintenanceLogs', {
       date,
       equipment,
+      project,
       type: status === 'Under Maintenance' ? 'Repair' : 'Breakdown',
       description: notes || `Reported as ${status} on the daily machine status report.`,
       cost: 0,
@@ -64,6 +67,8 @@ async function syncMaintenanceLogFor(equipment, status, date, notes) {
 export function renderMachineStatusReport(container) {
   container.innerHTML = '';
   container.appendChild(sectionHeader('Daily Machine Status Report', "Report the status of every dozer assigned to the selected project. Select Active, Idle or Under Maintenance for each assigned dozer."));
+  const refreshReport = renderMachineHandoverReport(container);
+  container.appendChild(el('style',{},'@media(max-width:640px){.machine-status-line{grid-template-columns:1fr!important;gap:8px}.machine-status-head{display:none!important}}'));
 
   const formContainer = el('div');
   container.appendChild(formContainer);
@@ -108,7 +113,7 @@ export function renderMachineStatusReport(container) {
     ];
 
     let rowEls = [];
-    const linesHeader = el('div', { class: 'form-grid-2', style: 'grid-template-columns: 1fr 1fr 2fr; font-weight: 600;' }, [
+    const linesHeader = el('div', { class: 'form-grid-2 machine-status-head', style: 'grid-template-columns: 1fr 1fr 2fr; font-weight: 600;' }, [
       el('span', {}, 'Dozer'), el('span', {}, 'Status'), el('span', {}, 'Notes'),
     ]);
     const rowsContainer = el('div');
@@ -121,15 +126,32 @@ export function renderMachineStatusReport(container) {
         // Keep the database's established status codes; labels use field terminology.
         const storedStatus = { 'Under Maintenance': 'Breakdown', Idle: 'Not Active' }[existing?.status] || existing?.status || '';
         const statusSelect = selectEl(statusOptions, storedStatus);
-        const notesInput = el('input', { type: 'text', placeholder: 'Notes (fault details, etc.)' });
-        notesInput.value = existing?.notes || '';
-        const row = el('div', { class: 'form-grid-2', style: 'grid-template-columns: 1fr 1fr 2fr; align-items: center;' }, [
+        statusSelect.setAttribute('aria-label',`Machine status for ${item.name}`);
+        const savedHandover = readHandover(existing?.notes);
+        const notesInput = el('textarea', { rows: 2, placeholder: 'Fault / challenge (or no fault reported)', 'aria-label': `Fault details for ${item.name}` });
+        notesInput.value = savedHandover.fault;
+        const row = el('div', { class: 'form-grid-2 machine-status-line', style: 'grid-template-columns: 1fr 1fr 2fr; align-items: center;' }, [
           el('span', {}, item.name),
           el('span', { class: 'field' }, statusSelect),
           el('span', { class: 'field' }, notesInput),
         ]);
         rowsContainer.appendChild(row);
-        return { equipment: item.name, statusSelect, notesInput };
+        const controls = {};
+        const detail = el('details', { style: 'margin:0 0 16px;padding:10px;border:1px solid var(--border,#ddd)' }, [
+          el('summary', {}, `${item.name} — Repair progress & next-day handover`),
+          el('p', { class: 'section-subtitle' }, 'For unresolved repairs, record where work stopped, who is responsible and the next action. These details appear in the printable report.'),
+        ]);
+        const grid = el('div', { class: 'form-grid-2' });
+        for (const [key, label] of HANDOVER_FIELDS) {
+          const control = key === 'progress' ? selectEl([
+            {value:'',label:'— Select progress —'},
+            ...['Awaiting inspection','Awaiting estimate','Awaiting approval','Awaiting funds','Awaiting parts','Awaiting technician','Repair in progress','Testing','Completed'].map(value=>({value,label:value})),
+          ], savedHandover[key]) : el('input', {type: ['expectedReturn','deadline'].includes(key)?'date':'text',value:savedHandover[key]||'', 'aria-label':`${label} for ${item.name}`});
+          controls[key] = control;
+          grid.appendChild(el('label', {class:'field'}, [el('span',{class:'field-label'},label),control]));
+        }
+        detail.appendChild(grid);rowsContainer.appendChild(detail);
+        return { equipment: item.name, statusSelect, notesInput, controls };
       });
       if (!rowEls.length) rowsContainer.appendChild(el('p', { class: 'section-subtitle' }, 'No dozers are assigned to this project in the Fleet Roster.'));
     }
@@ -160,7 +182,7 @@ export function renderMachineStatusReport(container) {
       const lines = rowEls.map((r) => ({
         equipment: r.equipment,
         status: r.statusSelect.value,
-        notes: r.notesInput.value || null,
+        notes: writeHandover(r.notesInput.value, Object.fromEntries(HANDOVER_FIELDS.map(([key])=>[key,r.controls[key].value]))) || null,
       }));
       const payload = {
         date: dateInput.value,
@@ -176,7 +198,8 @@ export function renderMachineStatusReport(container) {
         if (editingId) await store.update('machineStatusReports', editingId, payload);
         else await store.add('machineStatusReports', payload);
         saved = true;
-        await Promise.all(lines.map((l) => syncMaintenanceLogFor(l.equipment, l.status, dateInput.value, l.notes)));
+        refreshReport();
+        await Promise.all(lines.map((l) => syncMaintenanceLogFor(l.equipment, l.status, dateInput.value, l.notes, projectSelect.value)));
         editingId = null;
         renderForm();
         refreshHistory();
