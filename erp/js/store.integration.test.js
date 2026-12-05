@@ -8,10 +8,12 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
     erp_module_status: [{ module_key: 'operations', label: 'Field Operations', status: 'Active' }],
   };
   const calls = [];
+  let referenceData = null; let referenceError = null; const rawReads = [];
   let failedTable = null; let stale = false; let stampFailure = false; let next = 0;
   globalThis.localStorage = { setItem() {}, getItem() { return null; } };
   globalThis.__storeTestClient = {
     from(table) {
+      rawReads.push(table);
       const query = { field: null, id: null, one: false, sortColumn: null,
         select(field) { this.field = field; return this; }, order(column) { this.sortColumn = column; return this; }, range() { return this; },
         eq(key, value) { if (key === 'id') this.id = value; return this; }, maybeSingle() { this.one = true; return this; },
@@ -29,6 +31,7 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
     },
     async rpc(name, args) {
       calls.push({ name, args });
+      if (name === 'erp_field_reference_data') return { data: referenceData, error: referenceError };
       if (name === 'next_record_id') return { data: `EXP-${++next}`, error: null };
       if (stale) return { error: { message: 'Record changed', code: 'P0001' } };
       rows[args.p_table] = [...(rows[args.p_table] || []).filter((r) => r.id !== args.p_row.id), { ...args.p_row, updated_at: '2026-11-02T00:00:00Z' }];
@@ -68,6 +71,14 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
   await assert.rejects(() => store.importSnapshot(exported), /Browser replacement is disabled/);
   await assert.rejects(() => store.importSnapshot(JSON.stringify({ employees: [] })), /Incomplete backup/);
   assert.equal(calls.length, beforeRestore);
+  referenceData = [{id:'P-SAFE',name:'Assigned project'}];
+  rawReads.length = 0;
+  await store.refreshCollection('projects');
+  assert.equal(store.get('projects')[0].name, 'Assigned project');
+  assert.equal(rawReads.includes('projects'), false);
+  referenceError = {message:'Projection unavailable'};
+  await assert.rejects(() => store.refreshCollection('projects'), /Projection unavailable/);
+  assert.equal(rawReads.includes('projects'), false, 'a failed projection never falls back to raw finance rows');
   assert.equal(new Set(COLLECTIONS).size, COLLECTIONS.length);
   for(const key of ['employees','expenses','payrollRuns','attendanceLogs','fuelingVouchers','fuelWorkflows']) assert.ok(COLLECTIONS.includes(key),key);
   delete globalThis.__storeTestClient;

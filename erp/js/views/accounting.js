@@ -1,3 +1,4 @@
+import { requireFinanceAccess } from './financeGuard.js';
 import { selectableProjects, selectableMachines } from '../selectionOptions.js';
 import { renderRequestPayments } from './requestPayments.js';
 import { store } from '../store.js';
@@ -43,6 +44,7 @@ function fields() {
 }
 
 export function renderAccounting(container) {
+  if (!requireFinanceAccess(container)) return;
   container.innerHTML = '';
 
   let tab = 'overview';

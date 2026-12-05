@@ -1,3 +1,4 @@
+import { routeAllowedFor } from './roleAccess.js';
 import { store } from './store.js';
 
 // Who's logged in is now backed by a real Supabase Auth session (see
@@ -17,7 +18,7 @@ export function getCurrentUserId() {
 
 export function canViewStaffActivity() {
   const user = getCurrentUser();
-  return user?.id === 'EMP-26' || /^agrimo\b/i.test(String(user?.name || '').trim());
+  return user?.id === 'EMP-26';
 }
 
 export function getCurrentUser() {
@@ -44,24 +45,7 @@ export function canAccess(tiers) {
 // sensitive finance; CEO/COO can see the business but only Olumide opens the
 // backend/data tools.
 export function canAccessRoute(route) {
-  if (!route) return false;
-  const user = getCurrentUser() || {};
-  const name = String(user.name || '').toLowerCase();
-  const role = String(user.role || '').toLowerCase();
-  const isSecretary = /secretary|company secretary/.test(role) || /gladness/.test(name);
-  const isExecutive = /ceo|chief executive|coo|chief operating/.test(role) || /gideon|olumide/.test(name);
-  const isHrmOrAccounts = /human resources|hrm|hr manager|accounts?|finance/.test(role) || /victoria/.test(name);
-  const isManager = /manager|supervisor/.test(role) || /oki|godstime/.test(name);
-  const isMaintenanceManager = /maintenance|mechanical|fleet manager|machine manager/.test(role) || /ola sodunke|sodunke/.test(name);
-  const isOlumide = /olumide/.test(name);
-  const backend = ['dataImport', 'pasteEntry', 'backup'].includes(route.path);
-  if (backend) return isOlumide;
-  // Gladness supports requests, procurement, sales and finance, and needs leave and salary self-service.\n  // HR administration remains restricted; backend/data tools are handled above.\n  if (isSecretary && ['hr', 'payroll', 'loans'].includes(route.path)) return false;
-  if (isSecretary) return true;
-  if (isExecutive || isHrmOrAccounts) return true;
-  if (isManager && ['dailyDashboard', 'operations', 'dailyStatus', 'dozerIssues', 'noticeBoard'].includes(route.path)) return true;
-  if (isMaintenanceManager && ['dailyDashboard', 'dailyStatus', 'dozerIssues', 'fleet', 'noticeBoard'].includes(route.path)) return true;
-  return canAccess(route.tiers);
+  return routeAllowedFor(getCurrentUser(), route);
 }
 
 export function defaultRouteForTier(tier) {

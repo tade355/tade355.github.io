@@ -133,6 +133,13 @@ async function unusedId(key) {
 
 async function fetchCollection(key) {
   const cfg = CONFIG[key];
+  if (['projects', 'inventory'].includes(key)) {
+    const { data, error } = await supabase.rpc('erp_field_reference_data', { p_collection: key });
+    if (error) throw new Error(`Could not load safe ${key} references (${error.message}).`);
+    // Null explicitly means a finance account may read full rows. Never fall
+    // back to raw rows when the safe projection is missing or fails.
+    if (data !== null) return (data || []).map(row => mapRowFromDb(row, cfg));
+  }
   const selectCols = cfg.child ? `*, ${cfg.child.table}(*)` : '*';
   const orderColumn = cfg.orderBy || 'id';
   const data = await fetchAllPages(async (from, to) => {

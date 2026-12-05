@@ -825,6 +825,7 @@ export function renderDieselManagement(container) {
   container.appendChild(body);
 
   function setTab(next) {
+    if (next === 'station' && !canViewFinance) return;
     tab = next;
     workflowTabBtn.classList.toggle('active',tab==='workflow');
     stationTabBtn.classList.toggle('active', tab === 'station');
