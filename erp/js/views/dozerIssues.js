@@ -6,10 +6,12 @@ import { getCurrentUserId, getCurrentTier, getAssignedProject, getCurrentUser, f
 import { el } from '../utils.js';
 import { formatDateTime } from '../clockFormat.js';
 import { showToast, sectionHeader, statusPill } from '../ui.js';
+import { appendIssueRepairPanel } from './issueRepairPanel.js';
+import { canManageMachineCases, machineProjectRows } from '../machineScope.js';
 
 export function renderDozerIssues(container) {
   if (isOperatorAccount(getCurrentUser())) return renderOperatorDashboard(container, { issuesOnly: true });
-  container.replaceChildren(sectionHeader('Dozer Issues & Maintenance', 'Report a fault and follow the repair response.'));
+  container.replaceChildren(sectionHeader('Faults & repairs', 'One shared case per fault. Operators and managers can report; maintenance responds without changing the original report.'));
   container.appendChild(el('style', {}, `
     .issue-form{max-width:840px;padding:20px;display:grid;gap:18px}
     .issue-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
@@ -18,17 +20,19 @@ export function renderDozerIssues(container) {
     .issue-form textarea{min-height:150px;resize:vertical}
     .issue-form .issue-safety{display:flex;align-items:center;gap:10px;min-height:44px}
     .issue-form .issue-safety input{width:20px;min-height:20px;margin:0}
-    .issue-card{padding:18px;margin-top:14px;overflow-wrap:anywhere}
+    .issue-card{padding:18px;margin-top:14px;overflow-wrap:anywhere;border:1px solid var(--border);border-radius:12px;background:var(--surface-1)}
     .issue-card p{white-space:pre-wrap}.issue-card-head{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-    .issue-response{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-    .issue-response input{flex:1;min-width:180px;min-height:44px}.issue-response select{min-height:44px}
-    @media(max-width:600px){.issue-grid{grid-template-columns:1fr}.issue-form{padding:16px}.issue-form button[type=submit]{width:100%;min-height:48px}.issue-response>*{width:100%}}
+    .issue-response{display:grid;grid-template-columns:180px minmax(0,1fr);gap:14px;margin-top:18px;align-items:start}
+    .issue-response .field{display:flex;flex-direction:column;gap:7px;min-width:0;margin:0}
+    .issue-response textarea,.issue-response select{box-sizing:border-box;width:100%;min-height:44px;font:inherit;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--page-plane);color:var(--text-primary)}
+    .issue-response textarea{min-height:100px;resize:vertical}.issue-response button{grid-column:2;justify-self:end}
+    @media(max-width:600px){.issue-grid,.issue-response{grid-template-columns:1fr}.issue-form{padding:16px}.issue-form button[type=submit]{width:100%;min-height:48px}.issue-response>*{width:100%}.issue-response button{grid-column:auto}}
   `));
   const tier = getCurrentTier();
   const employeeId = getCurrentUserId();
   const employees = store.get('employees');
-  const projects = filterByProject(store.get('projects'), 'name').slice().sort((a,b) => a.name.localeCompare(b.name));
-  const fleet = filterByProject(store.get('inventory').filter(row => row.category === 'Heavy Equipment'), 'currentProject');
+  const projects = machineProjectRows(store.get('projects'),getCurrentUser()).slice().sort((a,b) => a.name.localeCompare(b.name));
+  const fleet = machineProjectRows(store.get('inventory').filter(row => row.category === 'Heavy Equipment'),getCurrentUser(),'currentProject');
   const field = (label, control) => el('label', { class: 'field' }, [el('span', { class: 'field-label' }, label), control]);
   const project = el('select', { required: true, 'aria-label': 'Project' }, [el('option', { value: '' }, 'Select project'),
     ...projects.map(row => el('option', { value: row.name }, row.name))]);
@@ -52,7 +56,10 @@ export function renderDozerIssues(container) {
     el('div', { class: 'issue-grid' }, [field('Priority', priority), field('Severity', severity)]),
     el('label', { class: 'issue-safety' }, [safety, el('span', {}, 'Safety risk — this fault could cause injury or damage')]),
     field('Location', location), ...(tier === 'Admin' ? [field('Reported by', reporter)] : []), submit, message]);
-  container.appendChild(form);
+  const newFault=el('details',{class:'card',style:'padding:16px;margin:16px 0'},[el('summary',{},'Report a new fault'),form]);
+  container.appendChild(newFault);
+  const filter=el('select',{'aria-label':'Repair case filter'},['Open cases','All cases','Resolved'].map(value=>el('option',{value},value)));
+  container.appendChild(el('label',{class:'field',style:'max-width:260px'},[el('span',{class:'field-label'},'Show'),filter]));
   const list = el('div');
   container.appendChild(list);
   function updateDozers() {
@@ -71,36 +78,55 @@ export function renderDozerIssues(container) {
   else if (projects.length === 1) project.value = projects[0].name;
   project.addEventListener('change', updateDozers);
   updateDozers();
+  let loadedIssues=[];
+  let loadToken=0;
   async function load() {
-    const { data, error } = await supabase.from('dozer_issues').select('*').order('created_at', { ascending: false }).limit(100);
+    const token=++loadToken;let data=[];let error=null;
+    if(!projects.length){list.replaceChildren(el('p',{},'No authorised project is assigned.'));return;}
+    for(let offset=0;;offset+=1000){const result=await supabase.from('dozer_issues').select('*').in('project',projects.map(p=>p.name)).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+999);
+      if(result.error){error=result.error;break;}data.push(...result.data||[]);if((result.data||[]).length<1000)break;}
+    if(token!==loadToken)return;
+    loadedIssues=data;
     list.replaceChildren(el('h3', {}, 'Reported issues'));
     if (error) { list.appendChild(el('p', { role: 'alert' }, 'Issues could not be loaded. Refresh to try again.')); return; }
     if (!data?.length) { list.appendChild(el('p', {}, 'No issues reported yet.')); return; }
-    data.forEach(issue => {
+    data.filter(issue=>filter.value==='All cases'||(filter.value==='Resolved'?issue.status==='Resolved':issue.status!=='Resolved')).forEach(issue => {
       const enteredBy = employees.find(row => row.id === issue.reported_by)?.name;
+      const author=employees.find(row=>row.id===issue.reported_by);
+      const canManage=canManageMachineCases(getCurrentUser());
       const card = el('article', { class: 'card issue-card' }, [
-        el('div', { class: 'issue-card-head' }, [el('strong', {}, issue.equipment), statusPill(issue.status), el('span', {}, `${issue.priority} · ${issue.severity || 'Medium'}`)]),
-        el('p', { class: 'section-subtitle' }, `${issue.project} · ${formatDateTime(issue.created_at)}${enteredBy ? ` · Entered by ${enteredBy}` : ''}`),
+        el('div', { class: 'issue-card-head' }, [el('strong', {}, issue.equipment), statusPill(issue.status), el('span', {}, `${issue.priority || 'Normal'} · ${issue.severity || 'Medium'}`)]),
+        el('p', { class: 'section-subtitle' }, `${issue.project} · ${formatDateTime(issue.created_at)} · ${/operator/i.test(author?.role||'')?'Operator report':'Manager / staff report'}${enteredBy ? ` · ${enteredBy}` : ''} · Case ${issue.id}`),
         el('p', {}, issue.description),
         ...(issue.location ? [el('p', {}, `Location: ${issue.location}`)] : []),
         ...(issue.safety_risk ? [el('p', { class: 'backup-warning' }, 'Safety risk reported')] : []),
       ]);
       if (issue.response) card.appendChild(el('p', {}, `Response: ${issue.response}`));
-      if (tier === 'Admin' || tier === 'Supervisor') {
+      if (canManage) {
         const status = el('select', { 'aria-label': `Status for ${issue.equipment}` }, ['Open','Acknowledged','In Progress','Resolved'].map(value => el('option', { value }, value)));
         status.value = issue.status;
-        const response = el('input', { value: issue.response || '', maxlength: 1000, placeholder: 'Repair update or response', 'aria-label': `Response for ${issue.equipment}` });
+        const response = el('textarea', { rows:3, maxlength: 2000, placeholder: 'Work done, where work stopped, blocker, next action and responsible person. For Resolved, describe the repair and verification.', 'aria-label': `Response for ${issue.equipment}` });
+        response.value=issue.response||'';
         const save = el('button', { type: 'button', class: 'btn btn-ghost', onClick: async () => {
           save.disabled = true;
-          const { error: updateError } = await supabase.from('dozer_issues').update({ status: status.value, response: response.value.trim() || null }).eq('id', issue.id);
-          if (updateError) { showToast('Update not saved. Please try again.', 'critical'); save.disabled = false; }
-          else { showToast('Issue updated.'); await load(); }
+          if(status.value==='Resolved'&&response.value.trim().length<10){showToast('Describe the repair and verification before resolving the case.','critical');save.disabled=false;return;}
+          let { error: updateError } = await supabase.rpc('erp_update_machine_issue',{p_issue_id:issue.id,p_status:status.value,p_response:response.value.trim(),p_expected_updated_at:issue.updated_at});
+          if(updateError?.code==='PGRST202'){
+            const result=await supabase.from('dozer_issues').update({status:status.value,response:response.value.trim()||null}).eq('id',issue.id).eq('updated_at',issue.updated_at).select('id').single();updateError=result.error;
+          }
+          if (updateError) { showToast(updateError.message||'Update not saved. Refresh and try again.', 'critical'); save.disabled = false; }
+          else { showToast(status.value==='Resolved'?'Case resolved. Confirm the dozer’s daily condition in Daily overview.':'Issue updated.'); await load(); }
         } }, 'Save response');
-        card.appendChild(el('div', { class: 'issue-response' }, [status, response, save]));
+        card.appendChild(el('div', { class: 'issue-response' }, [
+          el('label',{class:'field'},[el('span',{class:'field-label'},'Case status'),status]),
+          el('label',{class:'field'},[el('span',{class:'field-label'},'Maintenance response / next action'),response]),save,
+        ]));
       }
       list.appendChild(card);
+      appendIssueRepairPanel(card,issue,{canManage}).catch(()=>{});
     });
   }
+  filter.addEventListener('change',load);
   let pendingId = null;
   let pendingPayload = null;
   form.addEventListener('submit', async event => {
@@ -113,6 +139,8 @@ export function renderDozerIssues(container) {
     const payload = { project: project.value, equipment: equipment.value, priority: priority.value,
       severity: severity.value, safety_risk: safety.checked, location: location.value.trim() || null,
       description: `${source ? `Reported by: ${source.name}\n\n` : ''}${description.value.trim()}`, reported_by: employeeId };
+    const same=loadedIssues.find(i=>i.project===payload.project&&i.equipment===payload.equipment&&i.status!=='Resolved'&&i.description.trim().toLowerCase()===payload.description.trim().toLowerCase());
+    if(same){message.textContent=`This fault already has an open case (${same.id}). Respond to that case instead of submitting it again.`;return;}
     if (JSON.stringify(payload) !== pendingPayload) { pendingId = crypto.randomUUID(); pendingPayload = JSON.stringify(payload); }
     submit.disabled = true; message.textContent = 'Saving issue…';
     try {

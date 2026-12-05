@@ -35,8 +35,8 @@ export const ROUTES = [
   // Field operations: the job, the work done against it, the equipment doing it
   { path: 'projects', label: 'Projects', icon: ICONS.folder, load: () => import('./views/projects.js').then((m) => m.renderProjects), tiers: ['Admin', 'Accounts'] },
   { path: 'operations', label: 'Daily Operations', icon: ICONS.activity, load: () => import('./views/operations.js').then((m) => m.renderOperations), tiers: ['Admin', 'Supervisor'] },
-  { path: 'dailyStatus', label: 'Machine Status', icon: ICONS.wrench, load: () => import('./views/machineStatusReport.js').then((m) => m.renderMachineStatusReport), tiers: ['Admin', 'Supervisor'] },
-  { path: 'dozerIssues', label: 'Dozer Issues & Maintenance', icon: ICONS.alert, load: () => import('./views/dozerIssues.js').then((m) => m.renderDozerIssues), tiers: ['Admin', 'Supervisor', 'Staff'] },
+  { path: 'dailyStatus', label: 'Machine Status & Maintenance', icon: ICONS.wrench, load: () => import('./views/machineWorkspace.js').then((m) => m.renderMachineWorkspace), tiers: ['Admin', 'Supervisor'] },
+  { path: 'dozerIssues', label: 'Dozer Issues & Maintenance', icon: ICONS.alert, load: () => import('./views/machineWorkspace.js').then((m) => m.renderMachineFaults), tiers: ['Admin', 'Supervisor', 'Staff'], hideFromNav: true, legacyAlias: true },
   { path: 'fleet', label: 'Fleet & Assets', icon: ICONS.wrench, load: () => import('./views/fleet.js').then((m) => m.renderFleet), tiers: ['Admin'] },
   { path: 'resourceManagement', label: 'Resource Management', icon: ICONS.fuelCan, load: () => import('./views/resourceManagement.js').then((m) => m.renderResourceManagement), tiers: ['Admin', 'Accounts', 'Supervisor'] },
   // Commercial: money moving with outside parties

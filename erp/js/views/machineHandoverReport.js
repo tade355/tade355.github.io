@@ -3,14 +3,15 @@ import { supabase } from '../supabaseClient.js';
 import { todayISOString } from '../dateUtils.js';
 import { el } from '../utils.js';
 import { filterByProject, getCurrentUser, getCurrentTier } from '../session.js';
+import { machineProjectRows } from '../machineScope.js';
 import { buildMachineHandover } from '../machineHandover.js';
 import { machineHandoverHTML, machineHandoverImages, downloadHandoverBlob } from '../machineHandoverExport.js';
 
 const safeName = value => String(value).replace(/[^a-z0-9-]+/gi,'_').slice(0,100);
 export function renderMachineHandoverReport(container) {
   const user = getCurrentUser();
-  const projects = filterByProject(store.get('projects'), 'name').map(p=>p.name);
-  const broad = ['Admin','Accounts'].includes(getCurrentTier()) || user?.canManageAllProjects;
+  const projects = machineProjectRows(store.get('projects'),user).map(p=>p.name);
+  const broad = ['Admin','Accounts'].includes(getCurrentTier()) || user?.id==='EMP-8' || user?.canManageAllProjects;
   const date = el('input',{type:'date',value:todayISOString(),'aria-label':'Machine report date'});
   const project = el('select',{'aria-label':'Machine report project'},[
     ...(broad?[el('option',{value:''},'All projects — management overview')]:[]),
@@ -26,7 +27,7 @@ export function renderMachineHandoverReport(container) {
   const html = el('button',{type:'button',class:'btn btn-ghost',disabled:true},'Download HTML');
   const image = el('button',{type:'button',class:'btn btn-ghost',disabled:true},'Download Images');
   const finalise = el('button',{type:'button',class:'btn btn-ghost',disabled:true},'Finalise / Save Revision');
-  const canFinalise=['Admin','Supervisor'].includes(getCurrentTier()) || /secretary|maintenance|manager/i.test(user?.role||'');
+  const canFinalise=['Admin','Supervisor'].includes(getCurrentTier()) || user?.id==='EMP-8';
   const field=(name,control)=>el('label',{class:'field',style:'min-width:0;max-width:100%'},[el('span',{class:'field-label'},name),control]);
   const panel=el('details',{class:'card machine-status-downloads',style:'padding:18px;margin-bottom:20px'},[
     el('summary',{},'Preview / print daily report'),
@@ -53,7 +54,7 @@ export function renderMachineHandoverReport(container) {
     if(saved)return {...saved.snapshot,finalised:true,revision:saved.revision,finalisedAt:saved.created_at};
     let issues=[];let issuesUnavailable=false;
     for(let offset=0;;offset+=1000){
-      const result=await supabase.from('dozer_issues').select('id,equipment,project,description,status,response,created_at,updated_at').in('project',project.value?[project.value]:projects)
+      const result=await supabase.from('dozer_issues').select('id,equipment,project,reported_by,priority,severity,safety_risk,description,status,response,created_at,updated_at').in('project',project.value?[project.value]:projects)
         .lt('created_at',new Date(Date.parse(date.value+'T00:00:00Z')+86400000).toISOString()).order('created_at',{ascending:true}).order('id',{ascending:true}).range(offset,offset+999);
       if(result.error){issuesUnavailable=true;break;} issues.push(...result.data||[]);if((result.data||[]).length<1000)break;
     }

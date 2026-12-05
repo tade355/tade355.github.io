@@ -8,6 +8,8 @@
 // `perm: 'profitReports'` marks features only Olumide's account can use.
 
 export const CATALOGUE = [
+ {kind:'Tab',route:'dailyStatus',tabs:['Faults & repairs'],label:'Shared Faults & Repairs',words:'operator voice my dozer report fault manager response repair history mechanic linked job resolve original report'},
+ {kind:'Page',route:'dailyStatus',label:'Machine Status & Maintenance',words:'daily overview operator report faults repairs maintenance shared workflow'},
  {kind:'Feature',route:'dailyStatus',label:'Daily Machine Status & Maintenance Report',words:'mechanic group printable screenshot image png pdf html handover next day repair progress blocker responsible project all projects finalise revision'},
  {kind:'Feature',route:'fleet',tabs:['Maintenance'],label:'Dozer Repair Cost Summary',words:'repairs maintenance expenses cost expended one multiple group dozers selected period start end dates html report',perm:'profitReports'},
  {kind:'Tab',route:'fleet',tabs:['Maintenance Jobs & History'],label:'Dozer Maintenance Jobs & History',words:'repairs parts oil lubricant requests purchases installed work done service job history timeline unlinked'},

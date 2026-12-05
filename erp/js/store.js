@@ -133,6 +133,13 @@ async function unusedId(key) {
 
 async function fetchCollection(key) {
   const cfg = CONFIG[key];
+  if(['operations','maintenanceLogs'].includes(key)){
+    const {data,error}=await supabase.rpc('erp_machine_operational_data',{p_collection:key});
+    // Until the shared-machine setup is installed, retain the existing RLS
+    // read for these operational collections. No finance reference fallback.
+    if(error&&error.code!=='PGRST202')throw new Error(`Could not load safe machine records (${error.message}).`);
+    if(!error&&data!==null)return (data||[]).map(row=>mapRowFromDb(row,cfg));
+  }
   if (['projects', 'inventory'].includes(key)) {
     const { data, error } = await supabase.rpc('erp_field_reference_data', { p_collection: key });
     if (error) throw new Error(`Could not load safe ${key} references (${error.message}).`);

@@ -14,14 +14,15 @@ machineStatusReports:[{date:'2026-12-04',project:'Site A',lines:[{equipment:'EMG
 test('project and all-project reports group assigned machines, with missing updates explicit',()=>{
   const all=buildMachineHandover(fixture(),options);
   assert.equal(all.groups.length,2);assert.equal(all.summary.total,3);assert.equal(all.summary.missing,2);
-  assert.equal(all.summary.available,1);assert.equal(all.summary.down,1);assert.equal(all.summary.working,1);
+  assert.equal(all.summary.available,1);assert.equal(all.summary.down,0);assert.equal(all.summary.working,1);
   const own=buildMachineHandover(fixture(),{...options,projects:['Site A']});assert.equal(own.groups.length,1);assert.equal(own.rows.length,2);
   assert.equal(own.rows.find(r=>r.equipment==='EMG-007').status,'Unconfirmed');
   assert.equal(buildMachineHandover(fixture(),{...options,project:'Unauthorised'}).rows.length,0);
 });
-test('unresolved faults and next actions carry forward without claiming old work was done today',()=>{
-  const row=buildMachineHandover(fixture(),options).rows[0];assert.equal(row.blocker,'Awaiting funds');assert.equal(row.nextAction,'Replace injector');
-  assert.equal(row.workDone,'No update submitted today');assert.equal(row.downDays,2);assert.equal(row.deadline,'2026-12-06');
+test('old reports remain historical evidence and do not establish today’s condition or repair plan',()=>{
+  const row=buildMachineHandover(fixture(),options).rows[0];assert.equal(row.blocker,'Not confirmed today');assert.match(row.nextAction,/Verify current condition/);
+  assert.equal(row.workDone,'No update submitted today');assert.equal(row.downDays,null);assert.equal(row.deadline,'Not set');assert.equal(row.status,'Unconfirmed');
+  assert.equal(row.lastKnownStatus,'Under maintenance');assert.equal(row.earlierUnresolved[0].description,'Injector fault');
 });
 test('future reports cannot overwrite today, and dated transfers determine historic scope',()=>{
   const f=fixture();f.inventory[0].currentProjectSince='2026-12-05';f.inventory[0].currentProject='Site B';
@@ -58,7 +59,7 @@ test('daily source matches the project/date/dozer, combines reports and includes
 test('manager remarks do not confirm machine condition; saved review is tied to the source version',()=>{
   const f=fixture();f.operations[0].id='OP-1';f.operations[0].notes='Manager reports injector trouble';
   let report=buildMachineHandover(f,options);assert.equal(report.summary.pendingOperationsReview,1);assert.match(report.warning,/await maintenance review/);
-  assert.equal(report.rows[0].status,'Under maintenance');
+  assert.equal(report.rows[0].status,'Unconfirmed');
   const source=operationsHandoverSource(f.operations,{date:options.date,project:'Site A',equipment:'EMG-004'});
   f.machineStatusReports.push({date:options.date,project:'Site A',lines:[{equipment:'EMG-004',status:'Active',notes:writeHandover('Inspected — no active fault',{operationsReview:source.token})}]});
   report=buildMachineHandover(f,options);assert.equal(report.summary.pendingOperationsReview,0);assert.equal(report.rows[0].operationsReviewed,true);assert.equal(report.rows[0].fault,'Inspected — no active fault');
@@ -69,4 +70,18 @@ test('manager remarks do not confirm machine condition; saved review is tied to 
 test('operations alone cannot mark a dozer active or under maintenance',()=>{
   const f=fixture();f.machineStatusReports=[];f.operations[0].notes='Engine stopped';f.operations[0].status='Completed';
   const row=buildMachineHandover(f,options).rows[0];assert.equal(row.status,'Unconfirmed');assert.equal(row.operationsReports.length,1);assert.equal(row.operationsReviewed,false);
+});
+test('fresh Active status never inherits a November open job into today’s fault',()=>{
+  const f=fixture();f.machineStatusReports.push({date:options.date,project:'Site A',lines:[{equipment:'EMG-004',status:'Active',notes:''}]});
+  f.maintenanceLogs=[{id:'OLD-JOB',date:'2026-11-12',equipment:'EMG-004',project:'Site A',status:'In Progress',description:'Old November pump problem'}];
+  const report=buildMachineHandover(f,options);const row=report.rows[0];assert.equal(row.fault,'No fault reported today');assert.equal(row.status,'Available');
+  assert.equal(row.earlierUnresolved[0].date,'2026-11-12');assert.equal(f.maintenanceLogs[0].status,'In Progress');
+  assert.match(machineHandoverHTML(report),/Earlier unresolved records — verification required/);
+});
+test('operator and manager cases retain their source, and earlier issues are dated separately',()=>{
+  const f=fixture();f.employees.push({id:'OPERATOR',name:'Assigned Driver',role:'Operator'});
+  f.issues=[{id:'NEW',equipment:'EMG-004',project:'Site A',reported_by:'OPERATOR',created_at:options.date+'T07:00:00Z',status:'Open',description:'Operator noticed steering issue'},
+  {id:'OLD',equipment:'EMG-004',project:'Site A',created_at:'2026-11-10T07:00:00Z',status:'Open',description:'Old unverified concern'}];
+  const row=buildMachineHandover(f,options).rows[0];assert.match(row.openIssues[0],/Operator report — Assigned Driver/);assert.equal(row.earlierUnresolved.find(i=>i.id==='OLD').date,'2026-11-10');
+  assert.ok(!row.openIssues.some(t=>t.includes('Old unverified concern')));
 });

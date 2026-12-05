@@ -15,8 +15,9 @@ import { formatDate, el } from '../utils.js';
 import { renderTable, actionButtons, statusPill, sectionHeader, confirmDelete, openCustomModal } from '../ui.js';
 import { fleetItems } from './fleet.js';
 import { getCurrentUser, getCurrentTier } from '../session.js';
+import { supabase } from '../supabaseClient.js';
 import { renderMachineHandoverReport } from './machineHandoverReport.js';
-import { HANDOVER_FIELDS, readHandover, writeHandover, operationsHandoverSource, safeOperationPhoto } from '../machineHandover.js';
+import { HANDOVER_FIELDS, readHandover, writeHandover, operationsHandoverSource, safeOperationPhoto, machineRecordDate } from '../machineHandover.js';
 
 function projectOptions() {
   const user = getCurrentUser();
@@ -40,35 +41,12 @@ function selectEl(options, selectedValue) {
   }));
 }
 
-// Opens (or leaves open) a Breakdown Maintenance Log entry for `equipment`,
-// or closes out any open one — called from the report's own submit, so a
-// reported fault/fix is what actually drives the Maintenance Log instead of
-// requiring someone to separately remember to log it there too.
-async function syncMaintenanceLogFor(equipment, status, date, notes, project) {
-  const openLog = store.get('maintenanceLogs')
-    .filter((m) => m.equipment === equipment && m.status !== 'Completed')
-    .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-
-  if ((status === 'Breakdown' || status === 'Under Maintenance') && !openLog) {
-    await store.add('maintenanceLogs', {
-      date,
-      equipment,
-      project,
-      type: status === 'Under Maintenance' ? 'Repair' : 'Breakdown',
-      description: notes || `Reported as ${status} on the daily machine status report.`,
-      cost: 0,
-      status: 'In Progress',
-    });
-  } else if (status === 'Active' && openLog) {
-    await store.update('maintenanceLogs', openLog.id, { status: 'Completed' });
-  }
-}
-
 export function renderMachineStatusReport(container) {
   container.innerHTML = '';
   const page = el('div',{class:'machine-status-page'});
   container.appendChild(page);container=page;
   container.appendChild(sectionHeader('Daily Machine Status', 'Select each dozer’s status. Add repair details only where needed.'));
+  container.appendChild(el('p',{class:'section-subtitle'},[el('a',{href:'#/dailyStatus?tab=Faults+%26+repairs'},'Open Faults & repairs'), ' to report a new fault, respond to an operator or update a repair case. Saving daily status does not close repair cases.']));
   container.appendChild(el('style',{},`
     .machine-status-page{max-width:1080px;margin:0 auto}
     .machine-status-page .field{display:flex;flex-direction:column;gap:7px;min-width:0;margin:0}
@@ -114,7 +92,7 @@ export function renderMachineStatusReport(container) {
     const dateInput = el('input', { type: 'date' });
     dateInput.value = record?.date || todayISOString();
     const projectSelect = selectEl(projectOptions(), record?.project);
-    const supervisor = getCurrentTier() === 'Supervisor';
+    const supervisor = getCurrentTier() === 'Supervisor' || getCurrentUser()?.id==='EMP-8';
     const submittedBySelect = selectEl(supervisor ? employeeOptions().filter((e) => e.value === getCurrentUser()?.id) : [{ value: '', label: '— Select —' }, ...employeeOptions()], supervisor ? getCurrentUser()?.id : (record?.submittedBy || getCurrentUser()?.id || ''));
     submittedBySelect.disabled = supervisor;
 
@@ -139,9 +117,11 @@ export function renderMachineStatusReport(container) {
     let rowEls = [];
     const progressText=el('p',{class:'machine-status-progress',role:'status','aria-live':'polite'});
     const rowsContainer = el('div');
+    let caseLoad=0;
     formContainer.appendChild(progressText);
     formContainer.appendChild(rowsContainer);
     function renderProjectMachines() {
+      const generation=++caseLoad;
       rowsContainer.replaceChildren();
       rowEls = selectableMachines(fleetItems()).filter((item) => item.currentProject === projectSelect.value).map((item) => {
         const existing = linesByEquipment[item.name];
@@ -153,6 +133,8 @@ export function renderMachineStatusReport(container) {
         const operationsSource=operationsHandoverSource(store.get('operations'),{date:dateInput.value,project:projectSelect.value,equipment:item.name});
         const notesInput = el('textarea', { rows: 2, placeholder: 'Add a fault or remark, if any.', 'aria-label': `Fault details for ${item.name}` });
         notesInput.value = existing ? savedHandover.fault : operationsSource.prefill;
+        let notesTouched=false;notesInput.addEventListener('input',()=>{notesTouched=true;});
+        const caseSlot=el('div');
         const row = el('article', { class: 'machine-status-card' }, [
           el('div',{class:'machine-status-card-head'},[
             el('h4',{},item.name),
@@ -161,6 +143,7 @@ export function renderMachineStatusReport(container) {
           el('label',{class:'field'},[el('span',{class:'field-label'},'Fault / remarks'),notesInput]),
         ]);
         rowsContainer.appendChild(row);
+        row.insertBefore(caseSlot,row.lastChild);
         const reviewed=el('input',{type:'checkbox','aria-label':`Review daily operations remarks for ${item.name}`});
         reviewed.checked=!!operationsSource.token && savedHandover.operationsReview===operationsSource.token;
         if(operationsSource.reports.length){
@@ -217,10 +200,25 @@ export function renderMachineStatusReport(container) {
           detail.open=statusSelect.value==='Breakdown';
           progressText.textContent=`${rowEls.filter(r=>r.statusSelect.value).length} of ${rowEls.length} dozer statuses selected`;
         });
-        return { equipment: item.name, statusSelect, notesInput, controls, operationsSource, reviewed };
+        return { equipment: item.name, statusSelect, notesInput, controls, operationsSource, reviewed,caseSlot,
+          prefillCases:cases=>{if(!existing&&!notesTouched&&!notesInput.value.trim())notesInput.value=cases.map(i=>`Reported issue ${i.id}: ${i.description}`).join('\n\n');} };
       });
       progressText.textContent=`${rowEls.filter(r=>r.statusSelect.value).length} of ${rowEls.length} dozer statuses selected`;
       if (!rowEls.length) rowsContainer.appendChild(el('p', { class: 'section-subtitle' }, 'No dozers are assigned to this project in the Fleet Roster.'));
+      (async()=>{
+        if(!projectSelect.value)return;const cases=[];
+        for(let offset=0;;offset+=1000){const result=await supabase.from('dozer_issues').select('id,equipment,reported_by,description,status,safety_risk,created_at,response').eq('project',projectSelect.value).neq('status','Resolved').order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+999);
+          if(result.error)return;cases.push(...result.data||[]);if((result.data||[]).length<1000)break;}
+        if(generation!==caseLoad||!rowsContainer.isConnected)return;
+        for(const row of rowEls){const related=cases.filter(i=>i.equipment===row.equipment&&machineRecordDate(i.created_at)<=dateInput.value);if(!related.length)continue;
+          const details=el('details',{class:'machine-status-source'},[el('summary',{},`${related.length} open repair case(s) — operator / staff reports`)]);
+          for(const issue of related){const author=store.get('employees').find(e=>e.id===issue.reported_by);
+            details.appendChild(el('p',{},`${machineRecordDate(issue.created_at)} · ${author?.name||'Reported issue'} · ${issue.status}${machineRecordDate(issue.created_at)<dateInput.value?' · Earlier record — verify':''}\n${issue.description}${issue.safety_risk?'\nSAFETY RISK REPORTED':''}${issue.response?'\nMaintenance response: '+issue.response:''}`));
+          }
+          details.appendChild(el('a',{href:'#/dailyStatus?tab=Faults+%26+repairs'},'Respond / update case in Faults & repairs'));row.caseSlot.appendChild(details);
+          row.prefillCases(related.filter(i=>machineRecordDate(i.created_at)===dateInput.value));
+        }
+      })().catch(()=>{});
     }
     projectSelect.addEventListener('change', renderProjectMachines);
     dateInput.addEventListener('change', renderProjectMachines);
@@ -269,12 +267,11 @@ export function renderMachineStatusReport(container) {
         else await store.add('machineStatusReports', payload);
         saved = true;
         refreshReport();
-        await Promise.all(lines.map((l) => syncMaintenanceLogFor(l.equipment, l.status, dateInput.value, l.notes, projectSelect.value)));
         editingId = null;
         renderForm();
         refreshHistory();
       } catch (err) {
-        saveMessage.textContent = saved ? 'Report saved. Maintenance records need refreshing; do not submit it again.' : (err.message || 'Could not save this report. Your entries are still here.');
+        saveMessage.textContent = saved ? 'Report saved. Refresh the page; do not submit it again.' : (err.message || 'Could not save this report. Your entries are still here.');
         if (saved) refreshHistory();
       } finally {
         submitBtn.disabled = false;
