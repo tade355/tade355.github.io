@@ -33,3 +33,18 @@ test('cross-month run is booked at period end without inventing daily allocation
  assert.match(rows[0].period,/2026-10-28 to 2026-11-02/);
 });
 test('no records produces zero balances',()=>assert.equal(payStatementPeriod(build({})).closing,0));
+
+test('evidenced opening balance does not deduct older payments or become new earnings',()=>{
+ const entries=build({dozerPayrollRuns:[
+   {id:'opening',periodEnd:'2026-09-11',status:'Approved',lines:[{employeeId:'A',entryKind:'Opening balance',businessEarnings:200000}]},
+   {id:'work',periodEnd:'2026-09-14',status:'Approved',lines:[{employeeId:'A',daysWorked:.375,dayRate:30000}]}
+ ],expenses:[{id:'old',date:'2026-07-03',payee:'A',category:'Allowance',amount:300000},
+ {id:'paid',date:'2026-09-14',payee:'A',category:'Allowance',amount:156000}]});
+ assert.equal(entries.some(e=>e.id==='old'),false);
+ const month=payStatementPeriod(entries,'2026-09');
+ assert.equal(month.openingRecorded,200000);
+ assert.equal(month.earned,11250);
+ assert.equal(month.paid,156000);
+ assert.equal(month.closing,55250);
+ assert.equal(entries.at(-1).balance,55250);
+});
