@@ -48,6 +48,7 @@ export const ROUTES = [
   // People
   { path: 'hr', label: 'HR & Employees', icon: ICONS.users, load: () => import('./views/hr.js').then((m) => m.renderHR), tiers: ['Admin'] },
   { path: 'leave', label: 'Leave & Attendance', icon: ICONS.clock, load: () => import('./views/leaveAttendance.js').then((m) => m.renderLeaveAttendance), tiers: ['Admin', 'Accounts', 'Supervisor', 'Staff'] },
+  { path: 'operatorAllowances', label: 'Operator Allowances', icon: ICONS.banknote, load: () => import('./views/operatorAllowanceClaims.js').then(m=>m.renderOperatorAllowanceRequests), tiers: ['Admin','Accounts','Supervisor'] },
   { path: 'mySalary', label: 'My Pay & Allowances', icon: ICONS.banknote, load: () => import('./views/mySalary.js').then((m) => m.renderMySalary), tiers: ['Admin', 'Accounts', 'Supervisor', 'Staff'] },
   { path: 'training', label: 'Training', icon: ICONS.checkCircle, load: () => import('./views/training.js').then((m) => m.renderTraining), tiers: ['Admin', 'Accounts', 'Supervisor', 'Staff'] },
   // System — kept out of the main sidebar nav (low daily-use, Admin-only);
