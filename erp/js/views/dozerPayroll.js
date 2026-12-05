@@ -1,3 +1,4 @@
+import { allowanceOpening } from '../allowanceOpening.js';
 import { createDozerCostLookup } from '../dashboardBasis.js';
 import { isOperatorAllowanceWork } from '../rules.js';
 import { dozerRatesAsOf, hourlyRateAsOf } from '../rateHistory.js';
@@ -105,10 +106,11 @@ function runTotal(run) {
 // actually been paid out — this is what lets the accountant see, at a
 // glance, how much an operator is still owed (or overpaid).
 function balanceOwed(employeeId) {
+  const opening = allowanceOpening(store.get('dozerPayrollRuns'), employeeId);
   let earned = 0;
   let paid = 0;
   store.get('dozerPayrollRuns').filter((r) => r.status !== 'Draft').forEach((run) => {
-    run.lines.filter((l) => l.employeeId === employeeId).forEach((l) => {
+    run.lines.filter((l) => l.employeeId === employeeId && (!opening || run.periodEnd > opening.date || (run.id === opening.runId && l.entryKind === 'Opening balance'))).forEach((l) => {
       earned += netPay(l);
       paid += l.amountPaid || 0;
     });
@@ -149,7 +151,9 @@ export function liveBalanceOwed(employeeId) {
     && ALLOWANCE_EQUIPMENT.has(o.equipment) && (!lastCovered || o.date > lastCovered));
   const liveTopUpEarned = operatorAllowanceForRows(gapOps);
 
+  const opening = allowanceOpening(store.get('dozerPayrollRuns'), employeeId);
   const expensePaid = store.get('expenses')
+    .filter(e => !opening || e.date > opening.date)
     .filter((e) => isOwnedOperatorAllowancePaymentFor(employeeId, e.payee, e.category))
     .reduce((sum, e) => sum + e.amount, 0);
 
@@ -207,7 +211,9 @@ function buildLineRow(line, onChange, getPeriod, getOvertimeRate, getRunContext)
   removeBtn.addEventListener('click', () => { row.remove(); onChange(); });
   recompute();
 
+  row.getSourceMetadata = () => ({entryKind:line.entryKind || 'Earnings',sourceReference:line.sourceReference || '',sourceNote:line.sourceNote || ''});
   row.recomputeFromRecords = () => {
+    if (line.entryKind === 'Opening balance') return;
     const { from, to } = getPeriod();
     if (!from || !to || !line.employeeId) return;
     const stats = operatorStatsFor(line.employeeId, from, to);
@@ -339,6 +345,7 @@ function openRunForm(record, onSaved) {
           overtimeHours: Number(row.querySelector('.dl-otHours').value) || 0,
           overtimeRate,
           businessEarnings: row.getBusinessEarnings(),
+          ...row.getSourceMetadata(),
           deductions: Number(row.querySelector('.dl-deductions').value) || 0,
           amountPaid: Number(row.querySelector('.dl-paid').value) || 0,
         }));
