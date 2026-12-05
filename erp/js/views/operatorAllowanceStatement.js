@@ -1,17 +1,21 @@
+import { operatorClaimPayments, isClaimLinkedExpense } from '../allowanceClaims.js';
 import { allowanceOpening } from '../allowanceOpening.js';
 import { addDays } from '../dateUtils.js';
 import { store } from '../store.js';
 import { isOperatorAllowanceWork } from '../rules.js';
 import { todayISOString } from '../dateUtils.js';
 import { el, formatCurrency, formatDate } from '../utils.js';
-import { ALLOWANCE_EQUIPMENT, operatorAllowanceForRows, isOwnedOperatorAllowancePaymentFor } from '../ownedOperatorAllowance.js';
+import { operatorAllowanceForRows, isOwnedOperatorAllowancePaymentFor } from '../ownedOperatorAllowance.js';
 
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const clean = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+function allowanceEquipment() {
+  return new Set(store.get('inventory').filter(i=>i.ownership==='Company').map(i=>i.name));
+}
 function operatorIds() {
   const fromRuns = store.get('dozerPayrollRuns').flatMap((run) => (run.lines || []).map((line) => line.employeeId));
-  const fromWork = store.get('operations').filter((row) => ALLOWANCE_EQUIPMENT.has(row.equipment) && row.operatorId).map((row) => row.operatorId);
+  const fromWork = store.get('operations').filter((row) => allowanceEquipment().has(row.equipment) && row.operatorId).map((row) => row.operatorId);
   return [...new Set([...fromRuns, ...fromWork])].filter(Boolean)
     .sort((a, b) => operatorName(a).localeCompare(operatorName(b)));
 }
@@ -48,14 +52,16 @@ export function buildOperatorAllowanceStatement(employeeId, from, to) {
       });
     });
   });
-  store.get('expenses').filter(expense => !checkpoint || expense.date > checkpoint.date).filter((expense) =>
+  const claimContext={fundRequests:store.get('fundRequests'),fundRequestPayments:store.get('fundRequestPayments')};
+  operatorClaimPayments(claimContext,employeeId).filter(p=>!checkpoint||p.date>checkpoint.date).forEach(p=>events.push({date:p.date,hours:0,earned:0,paid:p.amount,adjustment:0,note:'Allowance claim payment '+p.requestId}));
+  store.get('expenses').filter(e=>!isClaimLinkedExpense(claimContext,e)).filter(expense => !checkpoint || expense.date > checkpoint.date).filter((expense) =>
     isOwnedOperatorAllowancePaymentFor(employeeId, expense.payee, expense.category)
   ).forEach((expense) => events.push({
     date: expense.date, hours: 0, earned: 0, paid: Number(expense.amount || 0),
     adjustment: 0, note: expense.description || 'Accounts allowance payment',
   }));
   const uncovered = store.get('operations').filter((row) =>
-    row.operatorId === employeeId && ALLOWANCE_EQUIPMENT.has(row.equipment) && isOperatorAllowanceWork(row)
+    row.operatorId === employeeId && allowanceEquipment().has(row.equipment) && isOperatorAllowanceWork(row)
     && (!coveredThrough || row.date > coveredThrough)
   );
   const workByDate = new Map();
@@ -65,7 +71,7 @@ export function buildOperatorAllowanceStatement(employeeId, from, to) {
   });
   workByDate.forEach((work, date) => events.push({
     date, hours: work.reduce((sum, row) => sum + Number(row.hoursWorked || 0), 0),
-    earned: operatorAllowanceForRows(work), paid: 0, adjustment: 0,
+    earned: operatorAllowanceForRows(work,allowanceEquipment()), paid: 0, adjustment: 0,
     note: 'Daily work after last approved allowance run',
   }));
 

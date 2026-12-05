@@ -1,3 +1,4 @@
+import { operatorClaimPayments, isClaimLinkedExpense } from './allowanceClaims.js';
 import { allowanceOpening } from './allowanceOpening.js';
 const num = (v) => Number(v) || 0;
 const approved = (r) => ['Approved', 'PartiallyPaid', 'Paid'].includes(r.status);
@@ -28,7 +29,11 @@ export function buildPayStatement(ctx, employeeId, allowanceForRows, matchesPaym
       earned:num(l.daysWorked)*num(l.dayRate)+num(l.overtimeHours)*num(l.overtimeRate)+num(l.businessEarnings)-num(l.deductions), paid:num(l.amountPaid)});
     }
   }
+  for (const p of operatorClaimPayments(ctx,employeeId)) {
+    if (!opening || p.date>opening.date) entries.push({id:p.id,date:p.date,period:p.date,type:'Allowance claim payment',status:'Recorded',earned:0,paid:p.amount});
+  }
   for (const e of ctx.expenses || []) {
+    if (isClaimLinkedExpense(ctx,e)) continue;
     if (opening && e.date <= opening.date) continue;
     if (matchesPayment(employeeId,e.payee,e.category)) entries.push({id:e.id,date:e.date || '',period:e.date || '',
       type:'Allowance payment',status:'Recorded',earned:0,paid:num(e.amount)});

@@ -64,6 +64,7 @@ export function liveContext(project) {
     leaveRequests: store.get('leaveRequests'),
     assets: store.get('assets'),
     invoicePayments: store.get('invoicePayments'),
+    fundRequestPayments: store.get('fundRequestPayments'),
     fuelingVouchers: store.get('fuelingVouchers'),
     noticeBoardPosts: store.get('noticeBoardPosts'),
     trainingPrograms: store.get('trainingPrograms'),

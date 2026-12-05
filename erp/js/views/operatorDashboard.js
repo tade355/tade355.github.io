@@ -5,9 +5,6 @@ import { todayISOString, rexFortnightStart } from '../dateUtils.js';
 import { formatClock, formatDateTime } from '../clockFormat.js';
 import { unitForOperationType } from '../constants.js';
 import { operatorPeriod } from '../operatorPortalData.js';
-import { DOZER_OVERTIME_RATE_DEFAULT } from '../constants.js';
-import { buildPersonalPayEntries } from '../personalPayLedger.js';
-import { payStatementPeriod } from '../payStatement.js';
 
 const number = value => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
@@ -30,16 +27,7 @@ export async function renderOperatorDashboard(container, { issuesOnly = false } 
       el('p', {}, `${data.dozer.name} · ${data.project}`), statusPill(data.dozer.status || 'Not reported')]));
 
     if (!issuesOnly) {
-      const { data: pay, error: payError } = await supabase.rpc('erp_personal_pay');
-      if (payError || !pay || pay.employeeId !== data.employee.id) {
-        throw new Error('Your pay records could not be loaded. Please refresh or contact your administrator.');
-      }
-      const { data: allowanceRates } = await supabase.rpc('erp_operator_allowance');
-      const payEntries = buildPersonalPayEntries(pay, data.employee.id);
-      const allPeriodPay = payStatementPeriod(payEntries, '');
-      const paymentRows = payEntries.filter(row => Number(row.paid) > 0).map(row => ({
-        date: row.date, amount: row.paid, source: row.type, reference: row.id,
-      })).reverse();
+      body.appendChild(el('a',{href:'#/mySalary',class:'btn btn-primary',style:'margin:16px 0'},'My allowance & payment requests'));
       const today = todayISOString();
       const from = el('input', { type: 'date', value: rexFortnightStart(data.project, today) || today, 'aria-label': 'My work from' });
       const to = el('input', { type: 'date', value: today, max: today, 'aria-label': 'My work to' });
@@ -49,51 +37,14 @@ export async function renderOperatorDashboard(container, { issuesOnly = false } 
         el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'To'), to]), all,
       ]));
       const summary = el('div', { class: 'stats-grid' });
-      const allowanceSummary = el('div', { class: 'stats-grid' });
-      const allowanceLedger = el('div');
-      const allowancePayments = el('div');
       const reports = el('div');
-      body.append(summary, el('h3', {}, 'My allowance'), allowanceSummary,
-        el('p', { class: 'section-subtitle' }, 'Your first 8 hours each day are prorated against your daily rate. Hours above 8 are overtime. Payments recorded by Accounts reduce the balance owed.'),
-        allowanceLedger, el('h3', {}, 'Payments recorded by Accounts'), allowancePayments,
-        el('h3', {}, 'My work records'), reports);
+      body.append(summary,el('h3',{},'My work records'),reports);
       function refreshPeriod() {
         if (from.value && to.value && from.value > to.value) {
-          renderTable(allowancePayments, { columns: [
-          { key: 'date', label: 'Payment date', render: row => formatDate(row.date) },
-          { key: 'amount', label: 'Amount paid', render: row => formatCurrency(row.amount) },
-          { key: 'source', label: 'Recorded from' },
-          { key: 'reference', label: 'Reference' },
-        ], rows: paymentRows, emptyText: 'No payment or credit has been recorded yet.' });
-        summary.replaceChildren(el('p', { role: 'alert' }, 'The From date must be on or before the To date.'));
+          summary.replaceChildren(el('p', { role: 'alert' }, 'The From date must be on or before the To date.'));
           reports.replaceChildren(); return;
         }
         const period = operatorPeriod(data.reports || [], from.value, to.value);
-        const rate = Number(allowanceRates?.dayRate || pay.dayRate || 30000);
-        const overtimeRate = Number(allowanceRates?.overtimeRate || pay.overtimeRate || DOZER_OVERTIME_RATE_DEFAULT);
-        const allowanceRows = period.rows.map(row => {
-          const hours = Number(row.hours || 0);
-          const baseHours = Math.min(hours, 8);
-          const overtimeHours = Math.max(0, hours - 8);
-          const earned = (baseHours / 8) * rate + overtimeHours * overtimeRate;
-          return { ...row, baseHours, overtimeHours, earned };
-        });
-        const periodEarned = allowanceRows.reduce((sum, row) => sum + row.earned, 0);
-        const totalPaid = allPeriodPay.paid;
-        const balance = allPeriodPay.closing;
-        allowanceSummary.replaceChildren(
-          statCard({ label: 'Daily rate (8 hrs)', value: formatCurrency(rate) }),
-          statCard({ label: 'Estimated from selected work', value: formatCurrency(periodEarned) }),
-          statCard({ label: 'Paid to date', value: formatCurrency(totalPaid), tone: 'good' }),
-          statCard({ label: 'Balance including estimates', value: formatCurrency(balance), tone: balance > 0 ? 'warning' : 'good' }),
-        );
-        renderTable(allowanceLedger, { columns: [
-          { key: 'date', label: 'Date', render: row => formatDate(row.date) },
-          { key: 'hours', label: 'Hours', render: row => number(row.hours) },
-          { key: 'baseHours', label: 'Regular hrs', render: row => number(row.baseHours) },
-          { key: 'overtimeHours', label: 'Extra hrs', render: row => number(row.overtimeHours) },
-          { key: 'earned', label: 'Allowance earned', render: row => formatCurrency(row.earned) },
-        ], rows: allowanceRows, emptyText: 'No allowance has accrued in this period.' });
         summary.replaceChildren(statCard({ label: 'My reported hours', value: `${number(period.hours)} hrs` }),
           statCard({ label: 'Days reported', value: String(period.days) }),
           ...period.stages.map(stage => statCard({ label: stage.name, value: `${number(stage.quantity)} ${stage.unit}` })));
@@ -110,12 +61,6 @@ export async function renderOperatorDashboard(container, { issuesOnly = false } 
       from.addEventListener('change', refreshPeriod); to.addEventListener('change', refreshPeriod);
       all.addEventListener('click', () => { from.value = ''; to.value = today; refreshPeriod(); });
       refreshPeriod();
-      renderTable(allowancePayments, { columns: [
-        { key: 'date', label: 'Payment date', render: row => formatDate(row.date) },
-        { key: 'amount', label: 'Amount paid', render: row => formatCurrency(row.amount) },
-        { key: 'source', label: 'Recorded from' },
-        { key: 'reference', label: 'Reference' },
-      ], rows: paymentRows, emptyText: 'No payment or credit has been recorded yet.' });
       const serviceHours = data.dozer.hoursSinceService;
       const interval = Number(data.dozer.serviceIntervalHours) || 250;
       body.appendChild(el('div', { class: 'card' }, [el('h3', {}, 'Dozer servicing'),

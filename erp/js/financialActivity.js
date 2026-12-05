@@ -18,7 +18,8 @@ export function financialActivity(ctx, basis = 'cash') {
   });
   // Incurred logistics records establish service-day profitability; payment
   // remains in the original fund request, so these are not new cash outflows.
-  const cashExpenses = (ctx.expenses || []).filter(e => !isIncurredLogisticsExpense(e));
+  const claimRequests=new Map(requests.filter(r=>r.operatorAllowanceClaimId).map(r=>[r.id,r]));
+  const cashExpenses = (ctx.expenses || []).filter(e => !isIncurredLogisticsExpense(e) && !claimRequests.has(e.fundRequestId));
   const linkedExpenseTotals = new Map();
   cashExpenses.forEach((expense) => {
     if (!expense.fundRequestId) return;
@@ -32,7 +33,14 @@ export function financialActivity(ctx, basis = 'cash') {
     // Explicit line classification also follows the existing linked payment.
     rows.push(...(linked&&(linked.items||[]).some(i=>/^\[Category:/i.test(i.description||''))?classifiedRequestCostRows(linked,row):[row]));
   });
-  requests.filter((r) => r.status === 'Paid').forEach((r) => {
+  if (Array.isArray(ctx.fundRequestPayments)) {
+    ctx.fundRequestPayments.filter(p=>claimRequests.has(p.requestId)).forEach(p=>rows.push({
+      ...requestRow(claimRequests.get(p.requestId)),date:p.date,amount:Number(p.amount)||0,paymentId:p.id}));
+  } else {
+    // Older callers have the parent's confirmed paid total, not payment rows.
+    claimRequests.forEach(r=>{if(Number(r.paidAmount)>0)rows.push({...requestRow(r),amount:Number(r.paidAmount)});});
+  }
+  requests.filter((r) => !r.operatorAllowanceClaimId && r.status === 'Paid').forEach((r) => {
     const paid = Number(r.paidAmount) || requestTotal(r);
     const remaining = Math.max(0, paid - (linkedExpenseTotals.get(r.id) || 0));
     if (remaining > 0.005) rows.push(...classifiedRequestCostRows(r,{ ...requestRow(r), amount: remaining }));

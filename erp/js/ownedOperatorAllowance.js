@@ -24,8 +24,8 @@ function dayRateFor(operatorId) {
 // operator's own Day Rate from HR & Employees — ₦50,000 for everyone on a
 // Sunday, overriding their usual rate) by hours/8 for the first 8 hours,
 // plus a flat overtime rate for every hour beyond 8, Sunday included.
-export function operatorAllowanceForRows(rows) {
-  return calculateOperatorAllowance(rows,dayRateFor,ALLOWANCE_EQUIPMENT);
+export function operatorAllowanceForRows(rows, eligibleEquipment = ALLOWANCE_EQUIPMENT) {
+  return calculateOperatorAllowance(rows,dayRateFor,eligibleEquipment);
 }
 
 // Payee name variants seen in the data for each owned-fleet operator,

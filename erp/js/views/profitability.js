@@ -1,3 +1,4 @@
+import { isClaimLinkedExpense } from '../allowanceClaims.js';
 import { requireFinanceAccess } from './financeGuard.js';
 import { additionalOperatingCosts } from '../additionalOperatingCosts.js';
 import { todayISOString } from '../dateUtils.js';
@@ -179,7 +180,7 @@ function fundRequestTotal(request) {
 
 function committedFundRequestsFor(project, from, to) {
   return store.get('fundRequests').filter((r) =>
-    r.project === project && dateInRange(r.date, from, to) && (r.status === 'Approved' || r.status === 'Paid'));
+    !r.operatorAllowanceClaimId && r.project === project && dateInRange(r.date, from, to) && (r.status === 'Approved' || r.status === 'Paid'));
 }
 
 // PMS is bought at the station, not per project, so each day's PMS goes to
@@ -196,7 +197,7 @@ function pmsProjectForDate(date) {
 export function computeProjectStats(project, from, to) {
   const operations = store.get('operations').filter((o) => o.siteName === project && dateInRange(o.date, from, to));
   const invoices = store.get('invoices').filter((i) => i.project === project && dateInRange(i.date, from, to));
-  const expenses = store.get('expenses').filter((e) => e.project === project && !String(e.id).startsWith('FUEL-WF:') && dateInRange(e.date, from, to));
+  const expenses = store.get('expenses').filter(e=>!isClaimLinkedExpense({fundRequests:store.get('fundRequests')},e)).filter((e) => e.project === project && !String(e.id).startsWith('FUEL-WF:') && dateInRange(e.date, from, to));
   const linkedWorkflowRequests = new Set(store.get('fuelWorkflows').filter(r=>r.kind==='Cost'&&r.status!=='Rejected').map(r=>r.data.linkedFundRequestId).filter(Boolean));
   const fundRequests = committedFundRequestsFor(project, from, to).filter(r=>!linkedWorkflowRequests.has(r.id));
 

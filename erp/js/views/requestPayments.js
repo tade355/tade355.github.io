@@ -1,4 +1,5 @@
 import { loadSignatureStates, signatureSummary, paymentAuthorization, recordSignaturePayment } from '../fundSignatures.js';
+import { renderAllowanceClaimReview } from './operatorAllowanceClaims.js';
 import { store } from '../store.js';
 import { el, formatCurrency, formatDate } from '../utils.js';
 import { openModal } from '../ui.js';
@@ -13,6 +14,7 @@ import { notifyFundRequestDecision } from '../notifications.js';
 export function renderRequestPayments(container) {
   container.replaceChildren();
   if (!['Admin','Accounts'].includes(getCurrentTier())) { container.appendChild(el('p', {}, 'Accounts access is required.')); return; }
+  renderAllowanceClaimReview(container);
   const search = el('input', {type:'search',placeholder:'Search approved requests…','aria-label':'Search payments'});
   const cards = el('div',{class:'approval-card-list'});
   const historyStatus = el('p', { role: 'status' }, 'Loading approval dates…');
