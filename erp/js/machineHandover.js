@@ -8,15 +8,17 @@ export const HANDOVER_FIELDS = [
   ['deadline', 'Action deadline'],
 ];
 const MARKER = '\n--- Maintenance handover ---\n';
+const REVIEW_LABEL = 'Daily operations reviewed';
 export function readHandover(notes = '') {
   const [fault, detail = ''] = String(notes || '').split(MARKER);
   const lines = detail.split('\n');
-  return { fault, ...Object.fromEntries(HANDOVER_FIELDS.map(([key, label]) =>
+  return { fault, operationsReview: lines.find(line=>line.startsWith(REVIEW_LABEL+': '))?.slice(REVIEW_LABEL.length+2)||'', ...Object.fromEntries(HANDOVER_FIELDS.map(([key, label]) =>
     [key, lines.find(line => line.startsWith(label + ': '))?.slice(label.length + 2) || ''])) };
 }
 export function writeHandover(fault, values) {
   const details = HANDOVER_FIELDS.filter(([key]) => String(values[key] || '').trim())
     .map(([key, label]) => `${label}: ${String(values[key]).replace(/\s+/g, ' ').trim()}`);
+  if(values.operationsReview)details.push(`${REVIEW_LABEL}: ${values.operationsReview}`);
   return String(fault || '').trim() + (details.length ? MARKER + details.join('\n') : '');
 }
 const key = name => dieselEquipmentName(name || '').toLowerCase();
@@ -29,6 +31,22 @@ const dateOf = value => {
 };
 const daysBetween = (a, b) => Math.max(0, Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000));
 const down = status => ['Breakdown', 'Under Maintenance', 'Down'].includes(status);
+
+export const safeOperationPhoto = attachment => /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(attachment?.dataUrl||'') ? attachment.dataUrl : '';
+const text = value => typeof value==='string'?value.trim():'';
+export function operationsHandoverSource(operations, {date,project,equipment}) {
+  const reports = (operations||[]).filter(o=>o.date===date && o.siteName===project && key(o.equipment)===key(equipment))
+    .sort((a,b)=>String(a.id||'').localeCompare(String(b.id||'')))
+    .map(o=>({id:String(o.id||'Unnumbered report'),date:o.date,reporterId:o.supervisorId||o.submittedBy||'',
+      remarks:text(o.notes),version:stamp(o),
+      attachments:(o.attachments||[]).filter(a=>safeOperationPhoto(a)||[a.caption,a.notes,a.description,a.comments].some(text))
+        .map(a=>({name:text(a.name)||'Photo',caption:[...new Set([a.caption,a.notes,a.description,a.comments].map(text).filter(Boolean))].join('; '),addedAt:a.addedAt||''})),
+    })).filter(o=>o.remarks||o.attachments.length);
+  const signature=JSON.stringify(reports);let hash=2166136261;
+  for(let i=0;i<signature.length;i++){hash^=signature.charCodeAt(i);hash=Math.imul(hash,16777619);}
+  const prefill=reports.map(o=>[`Daily operations ${o.id}:`,o.remarks,...o.attachments.filter(a=>a.caption).map(a=>`${a.name}: ${a.caption}`)].filter(Boolean).join('\n')).join('\n\n');
+  return {reports,prefill,token:reports.length?`${reports.map(o=>o.id).join(',')}#${(hash>>>0).toString(16)}`:''};
+}
 
 // No financial records are read here. Only explicitly supplied, scoped
 // operational context is included in the shareable mechanic-group report.
@@ -56,6 +74,8 @@ export function buildMachineHandover(ctx, { date, projects, project = '', today 
     const work = operations.filter(o => same(o.equipment) && o.siteName === site)
       .sort((a,b) => b.date.localeCompare(a.date) || stamp(b).localeCompare(stamp(a)));
     const worked = work.some(o => o.date === date && Number(o.hoursWorked) > 0);
+    const operationsSource=operationsHandoverSource(operations,{date,project:site,equipment:machine.name});
+    const operationsReviewed=!!operationsSource.token && fresh && handover.operationsReview===operationsSource.token;
     const jobs = (ctx.maintenanceLogs || []).filter(j => same(j.equipment) && j.date <= date
       && (!j.project || j.project === site) && (!j.completedDate || j.completedDate > date))
       .filter(j => j.status !== 'Completed' || (j.completedDate && j.completedDate > date));
@@ -66,7 +86,7 @@ export function buildMachineHandover(ctx, { date, projects, project = '', today 
     const visibleJobs = jobs.filter(j => dateOf(stamp(j)) <= date);
     const visibleIssues = issues.filter(i => dateOf(i.updated_at || i.created_at) <= date);
     const issueDetails = visibleIssues.map(i => i.description).filter(Boolean);
-    const fault = handover.fault || visibleJobs.map(j => j.description).filter(Boolean).join('; ') || issueDetails.join('; ');
+    const fault = handover.fault || visibleJobs.map(j => readHandover(j.description).fault).filter(Boolean).join('; ') || issueDetails.join('; ');
     const status = latest ? down(latest.status) ? 'Under maintenance' : ['Idle','Not Active'].includes(latest.status) ? 'Idle' : 'Available' : 'Unconfirmed';
     let downDays = null;
     if (latest && down(latest.status)) {
@@ -87,6 +107,7 @@ export function buildMachineHandover(ctx, { date, projects, project = '', today 
       nextAction: handover.nextAction || (status === 'Under maintenance' ? 'Confirm repair plan and responsible person' : !fresh ? 'Submit today’s machine status' : 'Confirm next day’s deployment'),
       responsible: responsible || 'Not assigned', expectedReturn: handover.expectedReturn || 'Not confirmed',
       deadline: handover.deadline || 'Not set', openIssues: issueDetails,
+      operationsReports: operationsSource.reports, operationsReviewed,
       issueResponses: visibleIssues.map(i => i.response).filter(Boolean),
       source: latest ? `Machine status ${latest.date}${fresh ? '' : ' (carried forward)'}` : 'Fleet assignment; status not submitted',
     });
@@ -98,10 +119,12 @@ export function buildMachineHandover(ctx, { date, projects, project = '', today 
     generalNotes: todayReports.filter(r => r.notes).map(r => ({ project: r.project, notes: r.notes })),
     summary: { total: rows.length, available: rows.filter(r => r.fresh && r.status === 'Available').length,
       working: rows.filter(r => r.working).length, idle: rows.filter(r => r.fresh && r.status === 'Idle').length,
-      down: rows.filter(r => r.status === 'Under maintenance').length, missing: rows.filter(r => !r.fresh).length },
-    actions: rows.filter(r => r.status === 'Under maintenance' || !r.fresh || r.openIssues.length)
-      .map(r => ({ project: r.project, equipment: r.equipment, action: r.nextAction, blocker: r.blocker, responsible: r.responsible, deadline: r.deadline })),
-    warning: ctx.issuesUnavailable ? 'Dozer Issues could not be loaded. This preview may omit reported faults; refresh before finalising.' : '',
+      down: rows.filter(r => r.status === 'Under maintenance').length, missing: rows.filter(r => !r.fresh).length,
+      pendingOperationsReview: rows.filter(r=>r.operationsReports.length&&!r.operationsReviewed).length },
+    actions: rows.filter(r => r.status === 'Under maintenance' || !r.fresh || r.openIssues.length || (r.operationsReports.length&&!r.operationsReviewed))
+      .map(r => ({ project: r.project, equipment: r.equipment, action: r.operationsReports.length&&!r.operationsReviewed?'Review daily operations remarks/photos and confirm actual machine status. '+r.nextAction:r.nextAction, blocker: r.blocker, responsible: r.responsible, deadline: r.deadline })),
+    warning: [ctx.issuesUnavailable ? 'Dozer Issues could not be loaded. This preview may omit reported faults; refresh before finalising.' : '',
+      rows.some(r=>r.operationsReports.length&&!r.operationsReviewed)?'Daily operations remarks/photos await maintenance review. Review them in the daily update and submit confirmed statuses before finalising.':''].filter(Boolean).join(' '),
     basis: 'Status comes from dated machine reports. Older status and handover details are labelled carried forward; missing updates do not mean a machine is operational. Work is shown from daily operations. Undated or later job changes cannot establish historical repair progress.',
   };
 }

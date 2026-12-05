@@ -12,11 +12,11 @@ import { selectableProjects, selectableEmployees, selectableMachines } from '../
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatDate, el } from '../utils.js';
-import { renderTable, actionButtons, statusPill, sectionHeader, confirmDelete } from '../ui.js';
+import { renderTable, actionButtons, statusPill, sectionHeader, confirmDelete, openCustomModal } from '../ui.js';
 import { fleetItems } from './fleet.js';
 import { getCurrentUser, getCurrentTier } from '../session.js';
 import { renderMachineHandoverReport } from './machineHandoverReport.js';
-import { HANDOVER_FIELDS, readHandover, writeHandover } from '../machineHandover.js';
+import { HANDOVER_FIELDS, readHandover, writeHandover, operationsHandoverSource, safeOperationPhoto } from '../machineHandover.js';
 
 function projectOptions() {
   const user = getCurrentUser();
@@ -84,6 +84,10 @@ export function renderMachineStatusReport(container) {
     .machine-status-repair-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
     .machine-status-repair-grid .ms-wide{grid-column:1/-1}
     .machine-status-dates{margin-top:14px}.machine-status-progress{color:var(--text-secondary);font-size:13px;margin:12px 0}
+    .machine-status-source{padding:12px;border:1px solid var(--border);border-left:3px solid var(--brand);border-radius:8px;margin-bottom:14px}
+    .machine-status-source p{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}.machine-status-source .ms-source-meta{font-size:12px;color:var(--text-secondary)}
+    .machine-status-photos{display:flex;gap:10px;flex-wrap:wrap}.machine-status-photo{max-width:150px;padding:6px;background:none;border:1px solid var(--border);border-radius:6px;color:inherit;cursor:pointer;overflow-wrap:anywhere}.machine-status-photo img{display:block;width:100%;height:90px;object-fit:cover}
+    .machine-status-review{display:flex;align-items:flex-start;gap:10px;margin:12px 0;font-size:13px;line-height:1.5}.machine-status-page .machine-status-review input{width:18px;min-height:18px;height:18px;flex:0 0 18px;margin-top:2px}
     .machine-status-history{padding:18px;margin:20px 0}.machine-status-form>.field{margin-top:18px}
     @media(max-width:700px){.machine-status-meta,.machine-status-repair-grid{grid-template-columns:1fr}.machine-status-form{padding:16px}.machine-status-card{padding:14px}.machine-status-card-head{display:block}.machine-status-card-head h4{margin-bottom:12px}.machine-status-card-head .field{width:100%}.machine-status-repair-grid .ms-wide{grid-column:auto}}
   `));
@@ -146,8 +150,9 @@ export function renderMachineStatusReport(container) {
         const statusSelect = selectEl(statusOptions, storedStatus);
         statusSelect.setAttribute('aria-label',`Machine status for ${item.name}`);
         const savedHandover = readHandover(existing?.notes);
+        const operationsSource=operationsHandoverSource(store.get('operations'),{date:dateInput.value,project:projectSelect.value,equipment:item.name});
         const notesInput = el('textarea', { rows: 2, placeholder: 'Add a fault or remark, if any.', 'aria-label': `Fault details for ${item.name}` });
-        notesInput.value = savedHandover.fault;
+        notesInput.value = existing ? savedHandover.fault : operationsSource.prefill;
         const row = el('article', { class: 'machine-status-card' }, [
           el('div',{class:'machine-status-card-head'},[
             el('h4',{},item.name),
@@ -156,6 +161,38 @@ export function renderMachineStatusReport(container) {
           el('label',{class:'field'},[el('span',{class:'field-label'},'Fault / remarks'),notesInput]),
         ]);
         rowsContainer.appendChild(row);
+        const reviewed=el('input',{type:'checkbox','aria-label':`Review daily operations remarks for ${item.name}`});
+        reviewed.checked=!!operationsSource.token && savedHandover.operationsReview===operationsSource.token;
+        if(operationsSource.reports.length){
+          const sourcePanel=el('div',{class:'machine-status-source'});
+          const sourceDetails=el('details',{},[el('summary',{},'From daily operations — manager-reported')]);
+          sourceDetails.open=!reviewed.checked;
+          sourceDetails.appendChild(el('p',{class:'ms-source-meta'},'For this project and date. These remarks do not automatically set the machine’s condition. Review and select the actual status above.'));
+          operationsSource.reports.forEach(source=>{
+            const reporter=employeeName(source.reporterId);
+            sourceDetails.appendChild(el('p',{class:'ms-source-meta'},`${source.id} · ${formatDate(source.date)}${reporter!=='—'?' · '+reporter:''}`));
+            if(source.remarks)sourceDetails.appendChild(el('p',{},source.remarks));
+            for(const attachment of source.attachments)if(attachment.caption)sourceDetails.appendChild(el('p',{},`${attachment.name}: ${attachment.caption}`));
+            const photos=el('div',{class:'machine-status-photos'});
+            const report=store.get('operations').find(o=>o.id===source.id);
+            for(const attachment of report?.attachments||[]){
+              const src=safeOperationPhoto(attachment);if(!src)continue;
+              photos.appendChild(el('button',{type:'button',class:'machine-status-photo','aria-label':`View ${attachment.name||'photo'} from ${source.id}`,onClick:()=>openCustomModal({title:`${item.name} — ${attachment.name||'Daily operations photo'}`,build:body=>body.appendChild(el('img',{src,alt:attachment.caption||attachment.name||'Daily operations photo',style:'max-width:100%;max-height:75vh;object-fit:contain'}))})},[
+                el('img',{src,alt:attachment.name||'Daily operations photo',loading:'lazy'}),el('span',{},attachment.name||'Photo'),
+              ]));
+            }
+            if(photos.childNodes.length)sourceDetails.appendChild(photos);
+          });
+          if(existing){
+            const useRemarks=el('button',{type:'button',class:'btn btn-ghost btn-sm',onClick:()=>{
+              const missing=operationsSource.prefill.split('\n\n').filter(part=>part&&!notesInput.value.includes(part));
+              if(missing.length)notesInput.value=[notesInput.value,...missing].filter(Boolean).join('\n\n');
+            }},'Add manager remarks to my notes');
+            sourceDetails.appendChild(useRemarks);
+          }
+          sourcePanel.append(sourceDetails,el('label',{class:'machine-status-review'},[reviewed,el('span',{},'I reviewed these remarks/photos and confirmed the actual dozer status.')]));
+          row.insertBefore(sourcePanel,row.lastChild);
+        }
         const controls = {};
         const detail = el('details', { class:'machine-status-repair' }, [
           el('summary', {}, 'Repair details & tomorrow’s plan'),
@@ -180,12 +217,13 @@ export function renderMachineStatusReport(container) {
           detail.open=statusSelect.value==='Breakdown';
           progressText.textContent=`${rowEls.filter(r=>r.statusSelect.value).length} of ${rowEls.length} dozer statuses selected`;
         });
-        return { equipment: item.name, statusSelect, notesInput, controls };
+        return { equipment: item.name, statusSelect, notesInput, controls, operationsSource, reviewed };
       });
       progressText.textContent=`${rowEls.filter(r=>r.statusSelect.value).length} of ${rowEls.length} dozer statuses selected`;
       if (!rowEls.length) rowsContainer.appendChild(el('p', { class: 'section-subtitle' }, 'No dozers are assigned to this project in the Fleet Roster.'));
     }
     projectSelect.addEventListener('change', renderProjectMachines);
+    dateInput.addEventListener('change', renderProjectMachines);
     renderProjectMachines();
 
     const notesTextarea = el('textarea', { placeholder: 'General notes for this report (optional)' });
@@ -209,10 +247,12 @@ export function renderMachineStatusReport(container) {
         window.alert('Select a status for every dozer assigned to this project.');
         return;
       }
+      const awaiting=rowEls.filter(r=>r.operationsSource.token&&!r.reviewed.checked);
+      if(awaiting.length){window.alert(`Review the daily operations remarks/photos and confirm status for: ${awaiting.map(r=>r.equipment).join(', ')}.`);return;}
       const lines = rowEls.map((r) => ({
         equipment: r.equipment,
         status: r.statusSelect.value,
-        notes: writeHandover(r.notesInput.value, Object.fromEntries(HANDOVER_FIELDS.map(([key])=>[key,r.controls[key].value]))) || null,
+        notes: writeHandover(r.notesInput.value, {...Object.fromEntries(HANDOVER_FIELDS.map(([key])=>[key,r.controls[key].value])),operationsReview:r.reviewed.checked?r.operationsSource.token:''}) || null,
       }));
       const payload = {
         date: dateInput.value,

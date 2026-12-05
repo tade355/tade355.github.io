@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMachineHandover, readHandover, writeHandover } from './machineHandover.js';
+import { buildMachineHandover, readHandover, writeHandover, operationsHandoverSource, safeOperationPhoto } from './machineHandover.js';
 import { machineHandoverHTML } from './machineHandoverExport.js';
 const options={date:'2026-12-05',today:'2026-12-05',projects:['Site A','Site B']};
 const fixture=()=>({inventory:[
@@ -44,4 +44,29 @@ test('shareable HTML escapes notes, excludes finance and identifies previews and
   const report=buildMachineHandover(f,options);const html=machineHandoverHTML(report);
   assert.ok(!html.includes('<script>'));assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('PRIVATE'));assert.match(html,/PREVIEW/);
   assert.match(machineHandoverHTML({...report,finalised:true,revision:2}),/FINALISED · Revision 2/);
+});
+test('daily source matches the project/date/dozer, combines reports and includes photo captions without embedding photos',()=>{
+  const ops=[{id:'OP-1',date:options.date,siteName:'Site A',equipment:'EMG-004',notes:'Oil leak after work',attachments:[{name:'leak.jpg',dataUrl:'data:image/jpeg;base64,AAAA',caption:'Leak near hose'}]},
+    {id:'OP-2',date:options.date,siteName:'Site A',equipment:'emg-004',notes:'Mechanic informed'},
+    {id:'OP-3',date:'2026-12-06',siteName:'Site A',equipment:'EMG-004',notes:'Future'},
+    {id:'OP-4',date:options.date,siteName:'Site B',equipment:'EMG-004',notes:'Other project'}];
+  const source=operationsHandoverSource(ops,{date:options.date,project:'Site A',equipment:'EMG-004'});
+  assert.equal(source.reports.length,2);assert.match(source.prefill,/Leak near hose/);assert.match(source.prefill,/Mechanic informed/);
+  assert.ok(!JSON.stringify(source).includes('base64'));assert.ok(!source.prefill.includes('Other project'));assert.ok(!source.prefill.includes('Future'));
+  assert.equal(safeOperationPhoto({dataUrl:'data:image/svg+xml;base64,AAAA'}),'');
+});
+test('manager remarks do not confirm machine condition; saved review is tied to the source version',()=>{
+  const f=fixture();f.operations[0].id='OP-1';f.operations[0].notes='Manager reports injector trouble';
+  let report=buildMachineHandover(f,options);assert.equal(report.summary.pendingOperationsReview,1);assert.match(report.warning,/await maintenance review/);
+  assert.equal(report.rows[0].status,'Under maintenance');
+  const source=operationsHandoverSource(f.operations,{date:options.date,project:'Site A',equipment:'EMG-004'});
+  f.machineStatusReports.push({date:options.date,project:'Site A',lines:[{equipment:'EMG-004',status:'Active',notes:writeHandover('Inspected — no active fault',{operationsReview:source.token})}]});
+  report=buildMachineHandover(f,options);assert.equal(report.summary.pendingOperationsReview,0);assert.equal(report.rows[0].operationsReviewed,true);assert.equal(report.rows[0].fault,'Inspected — no active fault');
+  f.operations[0].notes='Later report: leak returned';report=buildMachineHandover(f,options);
+  assert.equal(report.rows[0].operationsReviewed,false);assert.equal(report.rows[0].fault,'Inspected — no active fault');assert.equal(report.rows[0].status,'Available');
+  assert.match(machineHandoverHTML(report),/Later report: leak returned/);assert.match(machineHandoverHTML(report),/Awaiting maintenance review/);
+});
+test('operations alone cannot mark a dozer active or under maintenance',()=>{
+  const f=fixture();f.machineStatusReports=[];f.operations[0].notes='Engine stopped';f.operations[0].status='Completed';
+  const row=buildMachineHandover(f,options).rows[0];assert.equal(row.status,'Unconfirmed');assert.equal(row.operationsReports.length,1);assert.equal(row.operationsReviewed,false);
 });
