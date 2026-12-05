@@ -1,4 +1,5 @@
 import { isOperatorAccount } from '../operatorPortalData.js';
+import { canRequestOperatorAllowance } from '../roleAccess.js';
 import { renderMyAllowanceCycles } from './operatorAllowanceClaims.js';
 import { formatCurrency, formatDate, el, ico } from '../utils.js';
 import { sectionHeader, statCard, renderTable } from '../ui.js';
@@ -14,6 +15,7 @@ export async function renderMySalary(container) {
   container.appendChild(sectionHeader('My Pay & Allowances','Your earnings, allowance payments and outstanding balance'));
   const employee=getCurrentUser();
   if (!employee) {container.appendChild(el('p',{},'No employee record is linked to this login.'));return;}
+  if(canRequestOperatorAllowance(employee))container.appendChild(el('a',{href:'#/operatorAllowances',class:'btn btn-primary'},'Operator allowances & requests'));
   if (isOperatorAccount(employee)) { await renderMyAllowanceCycles(container,employee); return; }
   // No employee picker or URL-supplied identity on the personal portal.
   const loading=el('p',{role:'status'},'Loading your pay records…');container.appendChild(loading);

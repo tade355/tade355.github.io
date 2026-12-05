@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { routeAllowedFor, hasFinanceAccess } from './roleAccess.js';
+import { routeAllowedFor, hasFinanceAccess, canRequestOperatorAllowance } from './roleAccess.js';
+test('only supervisors, explicit HR and Olumide can initiate operator allowance requests',()=>{
+ const route={path:'operatorAllowances',tiers:['Admin','Accounts','Supervisor']};
+ for(const user of [{id:'EMP-26',accessTier:'Admin'},{id:'EMP-27',accessTier:'Accounts'},{id:'SUP',accessTier:'Supervisor'}]){
+  assert.equal(canRequestOperatorAllowance({...user,status:'Active'}),true);assert.equal(routeAllowedFor({...user,status:'Active'},route),true);
+ }
+ for(const user of [{id:'OP',accessTier:'Staff',role:'Operator'},{id:'ACCOUNTS',accessTier:'Accounts'},{id:'EMP-28',accessTier:'Admin'},{id:'CLERK',accessTier:'Staff',role:'HR supervisor'}]){
+  assert.equal(canRequestOperatorAllowance({...user,status:'Active'}),false);assert.equal(routeAllowedFor({...user,status:'Active'},route),false);
+ }
+ assert.equal(canRequestOperatorAllowance({id:'EMP-26',accessTier:'Admin',status:'Suspended'}),false);
+});
 const finance = ['dashboard', 'askErp', 'projects', 'sales', 'purchasing', 'accounting', 'fleet'];
 test('field titles and names cannot impersonate executive or accounts permissions', () => {
   for (const accessTier of ['Supervisor', 'Staff']) for (const role of ["Transporter/CEO's Field Driver", 'Accounts assistant', 'Chief Executive Officer', 'Operator']) {

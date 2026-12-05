@@ -1,3 +1,4 @@
+import { isOperatorAccount } from '../operatorPortalData.js';
 import { attachLogisticsFields } from '../logisticsForm.js';
 import { requestCategoryLabel } from '../requestCostClassification.js';
 import { loadSignatureStates, signatureSummary, decideSignature, canEditRequestBeforeApproval } from '../fundSignatures.js';
@@ -20,7 +21,7 @@ import { findDuplicateRequests, requestTotal } from '../requestDuplicates.js';
 import { canDecideFundRequests, canDecideLeave } from '../access.js';
 
 function costHeadOptions() {
-  return [{ value: '', label: '— Select request category —' }, ...EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c === 'Administration' ? 'Admin / office' : c === 'Maintenance' ? 'Bulldozer maintenance' : c }))];
+  return [{ value: '', label: '— Select request category —' }, ...EXPENSE_CATEGORIES.filter(c=>c!=='Salary and Allowance'||!isOperatorAccount(store.find('employees',getCurrentUserId()))).map((c) => ({ value: c, label: c === 'Administration' ? 'Admin / office' : c === 'Maintenance' ? 'Bulldozer maintenance' : c }))];
 }
 
 function projectOptions() {

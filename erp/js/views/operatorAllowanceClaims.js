@@ -1,3 +1,6 @@
+import { getCurrentUser } from '../session.js';
+import { canRequestOperatorAllowance } from '../roleAccess.js';
+import { sectionHeader } from '../ui.js';
 import { supabase } from '../supabaseClient.js';
 import { el, formatDate, formatCurrency } from '../utils.js';
 import { statCard, renderTable } from '../ui.js';
@@ -5,13 +8,13 @@ import { allowanceClaimBlock, allowanceClaimStatus, allowanceLedgerRows } from '
 
 const cardStyle='padding:20px;margin:16px 0;border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere';
 async function rpc(name,args){try{return await supabase.rpc(name,args);}catch(error){return {data:null,error};}}
-export async function renderMyAllowanceCycles(container,employee) {
-  const host=el('section',{'aria-label':'My operator allowance'});container.appendChild(host);
+export async function renderMyAllowanceCycles(container,employee,{requestFor=false}={}) {
+  const host=el('section',{'aria-label':requestFor?'Operator allowance request':'My operator allowance'});container.appendChild(host);
   let current=null,sequence=0,token=crypto.randomUUID();
   let beneficiary=null;
   async function load(end=null,notice='') {
     const seq=++sequence;host.replaceChildren(el('p',{role:'status'},'Loading your allowance…'));
-    const result=await rpc('erp_my_allowance_cycles',{p_end:end});
+    const result=await rpc(requestFor?'erp_operator_allowance_request_preview':'erp_my_allowance_cycles',requestFor?{p_employee:employee.id,p_end:end}:{p_end:end});
     if(seq!==sequence)return;
     if(result.error||!result.data||result.data.employeeId!==employee.id){
       const setup=result.error?.code==='PGRST202';
@@ -34,8 +37,9 @@ export async function renderMyAllowanceCycles(container,employee) {
       statCard({label:'Earned this cycle',value:formatCurrency(state.cycleEarned)}),
       statCard({label:'Payments this cycle',value:formatCurrency(state.cyclePaid)}),
       statCard({label:'Total allowance outstanding',value:formatCurrency(state.outstanding)}),
-      statCard({label:'Available for a new request',value:formatCurrency(state.claimable),tone:'good'})]));
+      statCard({label:requestFor?'Available for a new request':'Not yet requested',value:formatCurrency(state.claimable),tone:'good'})]));
     host.appendChild(el('p',{class:'section-subtitle'},'Earlier unpaid claims stay as B/F and are excluded from a new request. Trekking, maintenance, repair testing and idling earn no allowance. Work not yet covered by approved payroll is an estimate for approval. A request does not mean payment.'));
+    if(requestFor&&state.canRequest===true){
     const block=allowanceClaimBlock(state);
     const request=el('button',{type:'button',class:'btn btn-primary'},'Request outstanding allowance');request.disabled=!!block;
     const preview=el('div');
@@ -51,7 +55,7 @@ export async function renderMyAllowanceCycles(container,employee) {
       const confirm=el('button',{type:'submit',class:'btn btn-primary'},'Submit '+formatCurrency(state.claimable)+' request');
       const cancel=el('button',{type:'button',class:'btn btn-ghost',onClick:()=>{preview.replaceChildren();request.disabled=false;}},'Cancel');
       const message=el('p',{role:'status'});
-      form.append(el('strong',{},'Review your payment details'),el('p',{},'The amount and period are calculated automatically. Confirm your bank details; Accounts will verify them before payment.'),
+      form.append(el('strong',{},'Review operator payment details'),el('p',{},'The amount and period are calculated automatically. Confirm the operator’s bank details; Accounts will verify them before payment.'),
         el('label',{class:'field'},['Account name',name]),el('label',{class:'field'},['10-digit account number',account]),el('label',{class:'field'},['Bank',bank]),
         el('div',{class:'filter-bar'},[confirm,cancel]),message);
       preview.replaceChildren(form);name.focus();
@@ -61,13 +65,14 @@ export async function renderMyAllowanceCycles(container,employee) {
         confirm.disabled=true;cancel.disabled=true;endInput.disabled=true;refresh.disabled=true;
         message.textContent='Submitting…';
         beneficiary={name:name.value.trim(),number:account.value.trim(),bank:bank.value.trim()};
-        const saved=await rpc('submit_my_allowance_claim',{p_end:state.through,p_version:state.version,p_token:token,
+        const saved=await rpc('submit_operator_allowance_claim',{p_employee:employee.id,p_end:state.through,p_version:state.version,p_token:token,
           p_account_name:beneficiary.name,p_account_number:beneficiary.number,p_bank_name:beneficiary.bank});
         if(saved.error){busy=false;message.textContent='Submission not confirmed. '+(saved.error.message||'Check your connection and retry; the same submission token prevents a duplicate.');confirm.disabled=false;cancel.disabled=false;endInput.disabled=false;refresh.disabled=false;return;}
         await load(null,saved.data.requestId+' submitted for '+formatCurrency(saved.data.amount)+'. Your next cycle has started; this unpaid claim is carried forward.');
       });
     });
-    const claims=el('div');host.append(el('h3',{},'My submitted claims'),claims);
+    }else{host.appendChild(el('p',{class:'section-subtitle'},'View only. Your supervisor, HR or Olumide can submit an allowance request for you.'));}
+    const claims=el('div');host.append(el('h3',{},requestFor?'Requests for '+employee.name:'Allowance requests for me'),claims);
     renderTable(claims,{columns:[{key:'requestId',label:'Request'},{key:'from',label:'From',render:r=>formatDate(r.from)},
       {key:'to',label:'Through',render:r=>formatDate(r.to)},{key:'amount',label:'Requested',render:r=>formatCurrency(r.amount)},
       {key:'paid',label:'Paid',render:r=>formatCurrency(r.paid)},{key:'status',label:'Status',wrap:true,render:allowanceClaimStatus}],
@@ -117,4 +122,19 @@ export async function renderAllowanceClaimReview(container){
       }
     }
   }
+}
+
+
+export async function renderOperatorAllowanceRequests(container){
+  container.replaceChildren(sectionHeader('Operator Allowances','Review an operator’s balance and submit the unrequested allowance. Earlier unpaid claims remain B/F.'));
+  if(!canRequestOperatorAllowance(getCurrentUser())){container.appendChild(el('p',{role:'alert'},'Only supervisors, HR and Olumide can request operator allowances.'));return;}
+  const status=el('p',{role:'status'},'Loading operators…');container.appendChild(status);
+  const result=await rpc('erp_allowance_request_operators');
+  if(result.error){status.textContent='Allowance requests need the updated database setup. Contact your administrator.';return;}
+  const operators=result.data||[];status.textContent=operators.length?'Choose an operator. Supervisors see only operators in their permitted projects.':'No eligible operators are assigned to your projects. Ask HR to check assignments.';
+  const project=el('select',{'aria-label':'Operator project'},[el('option',{value:''},'All my permitted projects'),...[...new Set(operators.map(e=>e.project||''))].sort().map(p=>el('option',{value:p},p||'Unassigned'))]);
+  const selector=el('select',{'aria-label':'Operator'});const body=el('div');
+  function options(){selector.replaceChildren(el('option',{value:''},'Select operator'),...operators.filter(e=>!project.value||e.project===project.value).map(e=>el('option',{value:e.id},e.name+' · '+(e.project||'Unassigned'))));body.replaceChildren();}
+  project.addEventListener('change',options);selector.addEventListener('change',()=>{body.replaceChildren();const employee=operators.find(e=>e.id===selector.value);if(employee)renderMyAllowanceCycles(body,employee,{requestFor:true});});
+  options();container.append(el('div',{class:'filter-bar'},[el('label',{class:'field'},['Project',project]),el('label',{class:'field'},['Operator',selector])]),body);
 }

@@ -1,3 +1,7 @@
+export function canRequestOperatorAllowance(user) {
+  return !!user && user.status==='Active' && (['EMP-26','EMP-27'].includes(user.id)||user.accessTier==='Supervisor');
+}
+
 // Access is assigned on the employee record. Names and descriptive job titles
 // must never grant privileges (for example, "CEO's Field Driver" is not CEO).
 export function hasFinanceAccess(user) {
@@ -6,6 +10,7 @@ export function hasFinanceAccess(user) {
 
 export function routeAllowedFor(user, route) {
   if (!user || user.status !== 'Active' || !route) return false;
+  if(route.path==='operatorAllowances')return canRequestOperatorAllowance(user);
   if (['dataImport', 'pasteEntry', 'backup', 'staffActivity'].includes(route.path)) return user.id === 'EMP-26';
   if (route.path === 'hr') return user.accessTier === 'Admin' || user.id === 'EMP-27';
   if (['dashboard', 'askErp', 'projects', 'sales', 'purchasing', 'accounting', 'fleet'].includes(route.path)) return hasFinanceAccess(user);

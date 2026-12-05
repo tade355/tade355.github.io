@@ -94,5 +94,38 @@ await assert.rejects(db.exec(`insert into fund_requests(id,operator_allowance_cl
 await db.exec(`insert into fund_requests(id,date,project,submitted_by,cost_head,status,description) values('LEGACY',current_date,'Site','ADMIN','Salary and Allowance','Pending','Operators allowance');`);
 await actor(2);s=await preview();assert.equal(s.legacyRequestReview,true);
 await assert.rejects(submit(s,'00000000-0000-0000-0001-000000000009'),/Accounts must review/);
+// Revised authority: only scoped supervisors, explicit HR and Olumide initiate.
+await db.exec(`reset role;alter table employees add column can_manage_all_projects boolean default false;
+insert into employees(id,name,auth_user_id,status,role,access_tier,assigned_project) values
+('SUP','Supervisor','00000000-0000-0000-0000-000000000005','Active','Site Supervisor','Supervisor','Site'),
+('SUP-OTHER','Other supervisor','00000000-0000-0000-0000-000000000006','Active','Site Supervisor','Supervisor','Other Site'),
+('EMP-27','HR','00000000-0000-0000-0000-000000000007','Active','HR','Accounts',null);
+insert into employees(id,name,auth_user_id,status,role,access_tier,assigned_project,assigned_dozer,day_rate) values
+('FRESH','New Operator','00000000-0000-0000-0000-000000000008','Active','Operator','Staff','Site','EMG-004',30000);
+insert into operations values('FRESHWORK','FRESH',current_date-1,'EMG-004',8,'Phase 1','Office');
+update fund_requests set status='Rejected' where id='LEGACY';`);
+const rolesSql=fs.readFileSync(new URL('../erp/supabase/20261205_allowance_requester_roles.sql',import.meta.url),'utf8');await db.exec(rolesSql);await db.exec(rolesSql);
+// Previously valid A/B signatures still authorize payment after the metadata update.
+await actor(3);await db.query(`select record_signed_fund_request_payment($1,20000,current_date,'Final test transfer',$2)`,[second.requestId,'00000000-0000-0000-0002-000000000003']);
+await actor(8);s=await preview();assert.equal(s.employeeId,'FRESH');
+await assert.rejects(submit(s,'00000000-0000-0000-0001-000000000100'),/permission denied/);
+await assert.rejects(db.query(`select erp_operator_allowance_request_preview('FRESH',null)`),/Only supervisors/);
+await assert.rejects(db.query(`select erp_allowance_request_operators()`),/Only supervisors/);
+async function managedPreview(){return (await db.query(`select erp_operator_allowance_request_preview('FRESH',null) s`)).rows[0].s;}
+async function managedSubmit(state,token){return (await db.query(`select submit_operator_allowance_claim('FRESH',$1,$2,$3,'New Operator','0000000000','Test bank') s`,[state.through,state.version,token])).rows[0].s;}
+for(const n of [3,4,6]){await actor(n);await assert.rejects(managedPreview(),/Only supervisors/);}
+await actor(5);const targets=(await db.query('select erp_allowance_request_operators() s')).rows[0].s;assert.ok(targets.some(e=>e.id==='FRESH'));assert.ok(targets.every(e=>e.project==='Site'));
+s=await managedPreview();assert.equal(s.canRequest,true);const managed=await managedSubmit(s,'00000000-0000-0000-0001-000000000101');assert.equal(managed.amount,30000);
+assert.equal((await managedSubmit(s,'00000000-0000-0000-0001-000000000101')).alreadySubmitted,true);
+await db.exec('reset role');const parent=(await db.query('select submitted_by,concerned_staff from fund_requests where id=$1',[managed.requestId])).rows[0];assert.equal(parent.submitted_by,'SUP');assert.deepEqual(parent.concerned_staff,['FRESH']);
+assert.equal((await db.query(`select requested_by from operator_allowance_claims where request_id=$1`,[managed.requestId])).rows[0].requested_by,'SUP');
+await actor(8);s=await preview();assert.equal(s.claimable,0);assert.equal(s.broughtForward,30000);
+// Existing general request forms cannot bypass the operator view-only rule.
+await db.exec(`reset role;grant insert on fund_requests to authenticated;`);await actor(8);
+await assert.rejects(db.query(`insert into fund_requests(id,date,submitted_by,cost_head,status,description) values('BYPASS',current_date,'FRESH','Salary and Allowance','Pending','My allowance')`),/Operators can view/);
+await actor(7);assert.equal((await managedPreview()).employeeId,'FRESH');
+await db.exec(`reset role;select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000026',false);set role authenticated;`);
+assert.equal((await managedPreview()).employeeId,'FRESH');
+console.log('Requester authority passed: operators view only; own-project supervisors, HR and Olumide request; Accounts and cross-project callers denied; creator and beneficiary separated.');
 console.log('Allowance claims: self-only access, retries, reservations, carry-forward, changed previews, payment caps, exclusions and opening checkpoints passed.');
 }finally{await db.close();}

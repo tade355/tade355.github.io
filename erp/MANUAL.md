@@ -939,7 +939,7 @@ Worth knowing about, so nothing here surprises you:
 
 Operators land on **My Pay & Allowances**. This shows only their own allowance statement, earlier unpaid claims (B/F), cycle earnings/payments and the unrequested balance. Company work estimates exclude trekking, maintenance, repair testing and idling. Approved allowance records and evidenced opening balances stay authoritative.
 
-**Request outstanding allowance** opens a short review of the calculated amount, period and beneficiary details. Choose a completed day (yesterday or earlier, Nigeria time), confirm the bank details and submit. The server recalculates, reserves the unrequested amount and creates one Pending fund request under Salary and Allowance. The next cycle starts the following day. Earlier unpaid claims remain B/F without another request or another expense. A claim never means approval or payment.
+Supervisors, HR and Olumide use **Operator Allowances**. **Request outstanding allowance** opens a short review of the calculated amount, period and beneficiary details. Choose a completed day (yesterday or earlier, Nigeria time), confirm the bank details and submit. The server recalculates, reserves the unrequested amount and creates one Pending fund request under Salary and Allowance. The next cycle starts the following day. Earlier unpaid claims remain B/F without another request or another expense. A claim never means approval or payment.
 
 Example: 50,000 previously requested but unpaid plus 30,000 new earnings gives 80,000 outstanding, with only 30,000 available to request. Payments reduce both the balance and the unpaid claim. Payments update through today even when earnings stop at yesterday. Repeated clicks, retries, changed previews and already claimed periods are checked by the database.
 
@@ -948,3 +948,12 @@ COO/CEO use the existing A/B approval process. Accounts records completed paymen
 Missing rates, overlapping approved periods, changed balances below earlier claims and unresolved/unallocated legacy allowance requests require Accounts review. No guessed balancing adjustment is made. Admin/Accounts may release a wholly unpaid rejected claim with a reason under **Accounting & Expenses / Request Payments / Operator allowance claim corrections** (also available in HR / Operator Allowance). History stays intact and the released request can never be reopened or paid. Corrected amounts can be claimed in the next completed cycle. Part-approved unpaid remainders stay reserved pending management review.
 
 Setup: run the whole `supabase/20261205_operator_allowance_claims.sql` file manually in Supabase SQL Editor after the existing A/B signature/payment setup. It includes the opening-record columns, enables RLS on both new tables and changes no historical earnings, payments or balances. Until installed the operator page shows setup pending and cannot submit claims. Financial and operational access boundaries are preserved.
+
+
+### Corrected allowance request authority
+
+Operators use **My Pay & Allowances** for their own balance, payments, claim status and printable statement. They cannot initiate allowance claims. The self-submission RPC is revoked, and the general request form also prevents operators from submitting Salary and Allowance requests.
+
+Supervisors, the designated HR account and Olumide use **People / Operator Allowances**. Select the project/operator, review the server-calculated balance and request the unclaimed amount. Supervisors are limited to their assigned project unless explicitly granted all-project management; HR and Olumide can select across projects. The request records the actual initiator under Submitted By and the operator under Concerned Staff. Existing cycles, duplicate protection, unpaid B/F and A/B approvals/payments continue unchanged. Ordinary Accounts access does not grant claim-initiation permission.
+
+Run `supabase/20261205_allowance_requester_roles.sql` after the initial allowance-cycle migration, or run the supplied combined Enable_Operator_Allowance_Cycles.sql setup. The corrected frontend hides operator submission immediately; database enforcement requires this migration. No historical earnings, payments or balances are changed.
