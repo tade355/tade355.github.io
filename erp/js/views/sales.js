@@ -1,3 +1,4 @@
+import { requireFinanceAccess } from './financeGuard.js';
 import { selectableProjects } from '../selectionOptions.js';
 import { store } from '../store.js';
 import { renderWorkOrderInvoices } from './workOrderInvoices.js';
@@ -256,6 +257,7 @@ function openPaymentsModal(invoice, onSaved) {
 }
 
 export function renderSales(container) {
+  if (!requireFinanceAccess(container)) return;
   container.innerHTML = '';
 
   let tab = 'invoices';

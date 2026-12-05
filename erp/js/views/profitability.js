@@ -1,3 +1,4 @@
+import { requireFinanceAccess } from './financeGuard.js';
 import { additionalOperatingCosts } from '../additionalOperatingCosts.js';
 import { todayISOString } from '../dateUtils.js';
 import { buildLogisticsRegister } from '../logisticsRegister.js';
@@ -492,6 +493,7 @@ function renderGroupedTable(body, groupBy, from, to, project) {
 }
 
 export function renderProfitability(container) {
+  if (!requireFinanceAccess(container)) return;
   container.innerHTML = '';
 
   container.appendChild(sectionHeader('Operation Profitability', 'Revenue per hectare vs. dozer, diesel, and logistics cost, by project and period'));

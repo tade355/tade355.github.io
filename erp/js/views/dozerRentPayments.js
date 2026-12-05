@@ -1,3 +1,4 @@
+import { requireFinanceAccess } from './financeGuard.js';
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatCurrency, formatDate, el, dateInRange, ico } from '../utils.js';
@@ -467,6 +468,7 @@ export function ownerSettlementBalances() {
 }
 
 export function renderDozerRentPayments(container) {
+  if (!requireFinanceAccess(container)) return;
   container.innerHTML = '';
 
   function refresh() {

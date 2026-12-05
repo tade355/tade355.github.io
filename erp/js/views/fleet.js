@@ -1,3 +1,4 @@
+import { requireFinanceAccess } from './financeGuard.js';
 import { openMaintenanceCostReport, maintenanceCostContext } from '../maintenanceCostReportUi.js';
 import { buildMaintenanceCostReport } from '../maintenanceCostReport.js';
 import { renderMaintenanceJobs } from '../maintenanceJobsUi.js';
@@ -236,6 +237,7 @@ function maintenanceFields() {
 function openMaintenanceExpenseReport() { openMaintenanceCostReport(); }
 
 export function renderFleet(container) {
+  if (!requireFinanceAccess(container)) return;
   container.innerHTML = '';
 
   let tab = 'roster';

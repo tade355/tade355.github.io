@@ -1,3 +1,5 @@
+import { getCurrentUser } from '../session.js';
+import { hasFinanceAccess } from '../roleAccess.js';
 import { el } from '../utils.js';
 import { sectionHeader } from '../ui.js';
 import { renderDieselManagement } from './dieselManagement.js';
@@ -8,6 +10,10 @@ import { renderProjectItems } from './projectItems.js';
 
 export function renderResourceManagement(container) {
   container.innerHTML = '';
+  if (!hasFinanceAccess(getCurrentUser())) {
+    renderDieselManagement(container);
+    return;
+  }
 
   let tab = 'diesel';
 

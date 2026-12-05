@@ -77,6 +77,7 @@ function startServer() {
       if (url.pathname.startsWith('/auth/v1/')) return json(200, {});
       if (url.pathname.startsWith('/rest/v1/rpc/')) {
         const name = url.pathname.split('/').pop();
+        if (name === 'erp_field_reference_data') return json(200, null);
         if (name === 'next_record_id') return json(200, 'NEW-1');
         return json(404, { code: 'PGRST202', message: 'Could not find the function public.' + name });
       }

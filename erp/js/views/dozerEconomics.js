@@ -1,3 +1,4 @@
+import { requireFinanceAccess } from './financeGuard.js';
 import { createDozerCostLookup } from '../dashboardBasis.js';
 import { buildMaintenanceCostReport } from '../maintenanceCostReport.js';
 import { openMaintenanceCostReport, maintenanceCostContext } from '../maintenanceCostReportUi.js';
@@ -123,6 +124,7 @@ function renderInternalLedger(container) {
 }
 
 export function renderDozerEconomics(container) {
+  if (!requireFinanceAccess(container)) return;
   container.innerHTML = '';
 
   const isAdmin = getCurrentTier() === 'Admin';

@@ -1,3 +1,4 @@
+import { requireFinanceAccess } from './financeGuard.js';
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatCurrency, formatDate, el, dateInRange, ico } from '../utils.js';
@@ -108,6 +109,7 @@ export function stationStatement(station, from, to) {
 }
 
 export function renderFuelCredit(container) {
+  if (!requireFinanceAccess(container)) return;
   container.innerHTML = '';
 
   const actionSlot = el('div');

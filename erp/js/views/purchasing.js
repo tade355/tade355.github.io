@@ -1,3 +1,4 @@
+import { requireFinanceAccess } from './financeGuard.js';
 import { renderPriceGlossary } from '../priceGlossaryUi.js';
 import { getCurrentTier } from '../session.js';
 import { selectableMachines } from '../selectionOptions.js';
@@ -63,6 +64,7 @@ async function applyInventoryStockChange(record, payload) {
 }
 
 export function renderPurchasing(container) {
+  if (!requireFinanceAccess(container)) return;
   container.innerHTML = '';
 
   let tab = 'orders';
