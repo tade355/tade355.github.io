@@ -188,8 +188,8 @@ begin
  insert into fund_requests(id,date,project,submitted_by,concerned_staff,description,cost_head,status,operator_allowance_claim_id)
  values(rid,(now() at time zone 'Africa/Lagos')::date,nullif(e.assigned_project,''),e.id,array[e.id],
  'Operator allowance claim: '||e.name||' | '||(state->>'cycleStart')||' to '||p_end||'. Earlier claims unpaid B/F: '||(state->>'broughtForward')||'; total outstanding: '||(state->>'outstanding')||'. B/F is excluded from this request. Work estimates require approval.','Salary and Allowance','Pending',p_token);
- insert into fund_request_items(fund_request_id,description,amount,account_name,account_number,bank_name,sort_order)
- values(rid,'Outstanding unrequested operator allowance through '||p_end,amount,btrim(p_account_name),p_account_number,btrim(p_bank_name),0);
+ insert into fund_request_items(fund_request_id,description,amount,quantity,unit,rate,account_name,account_number,bank_name,sort_order)
+ values(rid,'Outstanding unrequested operator allowance through '||p_end,amount,1,'Claim',amount,btrim(p_account_name),p_account_number,btrim(p_bank_name),0);
  insert into operator_allowance_claims(id,employee_id,request_id,period_start,period_end,amount,snapshot)
  values(p_token,e.id,rid,(state->>'cycleStart')::date,p_end,amount,state);
  return jsonb_build_object('requestId',rid,'amount',amount,'alreadySubmitted',false);

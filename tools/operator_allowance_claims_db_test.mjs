@@ -15,7 +15,7 @@ create table operations(id text primary key,operator_id text,date date,equipment
 create table dozer_payroll_runs(id text primary key,period_start date,period_end date,status text);
 create table dozer_payroll_lines(id uuid primary key default gen_random_uuid(),dozer_payroll_run_id text,employee_id text,days_worked numeric default 0,day_rate numeric default 0,overtime_hours numeric default 0,overtime_rate numeric default 10000,business_earnings numeric default 0,deductions numeric default 0,amount_paid numeric default 0,equipment text);
 create table fund_requests(id text primary key,date date,project text,submitted_by text,concerned_staff text[],description text,cost_head text,status text,paid_amount numeric,paid_at date,approved_amount numeric,approval_note text,remainder_decision text,approved_by text,payment_reference text,updated_at timestamptz);
-create table fund_request_items(id uuid primary key default gen_random_uuid(),fund_request_id text,description text,amount numeric,account_name text,account_number text,bank_name text,sort_order int);
+create table fund_request_items(id uuid primary key default gen_random_uuid(),fund_request_id text,description text,amount numeric,account_name text,account_number text,bank_name text,sort_order int,quantity numeric default 1,unit text,rate numeric default 0);
 create table fund_request_payments(id text primary key,request_id text,date date,amount numeric);
 create table expenses(id text primary key,date date,category text,payee text,amount numeric,fund_request_id text);
 create table erp_schema_migrations(version text primary key);
