@@ -82,3 +82,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 
 - `20261205_shared_machine_repairs.sql` — shared fault response history, secure operator views and repair-job links. Run manually; ordinary reporting and current replies work before setup. Daily Active status never closes repair cases.
 - `20261205_allowance_opening_records.sql` — explicit opening balances and source references for allowance lines; preserves personal-pay privacy. Run before marking historical opening balances.
+
+- `20261205_operator_allowance_claims.sql` — self-only operator allowance cycles, immutable requests, unpaid B/F reservations, signed-payment integration and Accounts correction review. Apply manually after the existing A/B approval/payment setup; no historical balances are changed.

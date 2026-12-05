@@ -1,3 +1,4 @@
+import { renderAllowanceClaimReview } from './operatorAllowanceClaims.js';
 import { selectableProjects, selectableEmployees } from '../selectionOptions.js';
 import { employmentCategory } from '../employmentCategory.js';
 import { store } from '../store.js';
@@ -200,6 +201,7 @@ export function renderHR(container) {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
     renderDozerPayroll(body);
+    renderAllowanceClaimReview(body);
   }
 
   function renderEmployeesTab() {

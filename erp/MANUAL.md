@@ -933,3 +933,18 @@ Worth knowing about, so nothing here surprises you:
 ---
 
 *This manual reflects the app as of the current build. If a screen looks different from what's described here, the app has likely gained a new feature since this was written — ask an Admin, or check with whoever maintains the ERP, to get this document updated.*
+
+
+### Operator allowance requests and rolling cycles
+
+Operators land on **My Pay & Allowances**. This shows only their own allowance statement, earlier unpaid claims (B/F), cycle earnings/payments and the unrequested balance. Company work estimates exclude trekking, maintenance, repair testing and idling. Approved allowance records and evidenced opening balances stay authoritative.
+
+**Request outstanding allowance** opens a short review of the calculated amount, period and beneficiary details. Choose a completed day (yesterday or earlier, Nigeria time), confirm the bank details and submit. The server recalculates, reserves the unrequested amount and creates one Pending fund request under Salary and Allowance. The next cycle starts the following day. Earlier unpaid claims remain B/F without another request or another expense. A claim never means approval or payment.
+
+Example: 50,000 previously requested but unpaid plus 30,000 new earnings gives 80,000 outstanding, with only 30,000 available to request. Payments reduce both the balance and the unpaid claim. Payments update through today even when earnings stop at yesterday. Repeated clicks, retries, changed previews and already claimed periods are checked by the database.
+
+COO/CEO use the existing A/B approval process. Accounts records completed payment against the existing fund request. Do not record the same transfer again as Payroll Amount Paid or an unrelated expense. Claimed payroll periods are protected against that second payment route. Explicitly linked expense receipts are excluded from duplicate credits/cash reporting. Finance allowance statements also read claim payments.
+
+Missing rates, overlapping approved periods, changed balances below earlier claims and unresolved/unallocated legacy allowance requests require Accounts review. No guessed balancing adjustment is made. Admin/Accounts may release a wholly unpaid rejected claim with a reason under **Accounting & Expenses / Request Payments / Operator allowance claim corrections** (also available in HR / Operator Allowance). History stays intact and the released request can never be reopened or paid. Corrected amounts can be claimed in the next completed cycle. Part-approved unpaid remainders stay reserved pending management review.
+
+Setup: run the whole `supabase/20261205_operator_allowance_claims.sql` file manually in Supabase SQL Editor after the existing A/B signature/payment setup. It includes the opening-record columns, enables RLS on both new tables and changes no historical earnings, payments or balances. Until installed the operator page shows setup pending and cannot submit claims. Financial and operational access boundaries are preserved.

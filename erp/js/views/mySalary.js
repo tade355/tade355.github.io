@@ -1,3 +1,5 @@
+import { isOperatorAccount } from '../operatorPortalData.js';
+import { renderMyAllowanceCycles } from './operatorAllowanceClaims.js';
 import { formatCurrency, formatDate, el, ico } from '../utils.js';
 import { sectionHeader, statCard, renderTable } from '../ui.js';
 import { getCurrentUser } from '../session.js';
@@ -12,6 +14,7 @@ export async function renderMySalary(container) {
   container.appendChild(sectionHeader('My Pay & Allowances','Your earnings, allowance payments and outstanding balance'));
   const employee=getCurrentUser();
   if (!employee) {container.appendChild(el('p',{},'No employee record is linked to this login.'));return;}
+  if (isOperatorAccount(employee)) { await renderMyAllowanceCycles(container,employee); return; }
   // No employee picker or URL-supplied identity on the personal portal.
   const loading=el('p',{role:'status'},'Loading your pay records…');container.appendChild(loading);
   const {data:ctx,error}=await supabase.rpc('erp_personal_pay');

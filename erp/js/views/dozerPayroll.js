@@ -1,3 +1,4 @@
+import { operatorClaimPayments, isClaimLinkedExpense } from '../allowanceClaims.js';
 import { allowanceOpening } from '../allowanceOpening.js';
 import { createDozerCostLookup } from '../dashboardBasis.js';
 import { isOperatorAllowanceWork } from '../rules.js';
@@ -148,16 +149,19 @@ export function liveBalanceOwed(employeeId) {
 
   const lastCovered = lastCoveredDateFor(employeeId);
   const gapOps = store.get('operations').filter((o) => o.operatorId === employeeId
-    && ALLOWANCE_EQUIPMENT.has(o.equipment) && (!lastCovered || o.date > lastCovered));
-  const liveTopUpEarned = operatorAllowanceForRows(gapOps);
+    && payableEquipmentNames().has(o.equipment) && (!lastCovered || o.date > lastCovered));
+  const liveTopUpEarned = operatorAllowanceForRows(gapOps,payableEquipmentNames());
 
   const opening = allowanceOpening(store.get('dozerPayrollRuns'), employeeId);
+  const claimContext={fundRequests:store.get('fundRequests'),fundRequestPayments:store.get('fundRequestPayments')};
+  const claimPaid=operatorClaimPayments(claimContext,employeeId).filter(p=>!opening||p.date>opening.date).reduce((sum,p)=>sum+p.amount,0);
   const expensePaid = store.get('expenses')
+    .filter(e=>!isClaimLinkedExpense(claimContext,e))
     .filter(e => !opening || e.date > opening.date)
     .filter((e) => isOwnedOperatorAllowancePaymentFor(employeeId, e.payee, e.category))
     .reduce((sum, e) => sum + e.amount, 0);
 
-  return recorded + liveTopUpEarned - expensePaid;
+  return recorded + liveTopUpEarned - expensePaid - claimPaid;
 }
 
 function buildLineRow(line, onChange, getPeriod, getOvertimeRate, getRunContext) {
