@@ -30,6 +30,7 @@ const dateOf = value => {
   return Number.isNaN(parsed.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', {timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).format(parsed);
 };
 const daysBetween = (a, b) => Math.max(0, Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000));
+export const machineRecordDate = dateOf;
 const down = status => ['Breakdown', 'Under Maintenance', 'Down'].includes(status);
 
 export const safeOperationPhoto = attachment => /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(attachment?.dataUrl||'') ? attachment.dataUrl : '';
@@ -85,30 +86,43 @@ export function buildMachineHandover(ctx, { date, projects, project = '', today 
       && dateOf(i.created_at) <= date && i.status !== 'Resolved');
     const visibleJobs = jobs.filter(j => dateOf(stamp(j)) <= date);
     const visibleIssues = issues.filter(i => dateOf(i.updated_at || i.created_at) <= date);
-    const issueDetails = visibleIssues.map(i => i.description).filter(Boolean);
-    const fault = handover.fault || visibleJobs.map(j => readHandover(j.description).fault).filter(Boolean).join('; ') || issueDetails.join('; ');
-    const status = latest ? down(latest.status) ? 'Under maintenance' : ['Idle','Not Active'].includes(latest.status) ? 'Idle' : 'Available' : 'Unconfirmed';
+    const person = id => (ctx.employees || []).find(e => e.id === id)?.name || '';
+    const reporterLabel = issue => {
+      const reporter=(ctx.employees||[]).find(e=>e.id===issue.reported_by);
+      return `${reporter && /operator/i.test(reporter.role||'')?'Operator report':'Reported issue'}${reporter?' — '+reporter.name:''}`;
+    };
+    const currentIssues=visibleIssues.filter(i=>dateOf(i.created_at)===date);
+    const issueDetails = currentIssues.map(i => `${i.safety_risk?'SAFETY RISK · ':''}${i.priority==='Urgent'?'URGENT · ':''}${reporterLabel(i)}: ${i.description}`).filter(Boolean);
+    // A prior job remains in history until explicitly resolved; it must never
+    // fill a blank current fault field or contradict today's confirmed status.
+    const fault = fresh ? handover.fault || (down(latest.status)?visibleJobs.filter(j=>j.date===date).map(j=>readHandover(j.description).fault).filter(Boolean).join('; '):'') : '';
+    const earlierUnresolved=[
+      ...visibleJobs.filter(j=>j.date<date).map(j=>({id:j.id,date:j.date,source:'Maintenance job',description:readHandover(j.description).fault,status:j.status})),
+      ...visibleIssues.filter(i=>dateOf(i.created_at)<date).map(i=>({id:i.id,date:dateOf(i.created_at),source:reporterLabel(i),description:i.description,status:i.status})),
+      ...(!fresh && handover.fault?[{date:latest.date,source:'Previous machine status',description:handover.fault,status:'Needs verification'}]:[]),
+    ];
+    const lastKnownStatus = latest ? down(latest.status) ? 'Under maintenance' : ['Idle','Not Active'].includes(latest.status) ? 'Idle' : 'Available' : 'Unconfirmed';
+    const status = fresh ? lastKnownStatus : 'Unconfirmed';
     let downDays = null;
-    if (latest && down(latest.status)) {
+    if (fresh && down(latest.status)) {
       const prior = evidence.filter(r => r.project === site);
       const lastClear = prior.find(r => !down(r.status));
       const consecutive = prior.filter(r => down(r.status) && (!lastClear || r.date > lastClear.date));
       const since = consecutive.map(r => r.date).sort()[0] || latest.date;
       downDays = daysBetween(since, date) + 1;
     }
-    const person = id => (ctx.employees || []).find(e => e.id === id)?.name || '';
-    const responsible = handover.responsible || visibleJobs.map(j => person(j.performedBy) || j.vendorName || j.contractorName).filter(Boolean).join('; ');
+    const responsible = fresh ? handover.responsible || visibleJobs.filter(j=>j.date===date).map(j => person(j.performedBy) || j.vendorName || j.contractorName).filter(Boolean).join('; ') : '';
     rows.push({ equipment: machine.name, project: site, operator: person(work[0]?.operatorId) || 'Not recorded',
-      status, working: worked, fresh, lastReport: latest?.date || '', reporter: person(latest?.reporter), downDays,
-      fault: fault || (fresh && status === 'Available' ? 'No fault reported' : 'No fault details submitted'),
-      progress: handover.progress || (status === 'Under maintenance' ? 'Update required' : '—'),
+      status, lastKnownStatus, working: worked, fresh, lastReport: latest?.date || '', reporter: person(latest?.reporter), downDays,
+      fault: fault || (fresh && status === 'Available' ? 'No fault reported today' : fresh ? 'No current fault details submitted' : 'Current fault not confirmed — update required'),
+      progress: fresh ? handover.progress || (status === 'Under maintenance' ? 'Update required' : '—') : 'Current repair progress needs verification',
       workDone: fresh ? handover.workDone || visibleJobs.filter(j=>dateOf(stamp(j))===date).map(j=>j.workDone).filter(Boolean).join('; ') || 'Not recorded' : 'No update submitted today',
-      blocker: handover.blocker || (status === 'Under maintenance' ? 'Not recorded — follow up' : '—'),
-      nextAction: handover.nextAction || (status === 'Under maintenance' ? 'Confirm repair plan and responsible person' : !fresh ? 'Submit today’s machine status' : 'Confirm next day’s deployment'),
-      responsible: responsible || 'Not assigned', expectedReturn: handover.expectedReturn || 'Not confirmed',
-      deadline: handover.deadline || 'Not set', openIssues: issueDetails,
+      blocker: fresh ? handover.blocker || (status === 'Under maintenance' ? 'Not recorded — follow up' : '—') : 'Not confirmed today',
+      nextAction: fresh ? handover.nextAction || (status === 'Under maintenance' ? 'Confirm repair plan and responsible person' : 'Confirm next day’s deployment') : 'Verify current condition and submit today’s machine status',
+      responsible: responsible || 'Not assigned', expectedReturn: fresh ? handover.expectedReturn || 'Not confirmed' : 'Not confirmed',
+      deadline: fresh ? handover.deadline || 'Not set' : 'Not set', openIssues: issueDetails,
       operationsReports: operationsSource.reports, operationsReviewed,
-      issueResponses: visibleIssues.map(i => i.response).filter(Boolean),
+      issueResponses: currentIssues.map(i => i.response).filter(Boolean), earlierUnresolved,
       source: latest ? `Machine status ${latest.date}${fresh ? '' : ' (carried forward)'}` : 'Fleet assignment; status not submitted',
     });
   }
@@ -121,10 +135,10 @@ export function buildMachineHandover(ctx, { date, projects, project = '', today 
       working: rows.filter(r => r.working).length, idle: rows.filter(r => r.fresh && r.status === 'Idle').length,
       down: rows.filter(r => r.status === 'Under maintenance').length, missing: rows.filter(r => !r.fresh).length,
       pendingOperationsReview: rows.filter(r=>r.operationsReports.length&&!r.operationsReviewed).length },
-    actions: rows.filter(r => r.status === 'Under maintenance' || !r.fresh || r.openIssues.length || (r.operationsReports.length&&!r.operationsReviewed))
-      .map(r => ({ project: r.project, equipment: r.equipment, action: r.operationsReports.length&&!r.operationsReviewed?'Review daily operations remarks/photos and confirm actual machine status. '+r.nextAction:r.nextAction, blocker: r.blocker, responsible: r.responsible, deadline: r.deadline })),
+    actions: rows.filter(r => r.status === 'Under maintenance' || !r.fresh || r.openIssues.length || r.earlierUnresolved.length || (r.operationsReports.length&&!r.operationsReviewed))
+      .map(r => ({ project: r.project, equipment: r.equipment, action: (r.earlierUnresolved.length?'Verify earlier unresolved records in Faults & repairs. ':'')+(r.operationsReports.length&&!r.operationsReviewed?'Review daily operations remarks/photos and confirm actual machine status. ':'')+r.nextAction, blocker: r.blocker, responsible: r.responsible, deadline: r.deadline })),
     warning: [ctx.issuesUnavailable ? 'Dozer Issues could not be loaded. This preview may omit reported faults; refresh before finalising.' : '',
       rows.some(r=>r.operationsReports.length&&!r.operationsReviewed)?'Daily operations remarks/photos await maintenance review. Review them in the daily update and submit confirmed statuses before finalising.':''].filter(Boolean).join(' '),
-    basis: 'Status comes from dated machine reports. Older status and handover details are labelled carried forward; missing updates do not mean a machine is operational. Work is shown from daily operations. Undated or later job changes cannot establish historical repair progress.',
+    basis: 'Current condition requires a status report for the selected date. Without it, condition is Unconfirmed and the last known status is labelled separately. Earlier unresolved jobs and cases require verification; they are not current confirmed faults and are not automatically closed. Work comes from daily operations. Later job changes cannot establish historical repair progress.',
   };
 }

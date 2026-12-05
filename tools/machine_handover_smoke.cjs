@@ -6,7 +6,9 @@ const ROOT=path.resolve(__dirname,'..');const UID='00000000-0000-0000-0000-00000
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const marker='\n--- Maintenance handover ---\n';
 const data={employees:[{id:'EMP-26',name:'Report Tester',role:'Chief Operations Officer',status:'Active',access_tier:'Admin',auth_user_id:UID,is_owner:true},
- {id:'EMP-SUP',name:'Site Supervisor',role:'Site Manager',status:'Active',access_tier:'Supervisor',assigned_project:'Blue Sky Project - Ajue-Ore'}],
+ {id:'EMP-SUP',name:'Site Supervisor',role:'Site Manager',status:'Active',access_tier:'Supervisor',assigned_project:'Blue Sky Project - Ajue-Ore'},
+ {id:'EMP-OP',name:'Test Operator',role:'Operator',status:'Active',access_tier:'Staff',assigned_project:'Blue Sky Project - Ajue-Ore',assigned_dozer:'EMG-004'},
+ {id:'EMP-8',name:'Maintenance manager',role:'Mechanic 1',status:'Active',access_tier:'Staff'}],
  projects:[{id:'P1',name:'Blue Sky Project - Ajue-Ore',status:'Active'},{id:'P2',name:'REX Forestry Project - Kangidi',status:'Active'}],
  inventory:[{id:'I1',name:'EMG-004',category:'Heavy Equipment',current_project:'Blue Sky Project - Ajue-Ore',fleet_status:'Active'},
  {id:'I2',name:'EMG-006',category:'Heavy Equipment',current_project:'REX Forestry Project - Kangidi',fleet_status:'Active'},
@@ -22,7 +24,7 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
  try{
  for(const width of [1400,400]){
-  const context=await browser.newContext({viewport:{width,height:1000},timezoneId:'Africa/Lagos',acceptDownloads:true});const writes=[];const errors=[];let installed=false;const snapshots=[];
+  const context=await browser.newContext({viewport:{width,height:1000},timezoneId:'Africa/Lagos',acceptDownloads:true});const writes=[];const errors=[];let installed=false;const snapshots=[];let operatorMode=false;
   await context.addInitScript(()=>{localStorage.setItem('emagrims_trial_notice_EMP-26_2026-12-05',String(Date.now()));});
   await context.route('https://fonts.googleapis.com/**',r=>r.abort());
   await context.route('**/*.supabase.co/**',async route=>{
@@ -30,8 +32,18 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
    if(url.pathname.startsWith('/auth/v1/token'))return json(200,{access_token:'x.y.z',token_type:'bearer',expires_in:3600,refresh_token:'r',user:{id:UID,aud:'authenticated',email:'test@example.com'}});
    if(url.pathname.startsWith('/auth/v1/'))return json(200,{});
+   if(url.pathname.endsWith('/rpc/erp_operator_portal'))return json(200,{assignmentStatus:'Ready',employee:{id:'EMP-OP',name:'Test Operator'},project:'Blue Sky Project - Ajue-Ore',dozer:{name:'EMG-004',status:'Active'},reports:[],maintenance:[],issues:[]});
+   if(url.pathname.endsWith('/rpc/erp_field_reference_data'))return json(200,null);
+   if(url.pathname.endsWith('/rpc/can_manage_machine_issue'))return json(200,true);
+   if(url.pathname.endsWith('/rpc/erp_my_machine_issues'))return json(200,(data.dozer_issues||[]).filter(i=>i.project==='Blue Sky Project - Ajue-Ore'&&i.equipment==='EMG-004').map(i=>({id:i.id,createdAt:i.created_at,priority:i.priority,status:i.status,description:i.description,response:i.response,reporterName:i.reported_by==='EMP-OP'?'Test Operator':'Maintenance manager',reporterRole:i.reported_by==='EMP-OP'?'Operator':'Mechanic 1'})));
+   if(url.pathname.endsWith('/rpc/erp_update_machine_issue')){const p=req.postDataJSON();const issue=data.dozer_issues.find(i=>i.id===p.p_issue_id);issue.status=p.p_status;issue.response=p.p_response;return json(200,{id:issue.id,status:issue.status});}
    if(url.pathname.startsWith('/rest/v1/rpc/'))return json(404,{code:'PGRST202',message:'Function not found'});
    const table=url.pathname.split('/').pop();
+   if(operatorMode&&table==='dozer_issues'&&req.method()==='GET')throw new Error('Operator attempted a full issue-table read');
+   if(table==='dozer_issues'&&req.method()==='POST'){
+    const payload=req.postDataJSON();assert.equal(payload.project,'Blue Sky Project - Ajue-Ore');assert.equal(payload.equipment,'EMG-004');assert.ok(['EMP-OP','EMP-8'].includes(payload.reported_by));
+    data.dozer_issues.push({...payload,status:'Open',created_at:today+'T08:00:00Z',updated_at:today+'T08:00:00Z'});return json(201,[]);
+   }
    if(table==='daily_machine_handover_reports'){
     if(!installed)return json(404,{code:'PGRST205',message:'Migration not installed'});
     if(req.method()==='POST'){const body=req.postDataJSON();const record={...body,id:'SNAP-'+(snapshots.length+1),revision:snapshots.length+1,created_at:new Date().toISOString()};snapshots.push(record);writes.push(table);return json(201,record);}
@@ -44,6 +56,7 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/erp/',{waitUntil:'domcontentloaded'});await page.fill('[name=username]','olumide');await page.fill('[name=password]','test');await page.click('button[type=submit]');
   await page.locator('a[href="#/dailyStatus"]').waitFor({state:'attached'});await page.evaluate(()=>{location.hash='#/dailyStatus';});
+  assert.equal(await page.locator('#sidebarNav a[href="#/dailyStatus"]').count(),1);assert.equal(await page.locator('a[href="#/dozerIssues"]').count(),0);
   await page.getByLabel('Fault details for EMG-004',{exact:true}).waitFor();
   assert.match(await page.getByLabel('Fault details for EMG-004',{exact:true}).inputValue(),/Oil leak noticed/);
   assert.match(await page.getByLabel('Fault details for EMG-004',{exact:true}).inputValue(),/Oil around hose joint/);
@@ -89,7 +102,22 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png
   await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());});
   assert.deepEqual(await page.getByLabel('Machine report project',{exact:true}).locator('option').allTextContents(),['Blue Sky Project - Ajue-Ore']);
   await button.click();await frame.getByRole('heading',{name:'Blue Sky Project - Ajue-Ore',exact:true}).waitFor();assert.ok(!(await frame.locator('body').innerText()).includes('REX Forestry'));
-  console.log(`PASS ${width}px: project/all-project preview, supervisor scope, carried faults, handover fields, HTML and PNG, no operational writes`);
+  operatorMode=true;await page.evaluate(async()=>{const s=await import('/erp/js/session.js');s.setCurrentEmployeeId('EMP-OP');location.hash='#/dozerIssues';});
+  await page.getByRole('heading',{name:'Report an issue on my dozer',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Daily overview',exact:true}).count(),0);
+  const concern=`Operator steering concern ${width}`;await page.getByLabel('Dozer concern',{exact:true}).fill(concern);await page.getByRole('button',{name:'Submit to maintenance',exact:true}).click();await page.getByText(concern,{exact:true}).waitFor();
+  operatorMode=false;await page.evaluate(async()=>{const s=await import('/erp/js/session.js');s.setCurrentEmployeeId('EMP-8');location.hash='#/dailyStatus?tab=Faults+%26+repairs';});
+  await page.getByRole('heading',{name:'Faults & repairs',exact:true}).waitFor();const repair=page.locator('.issue-card').filter({has:page.getByText(concern,{exact:true})});
+  await repair.getByText(/Operator report/).waitFor();await repair.getByLabel('Response for EMG-004',{exact:true}).fill('Inspection assigned; mechanic will check tomorrow');await repair.getByRole('button',{name:'Save response',exact:true}).click();
+  await repair.getByText(/Response: Inspection assigned/).waitFor();assert.equal(data.dozer_issues.find(i=>i.description===concern).description,concern);
+  await page.getByText('Report a new fault',{exact:true}).click();await page.getByLabel('Project',{exact:true}).selectOption('Blue Sky Project - Ajue-Ore');await page.getByLabel('Dozer',{exact:true}).selectOption('EMG-004');
+  const managerConcern=`Maintenance manager inspection ${width}`;await page.getByLabel('Concern or fault',{exact:true}).fill(managerConcern);await page.getByRole('button',{name:'Submit issue',exact:true}).click();await page.getByText(managerConcern,{exact:true}).waitFor();
+  if(process.env.OUTPUT_DIR)await page.screenshot({path:path.join(process.env.OUTPUT_DIR,`shared-cases-${width}.png`),fullPage:true});
+  operatorMode=true;await page.evaluate(async()=>{const s=await import('/erp/js/session.js');s.setCurrentEmployeeId('EMP-OP');location.hash='#/dozerIssues';});
+  await page.getByText('Response: Inspection assigned; mechanic will check tomorrow',{exact:true}).last().waitFor();assert.deepEqual(errors,[]);
+  await page.getByText(managerConcern,{exact:true}).waitFor();
+  if(process.env.OUTPUT_DIR)await page.screenshot({path:path.join(process.env.OUTPUT_DIR,`operator-voice-${width}.png`),fullPage:true});
+  console.log(`PASS ${width}px: scoped reports and exports; operator submission, preserved original report, separate manager response and operator follow-up`);
   await context.close();
  }
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

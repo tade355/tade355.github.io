@@ -131,36 +131,50 @@ export async function renderOperatorDashboard(container, { issuesOnly = false } 
         { key: 'type', label: 'Work' }, { key: 'status', label: 'Status', render: row => statusPill(row.status) },
       ], rows: data.maintenance || [], emptyText: 'No maintenance records for your dozer.' });
     }
-    body.appendChild(el('h3', {}, 'Issues on my dozer'));
-    const issues = data.issues || [];
+    const shared=await supabase.rpc('erp_my_machine_issues');
+    if(shared.error&&shared.error.code!=='PGRST202')throw new Error('Your repair case history could not be loaded. Refresh before reporting again.');
+    body.appendChild(el('h3', {}, 'Shared repair cases on my dozer'));
+    const issues = shared.error ? data.issues || [] : shared.data || [];
     if (!issues.length) body.appendChild(el('p', {}, 'No issues have been reported for this dozer.'));
-    for (const issue of issues) body.appendChild(el('div', { class: 'card' }, [
+    for (const issue of issues) body.appendChild(el('div', { class: 'card',style:'padding:16px;margin:14px 0;border:1px solid var(--border);border-radius:12px;background:var(--surface-1);overflow-wrap:anywhere' }, [
       el('strong', {}, `${issue.priority} · ${issue.status}`), el('p', {}, formatDateTime(issue.createdAt)),
+      el('p',{class:'section-subtitle'},`${issue.reporterName?issue.reporterName+' · ':''}${/operator/i.test(issue.reporterRole||'')?'Operator report':'Reported fault'} · Case ${issue.id}`),
       el('p', {}, issue.description), issue.response ? el('p', {}, `Response: ${issue.response}`) : null,
+      issue.safetyRisk ? el('p',{class:'backup-warning'},'Safety risk reported') : null,
+      ...(issue.updates?.length?[el('details',{},[el('summary',{},'Maintenance responses'),...issue.updates.map(u=>el('p',{style:'white-space:pre-wrap'},`${formatDateTime(u.createdAt)} · ${u.actor||'Maintenance team'} · ${u.status}${u.response?'\n'+u.response:''}`))])]:[]),
     ]));
-    const form = el('form', { class: 'card' });
+    const form = el('form', { class: 'card operator-issue-form',style:'padding:18px;margin:18px 0;display:grid;gap:14px;max-width:760px' });
     const description = el('textarea', { required: true, minlength: 10, maxlength: 2000, rows: 3, 'aria-label': 'Dozer concern' });
     const priority = el('select', { 'aria-label': 'Issue priority' }, ['Normal','Urgent'].map(value => el('option', { value }, value)));
     const severity = el('select', { 'aria-label': 'Issue severity' }, ['Low','Medium','High','Critical'].map(value => el('option', { value }, value)));
     severity.value = 'Medium';
     const safety = el('input', { type: 'checkbox', 'aria-label': 'Safety risk' });
-    const submit = el('button', { type: 'submit', class: 'btn btn-primary' }, 'Report issue');
+    const submit = el('button', { type: 'submit', class: 'btn btn-primary' }, 'Submit to maintenance');
     const message = el('p', { role: 'status' });
-    form.append(el('h3', {}, 'Report a concern'), el('p', {}, `${data.dozer.name} · ${data.project}`),
+    form.append(el('h3', {}, 'Report an issue on my dozer'), el('p', {}, `${data.dozer.name} · ${data.project}`),
+      el('p',{class:'section-subtitle'},'Tell maintenance what you noticed. Your original report is kept separately from the manager’s response. You can follow the repair status here.'),
       el('label', { class: 'field' }, [el('span', {}, 'Concern or fault'), description]),
       el('label', { class: 'field' }, [el('span', {}, 'Priority'), priority]),
       el('label', { class: 'field' }, [el('span', {}, 'Severity'), severity]),
-      el('label', { class: 'checkbox-field' }, [safety, el('span', {}, 'Safety risk')]), submit, message);
+      el('label', { class: 'checkbox-field',style:'display:flex;align-items:center;gap:10px' }, [safety, el('span', {}, 'Safety risk')]), submit, message);
+    safety.style.cssText='width:18px;height:18px;min-height:18px;flex:0 0 18px';
+    description.placeholder='Describe the fault, when you noticed it, and whether it is safe to operate.';
+    let pendingId=null;let pendingPayload='';
     form.addEventListener('submit', async event => {
-      event.preventDefault(); submit.disabled = true; message.textContent = 'Saving…';
+      event.preventDefault();if(description.value.trim().length<10){message.textContent='Describe the issue in at least 10 characters.';return;}
+      if(issues.some(i=>i.status!=='Resolved'&&i.description.trim().toLowerCase()===description.value.trim().toLowerCase())){message.textContent='This issue already has an open repair case above. Check the maintenance response instead of submitting it twice.';return;}
+      const signature=JSON.stringify([description.value.trim(),priority.value,severity.value,safety.checked]);
+      if(signature!==pendingPayload){pendingId=crypto.randomUUID();pendingPayload=signature;}
+      submit.disabled = true; message.textContent = 'Saving…';
       const { error: saveError } = await supabase.from('dozer_issues').insert({
+        id:pendingId,
         project: data.project, equipment: data.dozer.name, reported_by: data.employee.id,
         description: description.value.trim(), priority: priority.value, severity: severity.value, safety_risk: safety.checked,
       });
-      if (saveError) { message.textContent = 'The issue was not saved. Check your connection and assignment, then try again.'; submit.disabled = false; }
+      if (saveError&&saveError.code!=='23505') { message.textContent = 'The issue was not saved. Your text is kept here. Check your connection and assignment, then try again.'; submit.disabled = false; }
       else await renderOperatorDashboard(container, { issuesOnly });
     });
-    body.appendChild(form);
+    if(issuesOnly)body.insertBefore(form,body.children[1]||null);else body.appendChild(form);
   } catch (error) {
     body.replaceChildren(el('p', { role: 'alert', class: 'backup-warning' }, error.message));
   }

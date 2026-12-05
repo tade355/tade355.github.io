@@ -71,7 +71,7 @@ function renderUserBadge() {
   // Routes flagged hideFromNav skip the main sidebar list (low daily-use,
   // admin-only tools) and surface here instead, next to account actions.
   const footerLinks = ROUTES
-    .filter((route) => route.hideFromNav && canAccessRoute(route) && (!route.guard || route.guard()))
+    .filter((route) => route.hideFromNav && !route.legacyAlias && canAccessRoute(route) && (!route.guard || route.guard()))
     .map((route) => el('a', { href: `#/${route.path}`, class: 'user-badge-switch' }, route.label));
 
   userBadge.appendChild(el('div', { class: 'user-badge' }, [

@@ -32,6 +32,7 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
     async rpc(name, args) {
       calls.push({ name, args });
       if (name === 'erp_field_reference_data') return { data: referenceData, error: referenceError };
+      if (name === 'erp_machine_operational_data') return { data: null, error: null };
       if (name === 'next_record_id') return { data: `EXP-${++next}`, error: null };
       if (stale) return { error: { message: 'Record changed', code: 'P0001' } };
       rows[args.p_table] = [...(rows[args.p_table] || []).filter((r) => r.id !== args.p_row.id), { ...args.p_row, updated_at: '2026-11-02T00:00:00Z' }];
