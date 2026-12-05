@@ -34,6 +34,7 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png
    if(url.pathname.startsWith('/auth/v1/'))return json(200,{});
    if(url.pathname.endsWith('/rpc/erp_operator_portal'))return json(200,{assignmentStatus:'Ready',employee:{id:'EMP-OP',name:'Test Operator'},project:'Blue Sky Project - Ajue-Ore',dozer:{name:'EMG-004',status:'Active'},reports:[],maintenance:[],issues:[]});
    if(url.pathname.endsWith('/rpc/erp_field_reference_data'))return json(200,null);
+   if(url.pathname.endsWith('/rpc/can_manage_machine_issue'))return json(200,true);
    if(url.pathname.endsWith('/rpc/erp_my_machine_issues'))return json(200,(data.dozer_issues||[]).filter(i=>i.project==='Blue Sky Project - Ajue-Ore'&&i.equipment==='EMG-004').map(i=>({id:i.id,createdAt:i.created_at,priority:i.priority,status:i.status,description:i.description,response:i.response,reporterName:i.reported_by==='EMP-OP'?'Test Operator':'Maintenance manager',reporterRole:i.reported_by==='EMP-OP'?'Operator':'Mechanic 1'})));
    if(url.pathname.endsWith('/rpc/erp_update_machine_issue')){const p=req.postDataJSON();const issue=data.dozer_issues.find(i=>i.id===p.p_issue_id);issue.status=p.p_status;issue.response=p.p_response;return json(200,{id:issue.id,status:issue.status});}
    if(url.pathname.startsWith('/rest/v1/rpc/'))return json(404,{code:'PGRST202',message:'Function not found'});
