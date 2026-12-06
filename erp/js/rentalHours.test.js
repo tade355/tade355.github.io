@@ -78,3 +78,20 @@ test('earlier transfers are retained even when a payment exists later',()=>{
  assert.equal(rentalDailyLedger([],credits,transfers,'Hired A').at(-1).balanceDays,3);
  assert.equal(rentalLedgerStart([],[],[],'No history'),null);
 });
+
+test('an explicit current cycle excludes earlier work, payments and transfers',()=>{
+ const operations=[
+   {equipment:'Hired A',date:'2026-11-09',hoursWorked:8,workType:'Office'},
+   {equipment:'Hired A',date:'2026-11-10',hoursWorked:4,workType:'Office'},
+   {equipment:'Hired A',date:'2026-11-11',hoursWorked:8,workType:'Office'},
+ ];
+ const credits=[{equipment:'Hired A',paymentDate:'2026-11-01',daysPaid:10},{equipment:'Hired A',paymentDate:'2026-11-10',daysPaid:2}];
+ const transfers=[{fromEquipment:'Hired B',toEquipment:'Hired A',transferDate:'2026-11-08',daysTransferred:3}];
+ const start=rentalLedgerStart(operations,credits,transfers,'Hired A','2026-11-10');
+ assert.equal(start,'2026-11-10');
+ assert.equal(officeRentalUsage(operations,'Hired A',start).hoursWorked,12);
+ const ledger=rentalDailyLedger(operations,credits,transfers,'Hired A',start);
+ assert.deepEqual(ledger.map(r=>r.date),['2026-11-10','2026-11-11']);
+ assert.equal(ledger.at(-1).balanceDays,.5);
+ assert.equal(rentalLedgerStart(operations,[],[],'Hired A'),'2026-11-09','unconfigured dozers still show unallocated work');
+});

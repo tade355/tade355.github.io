@@ -14,10 +14,12 @@ function rentedDozers() {
 }
 
 function rentalLedgerRow(dozer) {
-  const credits = store.get('dozerRentalCredits').filter((row) => matchesRentalEquipment(row.equipment, dozer.name));
-  const transfers = store.get('dozerRentalTransfers');
+  const allCredits = store.get('dozerRentalCredits').filter((row) => matchesRentalEquipment(row.equipment, dozer.name));
+  const allTransfers = store.get('dozerRentalTransfers');
+  const firstDate = rentalLedgerStart(store.get('operations'), allCredits, allTransfers, dozer.name, dozer.rentalCreditFrom) || todayISOString();
+  const credits = allCredits.filter(row => row.paymentDate >= firstDate);
+  const transfers = allTransfers.filter(row => row.transferDate >= firstDate);
   const relevantTransfers = transfers.filter((row) => matchesRentalEquipment(row.fromEquipment, dozer.name) || matchesRentalEquipment(row.toEquipment, dozer.name));
-  const firstDate = rentalLedgerStart(store.get('operations'), credits, relevantTransfers, dozer.name) || todayISOString();
   const usage = officeRentalUsage(store.get('operations'), dozer.name, firstDate);
   const { work, hoursWorked } = usage;
   const daysPaid = credits.reduce((sum, row) => sum + Number(row.daysPaid || 0), 0);
@@ -210,6 +212,7 @@ function renderRentalCreditLedger(container, refresh) {
   renderTable(table, {
     columns: [
       { key: 'equipment', label: 'Dozer' }, { key: 'vendor', label: 'Vendor' },
+      { key: 'firstDate', label: 'Cycle From', render: r => formatDate(r.firstDate) },
       { key: 'daysPaid', label: 'Days Paid', render: (r) => r.daysPaid.toFixed(2) },
       { key: 'workedDays', label: 'Days Used', render: (r) => r.workedDays.toFixed(2) },
       { key: 'hoursWorked', label: 'Office Hours', render: (r) => r.hoursWorked.toFixed(1) + ' hrs' },
@@ -233,7 +236,7 @@ function renderRentalCreditLedger(container, refresh) {
     container.appendChild(dailyTable);
     const showDaily = () => {
       const daily = rentedDozers().filter((d) => !picker.value || d.name === picker.value)
-        .flatMap((d) => rentalDailyLedger(store.get('operations'), store.get('dozerRentalCredits'), store.get('dozerRentalTransfers'), d.name)
+        .flatMap((d) => rentalDailyLedger(store.get('operations'), store.get('dozerRentalCredits'), store.get('dozerRentalTransfers'), d.name, d.rentalCreditFrom)
           .map((entry) => ({ ...entry, equipment: d.name })))
         .sort((a, b) => b.date.localeCompare(a.date) || a.equipment.localeCompare(b.equipment));
       renderTable(dailyTable, {

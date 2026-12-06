@@ -179,6 +179,7 @@ function fleetFields() {
     { name: 'assetCode', label: 'Stable Asset ID (used across operations, maintenance and custody)' },
     { name: 'ownership', label: 'Ownership', type: 'select', required: true, options: OWNERSHIP_CATEGORIES.map((o) => ({ value: o, label: OWNERSHIP_LABELS[o] })) },
     { name: 'ownerName', label: 'Owner / Contractor Name (Partnership/Rented)' },
+    { name: 'rentalCreditFrom', label: 'Current rental credit cycle starts (rented dozers)', type: 'date' },
     { name: 'fleetStatus', label: 'Initial status (daily reports become the source of truth)', type: 'select', required: true, options: [
       { value: 'Active', label: 'Active' },
       { value: 'Under Maintenance', label: 'Under Maintenance' },
