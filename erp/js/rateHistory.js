@@ -1,6 +1,7 @@
 import { dieselPurchasePriceAsOf } from './dieselSupply.js';
 import { store } from './store.js';
 import { allDieselReceipts } from './dieselSupplyStore.js';
+import { datedDozerRates } from './dozerRateBasis.js';
 
 // The most recent dozer_rate_history entry for an equipment name at or
 // before `date`. Falls back to the equipment's own current inventory
@@ -8,16 +9,7 @@ import { allDieselReceipts } from './dieselSupplyStore.js';
 // changed since rate history tracking shipped, or it's an equipment name
 // with no rate ever set).
 export function dozerRatesAsOf(equipment, date) {
-  const history = store.get('dozerRateHistory')
-    .filter((h) => h.equipment === equipment && h.effectiveDate <= date)
-    .sort((a, b) => (a.effectiveDate < b.effectiveDate ? 1 : -1));
-  if (history.length) return history[0];
-  const inv = store.get('inventory').find((i) => i.name === equipment);
-  return {
-    hourlyRate: inv?.hourlyRate || 0,
-    rentalRatePerDay: inv?.rentalRatePerDay || 0,
-    managementFeePerDay: inv?.managementFeePerDay || 0,
-  };
+  return datedDozerRates(store.get('dozerRateHistory'), store.get('inventory'), equipment, date);
 }
 
 export function hourlyRateAsOf(equipment, date) {
