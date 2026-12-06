@@ -7,7 +7,7 @@ import { printDozerSettlement, printDozerRentalStatement } from '../print.js';
 import { getCurrentTier, getCurrentUserId } from '../session.js';
 import { dozerRatesAsOf } from '../rateHistory.js';
 import { currentOwnerSettlements } from '../rentSettlementBasis.js';
-import { officeRentalUsage, matchesRentalEquipment, rentalDailyLedger, internalExtraHourAllowances } from '../rentalHours.js';
+import { officeRentalUsage, matchesRentalEquipment, rentalDailyLedger, internalExtraHourAllowances, rentalLedgerStart } from '../rentalHours.js';
 
 function rentedDozers() {
   return store.get('inventory').filter((item) => item.ownership === 'Rented');
@@ -17,7 +17,7 @@ function rentalLedgerRow(dozer) {
   const credits = store.get('dozerRentalCredits').filter((row) => matchesRentalEquipment(row.equipment, dozer.name));
   const transfers = store.get('dozerRentalTransfers');
   const relevantTransfers = transfers.filter((row) => matchesRentalEquipment(row.fromEquipment, dozer.name) || matchesRentalEquipment(row.toEquipment, dozer.name));
-  const firstDate = [...credits.map((row) => row.paymentDate), ...relevantTransfers.map((row) => row.transferDate)].filter(Boolean).sort()[0] || todayISOString();
+  const firstDate = rentalLedgerStart(store.get('operations'), credits, relevantTransfers, dozer.name) || todayISOString();
   const usage = officeRentalUsage(store.get('operations'), dozer.name, firstDate);
   const { work, hoursWorked } = usage;
   const daysPaid = credits.reduce((sum, row) => sum + Number(row.daysPaid || 0), 0);
