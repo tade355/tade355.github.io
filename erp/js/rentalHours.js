@@ -16,7 +16,8 @@ export function matchesRentalEquipment(recordedName, currentName) {
 
 // Work creates usage even before Accounts allocates a payment. Starting at
 // today's date or the first payment silently loses earlier rental consumption.
-export function rentalLedgerStart(operations, credits, transfers, equipment) {
+export function rentalLedgerStart(operations, credits, transfers, equipment, cycleFrom = '') {
+  if (cycleFrom) return cycleFrom;
   return [
     ...(operations || []).filter(r => matchesRentalEquipment(r.equipment, equipment) && Number(r.hoursWorked) > 0).map(r => r.date),
     ...(credits || []).filter(r => matchesRentalEquipment(r.equipment, equipment)).map(r => r.paymentDate),
@@ -73,10 +74,10 @@ export function internalExtraHourAllowances(operations, inventory, ratesAsOf) {
 
 // Internal daily audit. Business work is shown to management, but never
 // consumes rental credit or enters the owner-facing rental statement.
-export function rentalDailyLedger(operations, credits, transfers, equipment) {
-  const payments = (credits || []).filter((r) => matchesRentalEquipment(r.equipment, equipment));
-  const movements = (transfers || []).filter((r) => matchesRentalEquipment(r.fromEquipment, equipment) || matchesRentalEquipment(r.toEquipment, equipment));
-  const firstDate = rentalLedgerStart(operations, payments, movements, equipment);
+export function rentalDailyLedger(operations, credits, transfers, equipment, cycleFrom = '') {
+  const payments = (credits || []).filter((r) => matchesRentalEquipment(r.equipment, equipment) && (!cycleFrom || r.paymentDate >= cycleFrom));
+  const movements = (transfers || []).filter((r) => (matchesRentalEquipment(r.fromEquipment, equipment) || matchesRentalEquipment(r.toEquipment, equipment)) && (!cycleFrom || r.transferDate >= cycleFrom));
+  const firstDate = rentalLedgerStart(operations, payments, movements, equipment, cycleFrom);
   if (!firstDate) return [];
   const byDate = new Map();
   const day = (date) => {
