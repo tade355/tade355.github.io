@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { officeRentalUsage, matchesRentalEquipment, rentalDailyLedger } from './rentalHours.js';
+import { officeRentalUsage, matchesRentalEquipment, rentalDailyLedger, rentalLedgerStart } from './rentalHours.js';
 
 test('rental credit uses eight office hours per day, including partial days', () => {
   const usage = officeRentalUsage([
@@ -52,4 +52,29 @@ test('daily rental ledger separates business work and preserves running paid day
   assert.equal(rows[1].balanceDays, 9.25);
   assert.equal(rows[2].officeHours, 8);
   assert.equal(rows[2].balanceDays, 8.25);
+});
+
+test('unallocated rentals still show historic work and negative credit usage', () => {
+  const operations = [
+    {equipment:'Hired A',date:'2026-11-03',hoursWorked:4,workType:'Office'},
+    {equipment:'Hired A',date:'2026-11-04',hoursWorked:8,workType:'Office'},
+    {equipment:'Hired A',date:'2026-11-05',hoursWorked:3,workType:'Business'},
+    {equipment:'Other',date:'2026-10-01',hoursWorked:8,workType:'Office'},
+  ];
+  const start=rentalLedgerStart(operations,[],[],'Hired A');
+  assert.equal(start,'2026-11-03');
+  assert.equal(officeRentalUsage(operations,'Hired A',start).hoursWorked,12);
+  const ledger=rentalDailyLedger(operations,[],[],'Hired A');
+  assert.equal(ledger.at(-1).balanceDays,-1.5);
+  assert.equal(ledger.at(-1).businessHours,3);
+  const credited=rentalDailyLedger(operations,[{equipment:'Hired A',paymentDate:'2026-11-06',daysPaid:2}],[],'Hired A');
+  assert.equal(credited.at(-1).balanceDays,.5,'later payment must not erase earlier work');
+});
+
+test('earlier transfers are retained even when a payment exists later',()=>{
+ const transfers=[{fromEquipment:'Hired B',toEquipment:'Hired A',transferDate:'2026-11-01',daysTransferred:1}];
+ const credits=[{equipment:'Hired A',paymentDate:'2026-11-04',daysPaid:2}];
+ assert.equal(rentalLedgerStart([],credits,transfers,'Hired A'),'2026-11-01');
+ assert.equal(rentalDailyLedger([],credits,transfers,'Hired A').at(-1).balanceDays,3);
+ assert.equal(rentalLedgerStart([],[],[],'No history'),null);
 });

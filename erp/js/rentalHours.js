@@ -14,6 +14,16 @@ export function matchesRentalEquipment(recordedName, currentName) {
     && group.some((name) => normal(name) === normal(currentName)));
 }
 
+// Work creates usage even before Accounts allocates a payment. Starting at
+// today's date or the first payment silently loses earlier rental consumption.
+export function rentalLedgerStart(operations, credits, transfers, equipment) {
+  return [
+    ...(operations || []).filter(r => matchesRentalEquipment(r.equipment, equipment) && Number(r.hoursWorked) > 0).map(r => r.date),
+    ...(credits || []).filter(r => matchesRentalEquipment(r.equipment, equipment)).map(r => r.paymentDate),
+    ...(transfers || []).filter(r => matchesRentalEquipment(r.fromEquipment, equipment) || matchesRentalEquipment(r.toEquipment, equipment)).map(r => r.transferDate),
+  ].filter(Boolean).sort()[0] || null;
+}
+
 // Owner-facing rental usage is based on office hours, with one rental day
 // equal to eight hours. Work beyond eight office hours on a date does not
 // consume rental credit, and private business work is never included.
@@ -66,7 +76,7 @@ export function internalExtraHourAllowances(operations, inventory, ratesAsOf) {
 export function rentalDailyLedger(operations, credits, transfers, equipment) {
   const payments = (credits || []).filter((r) => matchesRentalEquipment(r.equipment, equipment));
   const movements = (transfers || []).filter((r) => matchesRentalEquipment(r.fromEquipment, equipment) || matchesRentalEquipment(r.toEquipment, equipment));
-  const firstDate = payments.map((r) => r.paymentDate).sort()[0] || movements.map((r) => r.transferDate).sort()[0];
+  const firstDate = rentalLedgerStart(operations, payments, movements, equipment);
   if (!firstDate) return [];
   const byDate = new Map();
   const day = (date) => {
