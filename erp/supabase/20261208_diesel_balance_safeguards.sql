@@ -1,6 +1,8 @@
--- Run in the Supabase SQL editor. Historical reports before 6 Dec remain intact.
--- Last pre-6-Dec tank readings become explicit opening anchors. Later movements
+-- Run in the Supabase SQL editor. Work hours and source movements remain intact.
+-- Valid pre-6-Dec tank readings become explicit opening anchors. Later movements
 -- and reports rebuild automatically; physical measurements remain independent.
+-- A late-entered earlier work report invalidates an unverified calculated anchor;
+-- the engine then starts earlier and corrects those downstream historical balances.
 begin;
 set local lock_timeout='15s';
 lock table public.operations, public.diesel_site_distributions in share row exclusive mode;
@@ -58,9 +60,44 @@ create trigger diesel_00_lock before insert or update or delete on public.diesel
 -- Capture the original reading timestamp before backfilling report metadata.
 insert into public.diesel_balance_anchors(equipment,anchor_date,closing_litres,source_report_id,reading_saved_at)
 select distinct on(public.diesel_machine_name(equipment)) public.diesel_machine_name(equipment),date,closing_diesel,id,coalesce(updated_at,created_at)
-from public.operations where date<date '2026-12-06' and closing_diesel is not null and equipment is not null
+from public.operations o where date<date '2026-12-06' and closing_diesel is not null and equipment is not null
+ and (o.measured_closing_diesel is not null or o.diesel_manual_override or
+  ((o.opening_diesel is null or o.fuel_used is null or abs(o.opening_diesel-o.fuel_used-o.closing_diesel)<=0.5)
+   and not exists(select 1 from public.operations late_report
+    where public.diesel_machine_name(late_report.equipment)=public.diesel_machine_name(o.equipment)
+    and late_report.date<o.date and late_report.hours_worked>0
+    and late_report.created_at>coalesce(o.updated_at,o.created_at))))
 order by public.diesel_machine_name(equipment),date desc,coalesce(time_resumed,'23:59') desc,created_at desc,id desc
 on conflict(equipment) do nothing;
+-- A previously installed anchor can itself predate a late report. Do not
+-- preserve that stale calculated closing as though it were a physical dip.
+do $$
+declare a public.diesel_balance_anchors%rowtype; replacement public.operations%rowtype;
+begin
+ for a in select b.* from public.diesel_balance_anchors b join public.operations source on source.id=b.source_report_id
+  where source.measured_closing_diesel is null and not source.diesel_manual_override and
+   ((source.opening_diesel is not null and source.fuel_used is not null
+     and abs(source.opening_diesel-source.fuel_used-source.closing_diesel)>0.5)
+    or exists(select 1 from public.operations late_report where
+     public.diesel_machine_name(late_report.equipment)=b.equipment and late_report.date<b.anchor_date
+     and late_report.hours_worked>0 and late_report.created_at>b.reading_saved_at)) loop
+  select * into replacement from public.operations candidate
+   where public.diesel_machine_name(candidate.equipment)=a.equipment and candidate.date<date '2026-12-06'
+    and candidate.closing_diesel is not null and
+    (candidate.measured_closing_diesel is not null or candidate.diesel_manual_override or
+     ((candidate.opening_diesel is null or candidate.fuel_used is null
+       or abs(candidate.opening_diesel-candidate.fuel_used-candidate.closing_diesel)<=0.5)
+      and not exists(select 1 from public.operations late_report where
+       public.diesel_machine_name(late_report.equipment)=a.equipment and late_report.date<candidate.date
+       and late_report.hours_worked>0 and late_report.created_at>
+        case when candidate.id=a.source_report_id then a.reading_saved_at else coalesce(candidate.updated_at,candidate.created_at) end)))
+   order by candidate.date desc,coalesce(candidate.time_resumed,'23:59') desc,candidate.created_at desc limit 1;
+  if not found then raise exception 'Opening balance for % requires manual verification; no safe anchor found.',a.equipment;end if;
+  update public.diesel_balance_anchors set anchor_date=replacement.date,closing_litres=replacement.closing_diesel,
+   source_report_id=replacement.id,reading_saved_at=coalesce(replacement.updated_at,replacement.created_at)
+   where equipment=a.equipment;
+ end loop;
+end $$;
 -- Retain manager proposals separately before confirmed amounts replace them.
 update public.operations set manager_diesel_supplied=diesel_supplied
  where manager_diesel_supplied is null and diesel_safeguard_version is null;
@@ -103,7 +140,7 @@ begin
   select date d from public.operations where public.diesel_machine_name(equipment)=p_machine
   union select date from public.diesel_site_distributions where not diesel_superseded and
    (public.diesel_machine_name(equipment)=p_machine or public.diesel_machine_name(recipient)=p_machine)
- ) dates where d>coalesce(anchor.anchor_date,date '2026-12-05') order by d loop
+ ) dates where d>coalesce(anchor.anchor_date,date '2026-10-09') order by d loop
   select coalesce(sum(litres),0),count(*)>0 into issued,confirmed from public.diesel_site_distributions
    where date=day and public.diesel_machine_name(equipment)=p_machine and coalesce(purpose,'Dozer')='Dozer'
    and not diesel_superseded and coalesce(notes,'') !~* 'not tank fuel|maintenance diesel';
