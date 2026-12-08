@@ -1,6 +1,7 @@
 import { dozerRatesAsOf } from '../rateHistory.js';
 import { businessDealEntitlement } from '../dozerRentalPolicy.js';
 import { previousDieselClosing, precedingDieselReports, unallocatedDieselSupply } from '../dieselReportChain.js';
+import { tankTransferDelta } from '../fuelLedger.js';
 import { selectableProjects, selectableEmployees, selectableMachines } from '../selectionOptions.js';
 import { operationMilestones } from '../operationMilestones.js';
 import { store } from '../store.js';
@@ -112,7 +113,10 @@ function defaultSupervisorId() {
   return store.get('employees').some((e) => e.id === id) ? id : '';
 }
 
-function openForm(record, refresh) {
+async function openForm(record, refresh) {
+  let safeguards = false;
+  try { safeguards = await store.dieselSafeguardsAvailable(); }
+  catch (error) { window.alert(error.message); return; }
   if (!employeeOptions().length) {
     window.alert('Add employees first before logging an operations report.');
     return;
@@ -161,14 +165,21 @@ function openForm(record, refresh) {
         { value: 'Halted', label: 'Halted' },
       ], record?.status || 'Completed');
 
-      const dieselSuppliedField = textField('dieselSupplied', 'Diesel Supplied (litres)', 'number', record?.dieselSupplied);
+      const dieselSuppliedField = textField('dieselSupplied', 'Manager-reported supply (litres)', 'number', record?.managerDieselSupplied ?? record?.dieselSupplied);
       const openingDieselField = textField('openingDiesel', 'Opening Diesel (litres)', 'number', record?.openingDiesel);
       const fuelField = textField('fuelUsed', 'Fuel/Diesel Used (litres)', 'number', record?.fuelUsed, true);
       const closingDieselField = textField('closingDiesel', 'Closing Diesel (litres)', 'number', record?.closingDiesel);
       // Correction mode is local to this form and belongs only to Olumide.
       // Other accounts retain the existing calculated diesel fields.
       let dieselCorrectionMode = false;
-      const canCorrectDiesel = getCurrentUserId() === 'EMP-26';
+      let clearDieselOverride = false;
+      const canCorrectDiesel = getCurrentUserId() === 'EMP-26' && safeguards;
+      const overrideReasonField = textField('dieselOverrideReason', 'Reason for correction (required)', 'text', record?.dieselOverrideReason);
+      overrideReasonField.hidden = true;
+      overrideReasonField.style.display = 'none';
+      const measuredClosingField = textField('measuredClosingDiesel', 'Measured closing tank level (optional)', 'number', record?.measuredClosingDiesel);
+      const measurementNoteField = textField('dieselMeasurementNote', 'Physical reading notes (optional)', 'text', record?.dieselMeasurementNote);
+      const dieselPreview = el('p', { role: 'status', 'aria-live': 'polite', class: 'section-subtitle' });
       const dieselFields = [openingDieselField, fuelField, closingDieselField];
       dieselFields.forEach(field => { field.querySelector('input').disabled = true; });
       const dieselEditSwitch = canCorrectDiesel ? el('input', {
@@ -186,6 +197,9 @@ function openForm(record, refresh) {
       }
       dieselEditSwitch?.addEventListener('change', () => {
         dieselCorrectionMode = canCorrectDiesel && dieselEditSwitch.checked;
+        if (!dieselCorrectionMode && record?.dieselManualOverride) clearDieselOverride = true;
+        overrideReasonField.hidden = !dieselCorrectionMode;
+        overrideReasonField.style.display = dieselCorrectionMode ? '' : 'none';
         dieselFields.forEach(field => { field.querySelector('input').disabled = !dieselCorrectionMode; });
         if (dieselCorrectionMode && record) {
           [[openingDieselField, record.openingDiesel], [fuelField, record.fuelUsed],
@@ -205,13 +219,16 @@ function openForm(record, refresh) {
       }
 
       function recomputeOpeningDiesel() {
-        if (dieselCorrectionMode) return;
+        if (dieselCorrectionMode || (record?.dieselManualOverride && !clearDieselOverride)) return;
         const equipment = equipmentField.querySelector('select').value;
         const date = dateField.querySelector('input').value;
         const prevClosing = previousDieselClosing(store.get('operations'), dieselDraft(), store.get('dieselSiteDistributions'));
-        const supplied = Number(dieselSuppliedField.querySelector('input').value) || 0;
-        if (prevClosing === null && !supplied) return;
-        openingDieselField.querySelector('input').value = ((prevClosing || 0) + supplied).toFixed(1);
+        const confirmed = unallocatedDieselSupply(store.get('operations'), dieselDraft(), store.get('dieselSiteDistributions'));
+        const supplied = safeguards ? Number(confirmed || 0) : Number(dieselSuppliedField.querySelector('input').value) || 0;
+        if (prevClosing === null && !supplied && !safeguards) return;
+        const firstToday = !precedingDieselReports(store.get('operations'), dieselDraft()).some(row => row.date === date);
+        const movements = safeguards && firstToday ? tankTransferDelta(store.get('dieselSiteDistributions').filter(row => row.date === date), equipment, date) : 0;
+        openingDieselField.querySelector('input').value = ((prevClosing || 0) + supplied + movements).toFixed(1);
       }
 
       // Diesel Supplied auto-fills from any Resource Management -> Diesel
@@ -225,14 +242,14 @@ function openForm(record, refresh) {
         const project = siteField.querySelector('select').value;
         if (!equipment || !date || !project) return;
         const supplied = unallocatedDieselSupply(store.get('operations'), dieselDraft(), store.get('dieselSiteDistributions'));
-        if (supplied !== null) dieselSuppliedField.querySelector('input').value = supplied.toFixed(1);
+        if (supplied !== null && (!safeguards || dieselSuppliedField.querySelector('input').value === '')) dieselSuppliedField.querySelector('input').value = supplied.toFixed(1);
       }
 
       // Always computes now — dieselUsedFor falls back to the fleet-wide
       // D8K rates when a dozer has no override of its own, so Fuel Used no
       // longer depends on anyone having configured that machine first.
       function recomputeDieselUsed() {
-        if (dieselCorrectionMode) return;
+        if (dieselCorrectionMode || (record?.dieselManualOverride && !clearDieselOverride)) return;
         const asset = store.get('inventory').find((i) => i.name === equipmentField.querySelector('select').value);
         const opType = operationTypeField.querySelector('select').value;
         const hours = Number(hoursField.querySelector('input').value) || 0;
@@ -246,11 +263,15 @@ function openForm(record, refresh) {
       }
 
       function recomputeClosingDiesel() {
-        if (dieselCorrectionMode) return;
+        if (dieselCorrectionMode || (record?.dieselManualOverride && !clearDieselOverride)) return;
         const opening = openingDieselField.querySelector('input').value;
         if (opening === '') return;
         const used = Number(fuelField.querySelector('input').value) || 0;
-        closingDieselField.querySelector('input').value = Math.max(0, Number(opening) - used).toFixed(1);
+        const closing = Number(opening) - used;
+        closingDieselField.querySelector('input').value = closing.toFixed(1);
+        dieselPreview.textContent = closing < 0 ? `Insufficient confirmed fuel: ${Math.abs(closing).toFixed(1)} L short. The report will remain pending diesel review; a negative balance is never changed to zero.`
+          : safeguards ? 'Balances use Site Distribution confirmations. Saving recalculates later reports automatically.'
+          : 'Database safeguards setup is pending. Automatic forward recalculation is not yet active.';
       }
 
       openingDieselField.querySelector('input').addEventListener('input', recomputeClosingDiesel);
@@ -404,6 +425,9 @@ function openForm(record, refresh) {
         })) {
           window.alert('Enter valid non-negative opening, used and closing diesel figures.'); return;
         }
+        if (dieselCorrectionMode && overrideReasonField.querySelector('input').value.trim().length < 10) {
+          window.alert('Explain the diesel correction in at least 10 characters. Later balances will be recalculated.'); return;
+        }
         const equipment = equipmentField.querySelector('select').value;
         const relevant = needsWorkType(equipment);
         const workType = relevant ? workTypeField.querySelector('select').value : null;
@@ -439,6 +463,16 @@ function openForm(record, refresh) {
           businessAmount: workType === 'Business' ? (Number(businessAmountField.querySelector('input').value) || 0) : null,
           attachments: attachmentPicker.getAttachments(),
         };
+        if (safeguards) Object.assign(payload, {
+          managerDieselSupplied: payload.dieselSupplied,
+          measuredClosingDiesel: measuredClosingField.querySelector('input').value === '' ? null : Number(measuredClosingField.querySelector('input').value),
+          dieselMeasurementNote: measurementNoteField.querySelector('input').value || null,
+          dieselManualOverride: dieselCorrectionMode || Boolean(record?.dieselManualOverride && !clearDieselOverride),
+          dieselOverrideReason: dieselCorrectionMode ? overrideReasonField.querySelector('input').value.trim() : record?.dieselOverrideReason || null,
+        });
+        if (!safeguards && payload.closingDiesel < 0) {
+          window.alert('Confirmed fuel is insufficient. Correct the supply or hours; a negative closing cannot be hidden as zero.'); return;
+        }
 
         if (!payload.date) { window.alert('Date is required.'); return; }
         if (!payload.siteName) { window.alert('Site / Project is required.'); return; }
@@ -478,7 +512,10 @@ function openForm(record, refresh) {
 
       container.appendChild(heading('Diesel', `Same-day reports carry forward in time order. Supply is counted once. Used is ${DEFAULT_DIESEL_RATES.first8h} L/hr for the first 8 hrs and ${DEFAULT_DIESEL_RATES.after8h} L/hr after that (${DEFAULT_DIESEL_RATES.trekking} L/hr flat for Trekking). Site Distribution must confirm the reported supply. Opening, Used, and Closing are calculated and locked by default. Olumide can unlock them with the correction switch below.`));
       if (dieselEditControl) container.appendChild(dieselEditControl);
+      container.appendChild(overrideReasonField);
       container.appendChild(dieselGrid);
+      container.appendChild(dieselPreview);
+      if (safeguards) container.appendChild(el('div', { class: 'form-grid-2' }, [measuredClosingField, measurementNoteField]));
 
       container.appendChild(workTypeWrap);
       container.appendChild(notesField);
@@ -612,6 +649,8 @@ export function renderOperations(container) {
         { key: 'quantity', label: 'Quantity', render: (r) => `${r.quantity} ${unitForOperationType(r.operationType)}` },
         { key: 'fuelUsed', label: 'Fuel', render: (r) => `${r.fuelUsed} L` },
         { key: 'closingDiesel', label: 'C. Diesel', render: (r) => (r.closingDiesel === null || r.closingDiesel === undefined ? '—' : `${r.closingDiesel} L`) },
+        { key: 'dieselState', label: 'Diesel check', render: (r) => r.dieselState ? statusPill(r.dieselState) : 'Legacy report' },
+        { key: 'measuredClosingDiesel', label: 'Measured tank', render: (r) => r.measuredClosingDiesel == null ? '—' : `${r.measuredClosingDiesel} L` },
         { key: 'workType', label: 'Work Type', render: (r) => (r.workType ? statusPill(r.workType) : '—') },
         { key: 'status', label: 'Status', render: (r) => statusPill(r.status) },
         { key: 'attachments', label: 'Files', render: (r) => (r.attachments?.length ? el('span', { class: 'attach-count' }, [ico('paperclip'), String(r.attachments.length)]) : '—') },

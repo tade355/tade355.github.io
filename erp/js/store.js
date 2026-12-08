@@ -236,6 +236,19 @@ async function readAfterSave(key, id, fallback) {
 }
 
 export const store = {
+  async dieselSafeguardsAvailable() {
+    const { data, error } = await supabase.rpc('diesel_safeguards_version');
+    if (error) {
+      if (isMissingFunction(error)) return false;
+      throw new Error('Could not check diesel safeguards. Refresh before editing diesel.');
+    }
+    return data === 1;
+  },
+  async refreshDieselBalances(collection) {
+    if (!['operations', 'dieselSiteDistributions'].includes(collection)) return;
+    try { await store.refreshCollection('operations'); }
+    catch (error) { console.error('Saved. Refresh required to load recalculated diesel balances.', error.message); }
+  },
   async init({ sessionReady = false } = {}) {
     if (!sessionReady) await supabase.auth?.getSession();
     await store.refreshAll();
@@ -291,6 +304,7 @@ export const store = {
 
   get(collection) {
     const rows = state[collection] || [];
+    if (collection === 'dieselSiteDistributions') return rows.filter(row => !row.dieselSuperseded);
     return ['fundRequests', 'expenses'].includes(collection) ? uniqueFinancialRecords(rows, collection, state.recordSupersessions || []) : rows;
   },
   find(collection, id) {
@@ -313,6 +327,7 @@ export const store = {
     const saved = await readAfterSave(collection, id, { ...record, id });
     state[collection] = [...(state[collection] || []).filter((r) => r.id !== id), saved];
     emitRecordAction('created', collection);
+    await store.refreshDieselBalances(collection);
     return store.find(collection, id);
   },
   async addDieselDistributionBatch(records) {
@@ -325,6 +340,7 @@ export const store = {
     const saved = data.map(rowFromDb);
     state.dieselSiteDistributions = [...state.dieselSiteDistributions, ...saved];
     emitRecordAction('created', 'dieselSiteDistributions');
+    await store.refreshDieselBalances('dieselSiteDistributions');
     return saved;
   },
   async recordPayrollPayment(record) {
@@ -347,6 +363,7 @@ export const store = {
     const saved = await readAfterSave(collection, id, merged);
     state[collection] = (state[collection] || []).map((r) => (r.id === id ? saved : r));
     emitRecordAction('updated', collection);
+    await store.refreshDieselBalances(collection);
     return store.find(collection, id);
   },
   async remove(collection, id) {
@@ -355,6 +372,7 @@ export const store = {
     if (error) throw new Error(`Could not delete this record (${error.message}).`);
     state[collection] = (state[collection] || []).filter((r) => r.id !== id);
     emitRecordAction('deleted', collection);
+    await store.refreshDieselBalances(collection);
   },
 
   all() {

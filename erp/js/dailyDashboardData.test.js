@@ -2,6 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildDailyDashboard, lateLabel } from './dailyDashboardData.js';
 
+test('database diesel review remains visible even when saved arithmetic matches',()=>{
+ const report=op({date:'2026-10-12',equipment:'EMG-1',hoursWorked:8,quantity:1,fuelUsed:200,
+  openingDiesel:250,closingDiesel:50,dieselSafeguardVersion:1,dieselFinalized:false,dieselState:'Physical reading differs',measuredClosingDiesel:0});
+ const d=buildDailyDashboard(ctx({operations:[report]}));
+ assert.equal(d.diesel.rows[0].status,'Physical reading differs');
+ assert.ok(d.flags.some(flag=>/Diesel not finalised/.test(flag.text)));
+});
+
 const P = 'Site A';
 const op = (o) => ({ siteName: P, operationType: 'Phase 1', workType: null, ...o });
 function ctx(extra = {}) {
