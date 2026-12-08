@@ -35,10 +35,15 @@ export function previousDieselClosing(reports, draft, distributions = []) {
   const transfers = distributions.filter(row => (row.purpose === 'Tank Transfer' || row.purpose === 'Tank Drill') && row.date < draft.date && transferAfterDieselReading(row, lastReport));
   const delta = transfers.reduce((sum, row) => sum + (dieselEquipmentName(row.recipient) === dieselEquipmentName(draft.equipment) ? Number(row.litres || 0) : 0)
     - (dieselEquipmentName(row.equipment) === dieselEquipmentName(draft.equipment) ? Number(row.litres || 0) : 0), 0);
-  return balance === null && !transfers.length ? null : Number(balance || 0) + delta;
+  const interveningSupply = distributions.filter(row => !row.dieselSuperseded && (row.purpose || 'Dozer') === 'Dozer'
+    && dieselEquipmentName(row.equipment) === dieselEquipmentName(draft.equipment)
+    && row.date < draft.date && (!lastReport || row.date > lastReport.date)
+    && !/not tank fuel|maintenance diesel/i.test(row.notes || ''))
+    .reduce((sum,row) => sum + Number(row.litres || 0),0);
+  return balance === null && !transfers.length && !interveningSupply ? null : Number(balance || 0) + delta + interveningSupply;
 }
 export function unallocatedDieselSupply(reports, draft, distributions) {
-  const matches = distributions.filter(row => (row.purpose || 'Dozer') === 'Dozer' && row.date === draft.date && row.project === draft.siteName
+  const matches = distributions.filter(row => !row.dieselSuperseded && (row.purpose || 'Dozer') === 'Dozer' && row.date === draft.date && row.project === draft.siteName
     && dieselEquipmentName(row.equipment) === dieselEquipmentName(draft.equipment));
   if (!matches.length) return null;
   const total = matches.reduce((sum,row) => sum + Number(row.litres || 0),0);

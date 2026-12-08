@@ -27,13 +27,16 @@ export function pendingSiteFuelIssues(distributions, operations) {
   const key = (project, equipment, date) => `${project}|${dieselEquipmentName(equipment)}|${date}`;
   const confirmed = new Map();
   for (const row of distributions || []) {
+    if (row.dieselSuperseded) continue;
     if ((row.purpose || 'Dozer') !== 'Dozer') continue;
     const id = key(row.project, row.equipment, row.date);
     confirmed.set(id, (confirmed.get(id) || 0) + Number(row.litres || 0));
   }
   const reported = new Map();
   for (const row of operations || []) {
-    const litres = Number(row.dieselSupplied || 0);
+    // New guarded reports keep proposals for comparison, never as stock issues.
+    if (row.dieselSafeguardVersion === 1) continue;
+    const litres = Number(row.managerDieselSupplied ?? row.dieselSupplied ?? 0);
     if (!row.siteName || !row.equipment || !row.date || litres <= 0) continue;
     const id = key(row.siteName, row.equipment, row.date);
     const item = reported.get(id) || { project: row.siteName, equipment: dieselEquipmentName(row.equipment), date: row.date, purpose: 'Dozer', litres: 0, legacyReport: true };
@@ -59,10 +62,11 @@ export function siteFuelComparisons(distributions, operations) {
   };
   for (const row of operations || []) {
     if (!row.siteName || !row.equipment || !row.date) continue;
-    const litres = Number(row.dieselSupplied || 0);
+    const litres = Number(row.managerDieselSupplied ?? row.dieselSupplied ?? 0);
     if (litres > 0) get(row.siteName, row.equipment, row.date).reported += litres;
   }
   for (const row of distributions || []) {
+    if (row.dieselSuperseded) continue;
     if ((row.purpose || 'Dozer') !== 'Dozer' || !row.project || !row.equipment || !row.date) continue;
     const item = get(row.project, row.equipment, row.date);
     item.confirmed += Number(row.litres || 0);
@@ -75,7 +79,7 @@ export function siteFuelComparisons(distributions, operations) {
 }
 
 export function siteFuelIssues(distributions, operations) {
-  return [...(distributions || []).filter(r => r.purpose !== 'Tank Transfer' && r.purpose !== 'Tank Drill'),
+  return [...(distributions || []).filter(r => !r.dieselSuperseded && r.purpose !== 'Tank Transfer' && r.purpose !== 'Tank Drill'),
     ...pendingSiteFuelIssues(distributions, operations)];
 }
 
@@ -96,7 +100,7 @@ export function isTankLoss(row) {
 }
 
 export function siteFuelRecoveries(distributions) {
-  return (distributions || []).filter(r => r.purpose === 'Tank Drill' && !isTankLoss(r) && !String(r.notes || '').startsWith('[MAINTENANCE FUEL] '))
+  return (distributions || []).filter(r => !r.dieselSuperseded && r.purpose === 'Tank Drill' && !isTankLoss(r) && !String(r.notes || '').startsWith('[MAINTENANCE FUEL] '))
     .map(r => ({ ...r, source: 'Drilled from ' + r.equipment }));
 }
 

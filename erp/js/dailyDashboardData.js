@@ -1,6 +1,6 @@
 import { isHaOperationType } from './constants.js';
 import { buildFuelingRoster } from './fuelingRoster.js';
-import { dieselEquipmentName, lastDieselReading, transferAfterDieselReading } from './dieselReportChain.js';
+import { dieselEquipmentName, lastDieselReading, transferAfterDieselReading, compareDieselReports } from './dieselReportChain.js';
 import { machineProjectAsOf, machineStateAsOf, selectableProjects } from './selectionOptions.js';
 // Data behind the Daily Operations Dashboard view (views/dailyDashboard.js):
 // the same six sections as the HTML Daily Operations Dashboards — Operations,
@@ -236,7 +236,8 @@ export function buildDailyDashboard(ctx) {
     const rows = dayOps.filter((o) => o.equipment === name);
     const used = sum(rows, (o) => o.fuelUsed);
     const ha = sum(rows, (o) => o.quantity);
-    const opening = closingBefore + issuedToTank + tankTransferDelta(ctx.distributions, name, date, addDays(date, -1));
+    const firstCanonical = rows.filter(row => row.dieselSafeguardVersion === 1).slice().sort(compareDieselReports)[0];
+    const opening = firstCanonical ? Number(firstCanonical.openingDiesel) : closingBefore + issuedToTank + tankTransferDelta(ctx.distributions, name, date, addDays(date, -1));
     const calculatedClosing = opening - used;
     const reading = lastDieselReading(rows);
     const reportedClosing = reading ? Number(reading.closingDiesel) : undefined;
@@ -247,6 +248,9 @@ export function buildDailyDashboard(ctx) {
     let status = 'Idle';
     if (rows.length) status = tankMovementToday ? (ctx.distributions.some(row => (isTankLoss(row) || maintenanceFuelDetails(row)) && row.equipment === name && row.date === date && transferAfterDieselReading(row, reading)) ? 'Tank deduction recorded' : 'Tank transfer after report') : reportedClosing !== undefined && Math.abs(reportedClosing - calculatedClosing) > 0.5 ? 'Closing restated' : 'Reconciled';
     else if (!opening && !closing) status = 'No balance';
+    const safeguardReview = rows.find(row => row.dieselSafeguardVersion === 1 && !row.dieselFinalized);
+    if (safeguardReview) status = safeguardReview.dieselState || 'Diesel review pending';
+    else if (rows.some(row => row.dieselManualOverride && row.dieselFinalized)) status = 'Approved correction';
     return { equipment: name, opening, distributed, used, closing, calculatedClosing, efficiency: ha > 0 ? used / ha : null, status, reportedClosing, worked: rows.length > 0 };
   }).filter((r) => r.opening || r.distributed || r.used || r.closing || r.worked)
     .sort((a, b) => (b.worked - a.worked) || a.equipment.localeCompare(b.equipment));
@@ -440,6 +444,8 @@ export function buildDailyDashboard(ctx) {
   const corrections = dayOps.filter((o) => (o.hoursWorked || 0) > 0 && !(o.quantity > 0));
   if (corrections.length) flags.push({ tone: 'warning', text: `Zero output despite hours worked (correction day): ${corrections.map((o) => `${o.equipment} ${o.hoursWorked} hrs`).join(', ')}.` });
   const restated = diesel.filter((r) => r.status === 'Closing restated');
+  const pendingDiesel = diesel.filter(row => /review|reading differs/i.test(row.status));
+  if (pendingDiesel.length) flags.push({ tone: 'warning', text: `Diesel not finalised: ${pendingDiesel.map(row => `${row.equipment}: ${row.status}`).join('; ')}.`, action: 'Review confirmed site supply, consumption and physical tank readings.' });
   if (restated.length) flags.push({ tone: 'warning', text: `Closing diesel differs from the calculated closing: ${restated.map((r) => `${r.equipment} reported ${r.reportedClosing} L vs calculated ${Math.round(r.calculatedClosing * 10) / 10} L (${r.reportedClosing - r.calculatedClosing > 0 ? '+' : '−'}${Math.round(Math.abs(r.reportedClosing - r.calculatedClosing) * 10) / 10} L)`).join(', ')}.`, action: 'Confirm the physical tank levels; the fueling request uses the reported closing.' });
   // Diesel against work over the whole period (not just today). Shown as a table with the high burners highlighted; no flag is raised for diesel (see the test).
   const efficiency = fuelEfficiency(rangeOps);
