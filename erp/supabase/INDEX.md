@@ -88,3 +88,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 
 - `20261205_allowance_requester_roles.sql` — operators view only; project-scoped supervisors, HR and Olumide initiate allowance claims, with separate initiator and beneficiary. Run after the allowance-cycle setup.
 - `20261208_diesel_balance_safeguards.sql` — confirmed daily supply, forward tank recalculation from explicit pre-6-Dec anchors, separate physical measurements, pending diesel checks and audited Olumide overrides. Run manually. Review anchor rows and pending reports after setup; earlier physical anchors stop propagation and require an audited anchor correction.
+
+- `20261209_recruitment.sql` — Maintenance Manager public application form, private CV/cover-letter/photo uploads, two referees, HR/management shortlisting, interview decisions and immutable review history. Run manually before sharing the application link.

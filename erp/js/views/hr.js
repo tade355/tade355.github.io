@@ -1,3 +1,6 @@
+import { renderRecruitment } from './recruitment.js';
+import { canManageRecruitment } from '../recruitmentRules.js';
+import { getCurrentUser } from '../session.js';
 import { renderAllowanceClaimReview } from './operatorAllowanceClaims.js';
 import { selectableProjects, selectableEmployees } from '../selectionOptions.js';
 import { employmentCategory } from '../employmentCategory.js';
@@ -146,6 +149,8 @@ export function renderHR(container) {
   const operatorAllowanceTabBtn = el('button', { class: 'tab-btn', type: 'button', onClick: () => setTab('operatorAllowance') }, 'Operator Allowance');
   const trainingProgramsTabBtn = el('button', { class: 'tab-btn', type: 'button', onClick: () => setTab('trainingPrograms') }, 'Training Programs');
   const personHistoryTabBtn = el('button', { class: 'tab-btn', type: 'button', onClick: () => setTab('personHistory') }, 'Person History');
+  const recruitmentTabBtn = el('button', { class: 'tab-btn', type: 'button', onClick: () => setTab('recruitment') }, 'Recruitment');
+  if (canManageRecruitment(getCurrentUser())) tabBar.appendChild(recruitmentTabBtn);
   tabBar.appendChild(employeesTabBtn);
   tabBar.appendChild(personHistoryTabBtn);
   tabBar.appendChild(payrollTabBtn);
@@ -163,6 +168,7 @@ export function renderHR(container) {
 
   function setTab(next) {
     tab = next;
+    recruitmentTabBtn.classList.toggle('active', tab === 'recruitment');
     employeesTabBtn.classList.toggle('active', tab === 'employees');
     memosTabBtn.classList.toggle('active', tab === 'memos');
     assetsTabBtn.classList.toggle('active', tab === 'assets');
@@ -170,7 +176,8 @@ export function renderHR(container) {
     operatorAllowanceTabBtn.classList.toggle('active', tab === 'operatorAllowance');
     trainingProgramsTabBtn.classList.toggle('active', tab === 'trainingPrograms');
     personHistoryTabBtn.classList.toggle('active', tab === 'personHistory');
-    if (tab === 'employees') renderEmployeesTab();
+    if (tab === 'recruitment') { actionSlot.replaceChildren(); body.replaceChildren(); renderRecruitment(body); }
+    else if (tab === 'employees') renderEmployeesTab();
     else if (tab === 'memos') renderMemosTab();
     else if (tab === 'assets') renderAssetsTab();
     else if (tab === 'payroll') renderPayrollTab();
