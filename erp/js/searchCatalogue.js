@@ -8,6 +8,7 @@
 // `perm: 'profitReports'` marks features only Olumide's account can use.
 
 export const CATALOGUE = [
+ {kind:'Tab',route:'hr',tabs:['Recruitment'],label:'Recruitment',words:'vacancy job application applicant CV cover letter photograph referees interview shortlist maintenance manager hiring'},
  {kind:'Feature',route:'operatorAllowances',label:'Request operator allowance',words:'operator allowance claim cycle brought forward bf outstanding unpaid request payment balance statement'},
  {kind:'Feature',route:'accounting',tabs:['Request Payments'],label:'Operator allowance claim corrections',words:'release rejected unpaid allowance claim correction cycle duplicate'},
  {kind:'Tab',route:'dailyStatus',tabs:['Faults & repairs'],label:'Shared Faults & Repairs',words:'operator voice my dozer report fault manager response repair history mechanic linked job resolve original report'},
