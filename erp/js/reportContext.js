@@ -74,7 +74,7 @@ export function liveContext(project) {
     dieselStockCounts: store.get('dieselStockCounts'),
     dozerRatesAsOf,
     hourlyRateAsOf,
-    dieselRateAsOf,
+    dieselRateAsOf: (date, site = project) => dieselRateAsOf(date, site),
     projectRateAsOf,
     operatorAllowanceForRows,
     statsFor: (from, to) => {

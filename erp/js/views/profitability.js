@@ -212,7 +212,7 @@ export function computeProjectStats(project, from, to) {
   const rentalLookup=rentalLookupFor(operations);
   const dozerCost = dozerCostForRows(operations,rentalLookup);
   const ownedDozerRental = ownedDozerRentalForRows(operations,rentalLookup);
-  const dieselCost = operations.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date), 0);
+  const dieselCost = operations.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date, o.siteName), 0);
   const operatorAllowanceCost = operatorAllowanceForRows(operations);
 
   // Costs dated before DASHBOARD_BASIS_FROM use the rules below as before.
@@ -448,7 +448,7 @@ export function computeGroupedStats({ groupBy, from, to, project }) {
     const areaCleared = rows.filter((o) => isHaOperationType(o.operationType)).reduce((sum, o) => sum + o.quantity, 0);
     const fuelUsed = rows.reduce((sum, o) => sum + o.fuelUsed, 0);
     const dozerCost = dozerCostForRows(rows,rentalLookup);
-    const dieselCost = rows.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date), 0);
+    const dieselCost = rows.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date, o.siteName), 0);
     const operatorAllowanceCost = operatorAllowanceForRows(rows);
     const revenue = provisionalRevenueForRows(rows);
     return {

@@ -186,7 +186,7 @@ function computeExpectedRevenue(periodOps) {
 //   dozers only — a Rented dozer's day rate already includes the owner's
 //   own operator, so it doesn't get this on top.
 function computeTentativeCost(periodOps, rosterNames) {
-  const dieselCost = periodOps.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date), 0);
+  const dieselCost = periodOps.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date, o.siteName), 0);
   const totalDieselLitres = periodOps.reduce((sum, o) => sum + (o.fuelUsed || 0), 0);
 
   // Diesel rate is looked up per calendar day (it can change mid-period), so
@@ -195,7 +195,7 @@ function computeTentativeCost(periodOps, rosterNames) {
   const dieselDates = [...new Set(periodOps.map((o) => o.date))].sort();
   const dieselBreakdown = dieselDates.map((date) => {
     const litres = periodOps.filter((o) => o.date === date).reduce((sum, o) => sum + (o.fuelUsed || 0), 0);
-    const rate = dieselRateAsOf(date);
+    const rate = litres > 0 ? periodOps.filter(o => o.date === date).reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date, o.siteName), 0) / litres : 0;
     return { date, litres, rate, cost: litres * rate };
   });
 
@@ -277,7 +277,7 @@ function computeActualWeeklySummary(project, periodStart, periodEnd, dates, peri
       totalDieselLitres: st.fuelUsed, dailyRows,
     };
   }
-  const dieselCost = periodOps.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date), 0);
+  const dieselCost = periodOps.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date, o.siteName), 0);
   const dozerCost = periodOps.reduce((sum, o) => sum + (o.hoursWorked || 0) * hourlyRateAsOf(o.equipment, o.date), 0);
 
   const otherEntries = collectEntries().filter((e) =>
@@ -311,7 +311,7 @@ function computeActualWeeklySummary(project, periodStart, periodEnd, dates, peri
     const dayOps = periodOps.filter((o) => o.date === date);
     const dozersToday = new Set(dayOps.map((o) => o.equipment)).size;
     const dayRevenue = computeExpectedRevenue(dayOps).total;
-    const dayDiesel = dayOps.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date), 0);
+    const dayDiesel = dayOps.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date, o.siteName), 0);
     const dayDozer = dayOps.reduce((sum, o) => sum + (o.hoursWorked || 0) * hourlyRateAsOf(o.equipment, o.date), 0);
     const dayLogisticsOthers = otherEntries.filter((e) => e.date === date).reduce((sum, e) => sum + e.amount, 0);
     const dayCost = dayDiesel + dayDozer + dayLogisticsOthers;

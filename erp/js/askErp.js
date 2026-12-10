@@ -180,7 +180,7 @@ export function answerQuestion(question, ctx, { today, project }) {
   // ---------------------------------------------------------------- targets
   if (has(/(target|break.?even|must (each )?(dozer|machine)|need to clear|required hectares|to (reach|make|achieve|hit) \d+ ?%)/)) {
     const mm = text.match(/(\d{1,2})\s*%/); const margin = mm ? Math.min(60, +mm[1]) / 100 : 0.2;
-    const price = ctx.dieselRateAsOf(lastDate || today);
+    const price = ctx.dieselRateAsOf(lastDate || today, project);
     const rate = ctx.projectRateAsOf(project, 'Phase 1', lastDate || today).rate || 845000;
     const active = ctx.inventory.filter((i) => i.category === 'Heavy Equipment' && i.fleetStatus === 'Active' && allOps.some((o) => o.equipment === i.name));
     const list = (ent.dozers.length ? active.filter((i) => ent.dozers.includes(i.name)) : active);
@@ -239,7 +239,7 @@ export function answerQuestion(question, ctx, { today, project }) {
       const dist = ctx.distributions.filter((d) => d.project === project && d.date >= from && d.date <= to);
       const ops = allOps.filter((o) => o.date >= from && o.date <= to);
       const coll = ctx.fuelCreditCollections.filter((c) => c.date >= from && c.date <= to && c.fuelType === 'Diesel' && !/sold to/i.test(c.notes || ''));
-      return reply(`Diesel in ${range.label}: ${fmt(sum(coll, (c) => c.litres))} L collected for site, ${fmt(sum(dist, (d) => d.litres))} L distributed to dozers, ${fmt(sum(ops, (o) => o.fuelUsed), 1)} L used (${money(sum(ops, (o) => (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date)))}).`, null, notes);
+      return reply(`Diesel in ${range.label}: ${fmt(sum(coll, (c) => c.litres))} L collected for site, ${fmt(sum(dist, (d) => d.litres))} L distributed to dozers, ${fmt(sum(ops, (o) => o.fuelUsed), 1)} L used (${money(sum(ops, (o) => (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date, o.siteName)))}).`, null, notes);
     }
     const rows = x.rows.map((r) => [r.equipment, fmt(r.opening, 1), fmt(r.distributed), fmt(r.used, 1), fmt(r.closing, 1), r.status]);
     return reply(`Diesel on ${dmy(day)}: ${fmt(x.collectedAgo)} L collected${x.soldAgo ? ` (plus ${fmt(x.soldAgo)} L sold on)` : ''}, ${fmt(x.collectedPms)} L PMS, ${fmt(x.distributedToday)} L distributed to dozers, ${fmt(x.usedToday, 1)} L used (${money(x.usedCost)}). On ground: ${x.onGround === null ? 'no stock count' : `${fmt(x.onGround)} L`}.`, rows.length ? { head: ['Dozer', 'Opening', 'Distributed', 'Used', 'Closing', 'Status'], rows } : null, notes);

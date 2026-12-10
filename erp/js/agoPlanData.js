@@ -54,7 +54,7 @@ export function planDefaults(ctx, project, closingDate, since = DASHBOARD_BASIS_
     onGround: dash.diesel.onGround === null ? 0 : dash.diesel.onGround,
     onGroundNote: dash.diesel.onGroundDate ? `Stock count of ${dmy(dash.diesel.onGroundDate)}${dash.diesel.onGroundIn || dash.diesel.onGroundOut ? ` + ${fmt(dash.diesel.onGroundIn)} L collected − ${fmt(dash.diesel.onGroundOut)} L distributed since` : ''}` : 'No stock count logged',
     recipient: supervisorId ? ctx.employees.find((e) => e.id === supervisorId)?.name || '' : '',
-    dieselPrice: ctx.dieselRateAsOf ? ctx.dieselRateAsOf(addDays(closingDate, 1)) : 1900,
+    dieselPrice: ctx.dieselRateAsOf ? ctx.dieselRateAsOf(planDate, project) : 1900,
     pmsPrice: pmsLast ? pmsLast.unitPrice : 1385,
   };
 }

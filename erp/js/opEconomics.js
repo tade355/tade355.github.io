@@ -30,7 +30,7 @@ export function economicsByOp(ctx, project, ops) {
     const rate = ctx.projectRateAsOf(project, o.operationType, o.date).rate || 0;
     const revenue = o.operationType === 'Trekking' ? 0 : (o.quantity || 0) * rate;
     const dozer = rentalLookup(o).cost;
-    const diesel = (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date);
+    const diesel = (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date, o.siteName || project);
     let logistics = 0;
     const key = `${o.date}|${o.equipment}`;
     if (onDashboardBasis(o.date) && ownership !== 'Partnership' && !assigned.has(key)) {

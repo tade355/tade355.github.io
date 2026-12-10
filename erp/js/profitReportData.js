@@ -150,7 +150,7 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
     maintenanceFuel: sum(maintenance, d => d.litres),
     otherUse: sum(dist.filter(d => !['Dozer', 'Tank Drill', 'Tank Transfer'].includes(d.purpose || 'Dozer')), d => d.litres),
     used: sum(ops, (o) => o.fuelUsed),
-    usedCost: sum(ops, (o) => (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date)),
+    usedCost: sum(ops, (o) => (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date, o.siteName || project)),
     daily: [...new Set([...colls.map(row => row.date), ...dist.map(row => row.date), ...legacyLosses.map(row => row.date)])].sort().map(date => {
       const dailyCollections = colls.filter(row => row.date === date && !isSold(row));
       const dailyDistributions = [...dist, ...legacyLosses].filter(row => row.date === date &&
@@ -169,7 +169,7 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
             : row.purpose === 'Tank Drill' ? 'Drilled to site stock'
             : row.purpose === 'Tank Transfer' ? 'Tank transfer'
             : (row.purpose || 'Dozer') === 'Dozer' ? 'Dozer supply' : row.purpose;
-          const price = maintenance?.unitPrice || ctx.dieselRateAsOf(date);
+          const price = maintenance?.unitPrice || ctx.dieselRateAsOf(date, project);
           return { id: row.id, type, equipment: row.equipment || '—', recipient: row.recipient || '',
             litres: Number(row.litres || 0), rate: price > 0 ? price : null,
             amount: price > 0 ? Number(row.litres || 0) * price : null,

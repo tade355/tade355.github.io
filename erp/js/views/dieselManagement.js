@@ -483,7 +483,7 @@ function renderSiteDistributionTab(container) {
       submitLabel: record ? 'Save Maintenance Use' : 'Record Maintenance Use',
       onSubmit: async data => {
         const hours = Number(data.hours);
-        const price = record && record.date === data.date && existing ? existing.unitPrice : dieselRateAsOf(data.date);
+        const price = record && record.date === data.date && existing ? existing.unitPrice : dieselRateAsOf(data.date, data.project);
         if (!Number.isFinite(hours) || hours <= 0) throw new Error('Enter positive maintenance hours.');
         if (!(price > 0)) throw new Error('A diesel purchase price is needed for this date before maintenance cost can be recorded.');
         if (!String(data.reason || '').trim()) throw new Error('Enter the repair reference and explanation.');

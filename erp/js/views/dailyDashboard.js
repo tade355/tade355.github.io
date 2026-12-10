@@ -512,7 +512,7 @@ function profitSection(d) {
     tiles, lineTable,
     el('h4', { class: 'subsection-title' }, 'Contribution by Dozer — Today'),
     contribution.length ? contribTable : el('p', { class: 'section-subtitle' }, 'No dozer reported today.'),
-    el('p', { class: 'section-subtitle' }, 'Cost = dozer rate + diesel + diesel logistics + operator allowance. Break-even = output needed to cover cost.'),
+    el('p', { class: 'section-subtitle' }, 'Cost = dozer rate + diesel (litres used × dated station collection rate) + diesel logistics + operator allowance. Break-even = output needed to cover cost.'),
     el('h4', { class: 'subsection-title' }, 'Machine Recovery'), recovery,
     el('h4', { class: 'subsection-title' }, 'Total Profit'), total,
   ]);

@@ -644,7 +644,7 @@ ${lineRows.join('\n')}
 ${contribRows.join('\n')}
     </tbody>
   </table></div>
-  <p class="lead" style="margin:6px 0 0;font-size:11.5px">Cost = dozer rate + diesel (25L/hr × ₦1,900) + diesel logistics + operator allowance (EMG only). Break-even = output needed to cover cost.</p>
+  <p class="lead" style="margin:6px 0 0;font-size:11.5px">Cost = dozer rate + diesel (recorded litres used × ${money(d.diesel.dieselRate)}/L from dated station collections) + diesel logistics + operator allowance (EMG only). Break-even = output needed to cover cost.</p>
 
   <h3 class="sub-h">Machine Recovery</h3>
   <div class="table-wrap"><table>

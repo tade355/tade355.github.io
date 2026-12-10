@@ -37,3 +37,18 @@ export function dieselPurchasePriceAsOf(date, receipts = [], cashPurchases = [],
  .sort((a,b) => b.date.localeCompare(a.date));
  return prices[0]?.price || Number(fallback) || 0;
 }
+
+// Station collections are the authority for the daily operating diesel rate.
+// Use the latest priced collection day for this project, never a future price.
+// Multiple collections on that day are weighted by litres, not array order.
+export function dieselStationPriceAsOf(date, collections = [], project = '') {
+  const priced = collections.filter(c => c.fuelType === 'Diesel' && c.date && c.date <= date
+    && !isSoldOn(c) && Number.isFinite(Number(c.unitPrice)) && Number(c.unitPrice) > 0
+    && Number.isFinite(Number(c.litres)) && Number(c.litres) > 0);
+  const projectRows = project && project !== 'all' ? priced.filter(c => c.project === project) : [];
+  const rows = projectRows.length ? projectRows : priced;
+  const latestDate = rows.reduce((latest, c) => c.date > latest ? c.date : latest, '');
+  const latest = rows.filter(c => c.date === latestDate);
+  const litres = latest.reduce((sum, c) => sum + Number(c.litres), 0);
+  return litres ? latest.reduce((sum, c) => sum + Number(c.litres) * Number(c.unitPrice), 0) / litres : null;
+}

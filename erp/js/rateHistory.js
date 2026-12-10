@@ -1,4 +1,4 @@
-import { dieselPurchasePriceAsOf } from './dieselSupply.js';
+import { dieselPurchasePriceAsOf, dieselStationPriceAsOf } from './dieselSupply.js';
 import { store } from './store.js';
 import { allDieselReceipts } from './dieselSupplyStore.js';
 import { datedDozerRates } from './dozerRateBasis.js';
@@ -16,11 +16,11 @@ export function hourlyRateAsOf(equipment, date) {
   return dozerRatesAsOf(equipment, date).hourlyRate || 0;
 }
 
-// Diesel price as of a date — derived from the most recent diesel receipt
-// on or before that date (what was actually paid for fuel), falling back
-// to the "Diesel (AGO)" inventory item's current unit cost if no receipt
-// has been logged yet.
-export function dieselRateAsOf(date) {
+// Prefer dated project station collections; old receipts/prepayments and the
+// inventory price are fallbacks only when no priced station collection exists.
+export function dieselRateAsOf(date, project = '') {
+  const stationRate = dieselStationPriceAsOf(date, store.get('fuelCreditCollections'), project);
+  if (stationRate !== null) return stationRate;
   const fallback = store.get('inventory').find((i) => i.name === 'Diesel (AGO)')?.unitCost;
   return dieselPurchasePriceAsOf(date, allDieselReceipts(), store.get('dieselStationPrepayments'), fallback);
 }
