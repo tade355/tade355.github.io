@@ -252,9 +252,16 @@ export function buildDailyDashboard(ctx) {
     const safeguardReview = rows.find(row => row.dieselSafeguardVersion === 1 && !row.dieselFinalized);
     if (safeguardReview) status = safeguardReview.dieselState || 'Diesel review pending';
     else if (rows.some(row => row.dieselManualOverride && row.dieselFinalized)) status = 'Approved correction';
-    return { equipment: name, opening, distributed, used, closing, calculatedClosing, efficiency: ha > 0 ? used / ha : null, status, reportedClosing, worked: rows.length > 0 };
+    const activityHours = sum(rows, row => Number(row.hoursWorked || 0));
+    const hasActivity = activityHours > 0 || used > 0 || ha > 0;
+    const reportedState = fleetState(invByName.get(name) || { name });
+    // Reconciliation status is not machine availability. Rank actual work first,
+    // then dated Active, Idle and maintenance states; unknown status stays last.
+    const activityRank = hasActivity ? 0 : reportedState === 'Active' ? 1
+      : reportedState === 'Idle' ? 2 : reportedState === 'Under Maintenance' ? 3 : 4;
+    return { equipment: name, opening, distributed, used, closing, calculatedClosing, efficiency: ha > 0 ? used / ha : null, status, reportedClosing, worked: rows.length > 0, activityHours, activityRank };
   }).filter((r) => r.opening || r.distributed || r.used || r.closing || r.worked)
-    .sort((a, b) => (b.worked - a.worked) || a.equipment.localeCompare(b.equipment));
+    .sort((a, b) => a.activityRank - b.activityRank || b.activityHours - a.activityHours || a.equipment.localeCompare(b.equipment));
 
   // List every assigned dozer for manual selection; status only suggests defaults. Tank readings remain as of date.
   const fuelingPlanDate=ctx.fuelingPlanDate||addDays(date,1);

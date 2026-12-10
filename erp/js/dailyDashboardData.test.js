@@ -365,3 +365,38 @@ test('an archived machine stays in historical hectares but not today expected re
  assert.equal(d.operations.rows.find(row=>row.equipment==='Archived machine').cumulativeHa,0.4);
  assert.equal(d.operations.fleetCount,1);
 });
+
+
+test('diesel rows rank actual work, dated active, idle, maintenance and unreported; zero-hour reports are not work', () => {
+  const names = ['A Repair', 'B Unknown', 'C Idle', 'D Active', 'E Zero Report', 'F Worker', 'G Worker'];
+  const operations = [
+    op({ date: '2026-10-12', equipment: 'E Zero Report', hoursWorked: 0, fuelUsed: 0, quantity: 0 }),
+    op({ date: '2026-10-12', equipment: 'F Worker', hoursWorked: 4, fuelUsed: 100, quantity: 0.5 }),
+    op({ date: '2026-10-12', equipment: 'G Worker', hoursWorked: 8, fuelUsed: 200, quantity: 1 }),
+  ];
+  const inventory = names.map(name => ({ name, category: 'Heavy Equipment', currentProject: P }));
+  const machineStatusReports = [{ date: '2026-10-12', project: P, lines: [
+    { equipment: 'A Repair', status: 'Breakdown' },
+    { equipment: 'C Idle', status: 'Not Active' },
+    { equipment: 'D Active', status: 'Active' },
+    { equipment: 'E Zero Report', status: 'Not Active' },
+    { equipment: 'G Worker', status: 'Breakdown' },
+  ] }];
+  const distributions = names.map(equipment => ({ equipment, date: '2026-10-12', project: P, litres: 300, purpose: 'Dozer' }));
+  const d = buildDailyDashboard(ctx({ inventory, operations, machineStatusReports, distributions }));
+  assert.deepEqual(d.diesel.rows.map(r => r.equipment), ['G Worker', 'F Worker', 'D Active', 'C Idle', 'E Zero Report', 'A Repair', 'B Unknown']);
+  assert.equal(d.diesel.rows.find(r => r.equipment === 'G Worker').used, 200);
+  assert.equal(d.diesel.rows.find(r => r.equipment === 'F Worker').closing, 200);
+});
+
+test('diesel activity ordering ignores status reports after the selected date', () => {
+  const names = ['A Idle', 'B Active'];
+  const inventory = names.map(name => ({ name, category: 'Heavy Equipment', currentProject: P }));
+  const machineStatusReports = [
+    { date: '2026-10-12', project: P, lines: [{ equipment: 'A Idle', status: 'Not Active' }, { equipment: 'B Active', status: 'Active' }] },
+    { date: '2026-10-13', project: P, lines: [{ equipment: 'A Idle', status: 'Active' }, { equipment: 'B Active', status: 'Breakdown' }] },
+  ];
+  const distributions = names.map(equipment => ({ equipment, date: '2026-10-12', project: P, litres: 100, purpose: 'Dozer' }));
+  const d = buildDailyDashboard(ctx({ inventory, operations: [], machineStatusReports, distributions }));
+  assert.deepEqual(d.diesel.rows.map(r => r.equipment), ['B Active', 'A Idle']);
+});

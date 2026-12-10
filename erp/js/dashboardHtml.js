@@ -522,6 +522,7 @@ ${frLines}
     </div>
   </div>
 
+  <p class="lead">Sorted by activity: worked today (highest hours first), active with no recorded work, idle, under maintenance, then unreported.</p>
   <div class="table-wrap"><table id="tbl-diesel" style="margin-top:16px">
     <thead>
       <tr>
