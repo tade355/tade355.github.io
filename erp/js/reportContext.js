@@ -88,6 +88,7 @@ export function liveContext(project) {
         if (values.every((value) => typeof value === 'number')) merged[key] = values.reduce((sum, value) => sum + value, 0);
         else if (values.every((value) => typeof value === 'boolean')) merged[key] = values.some(Boolean);
       });
+      merged.vehicleMaintenanceRows=rows.flatMap(row=>row.vehicleMaintenanceRows||[]);
       const registers=rows.map(row=>row.logisticsRegister).filter(Boolean);
       merged.logisticsRegister={
         rows:registers.flatMap(r=>r.rows), issues:registers.flatMap(r=>r.issues),

@@ -61,8 +61,11 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
   const rows = economicsByOp(ctx, project, ops);
   const days = [...new Set(ops.map((o) => o.date))];
   const totals = ctx.statsFor(from, to);
+  const workingDays = days.length;
+  for(const row of totals.vehicleMaintenanceRows||[])if(!days.includes(row.date))days.push(row.date);
+  days.sort();
 
-  const report = { project, from, to, sections: [...want], days, totals, workingDays: days.length, ops: ops.length };
+  const report = { project, from, to, sections: [...want], days, totals, workingDays, ops: ops.length };
   report.overall = aggregate(rows);
   report.logistics = totals.logisticsRegister || {rows:[],issues:[],actualTotal:0,estimateTotal:0,reviewCount:0};
 

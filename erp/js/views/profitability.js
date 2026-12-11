@@ -1,3 +1,4 @@
+import { vehicleMaintenanceCosts } from '../vehicleMaintenanceCosts.js';
 import { isClaimLinkedExpense } from '../allowanceClaims.js';
 import { requireFinanceAccess } from './financeGuard.js';
 import { additionalOperatingCosts } from '../additionalOperatingCosts.js';
@@ -57,7 +58,7 @@ function ownedDozerRentalForRows(rows,lookup=rentalLookupFor(rows)) {
 // to/from lenders and owners), not operations spend, and Maintenance belongs
 // to Machine Management Profitability (rental rate generated minus
 // maintenance cost, per dozer) — a separate report, not Daily Operations.
-const NON_OPERATIONS_COST_CATEGORIES = new Set(['Logistics', 'Fuel', 'Loan Repayment / Profit Distribution', 'Maintenance']);
+const NON_OPERATIONS_COST_CATEGORIES = new Set(['Logistics', 'Fuel', 'Loan Repayment / Profit Distribution', 'Maintenance', 'Vehicle Maintenance']);
 
 // Diesel Logistics (commercial bikes) switched from manually-logged Expense
 // records to this computed formula on this date — operations before it keep
@@ -243,6 +244,8 @@ export function computeProjectStats(project, from, to) {
 
   const additionalCosts = additionalOperatingCosts({fundRequests: store.get('fundRequests'), expenses: store.get('expenses')}, project, from, to, todayISOString());
   const manualOperationsCost = additionalCosts.manualOperations;
+  const vehicleMaintenance = vehicleMaintenanceCosts({fundRequests:store.get('fundRequests'),expenses:store.get('expenses')},project,from,to,todayISOString());
+  const vehicleMaintenanceCost = vehicleMaintenance.total;
   const vehicleLogisticsCost = logisticsRegister.vehicleRepairs || 0;
   const logisticsCost = legacyExpenses.filter((e) => e.category === 'Logistics' && isStaffOrDieselTransport(e)).reduce((sum, e) => sum + e.amount, 0)
     + legacyRequests.filter((r) => r.costHead === 'Logistics' && isStaffOrDieselTransport(r)).reduce((sum, r) => sum + fundRequestTotal(r), 0)
@@ -269,7 +272,7 @@ export function computeProjectStats(project, from, to) {
     ? expenses.filter(isLowbedCost).reduce((sum, e) => sum + Number(e.amount || 0), 0)
       + fundRequests.filter(isLowbedCost).reduce((sum, r) => sum + fundRequestTotal(r), 0)
     : 0;
-  const totalCost = dozerCost + dieselCost + operatorAllowanceCost + logisticsCost + otherCost + pmsCost + lowbedCost;
+  const totalCost = dozerCost + dieselCost + operatorAllowanceCost + logisticsCost + otherCost + pmsCost + lowbedCost + vehicleMaintenanceCost;
 
   // Machine Recovery (dashboard basis only).
   const mcRecovered = machineRecoveredBasis(operations, ownershipByName, hourlyRateAsOf,(name,date)=>dozerRatesAsOf(name,date).rentalRatePerDay,store.get('operations'));
@@ -299,6 +302,8 @@ export function computeProjectStats(project, from, to) {
     logisticsCost,
     manualOperationsCost,
     vehicleLogisticsCost,
+    vehicleMaintenanceCost,
+    vehicleMaintenanceRows: vehicleMaintenance.rows,
     accommodationCost: logisticsRegister.accommodation || 0,
     additionalCostIssues: additionalCosts.issues,
     lowbedCost,
@@ -592,6 +597,7 @@ function renderAllProjects(body, from, to) {
       { key: 'operatorAllowanceCost', label: 'Operator Allowance', render: (r) => formatCurrency(r.operatorAllowanceCost) },
       { key: 'logisticsCost', label: 'Logistics Cost', render: (r) => formatCurrency(r.logisticsCost) },
       { key: 'lowbedCost', label: 'Lowbed / Mobilisation', render: (r) => formatCurrency(r.lowbedCost) },
+      { key:'vehicleMaintenanceCost',label:'Vehicle maintenance',render:r=>formatCurrency(r.vehicleMaintenanceCost||0) },
       { key: 'otherCost', label: 'Other Cost', render: (r) => formatCurrency(r.otherCost) },
       { key: 'totalCost', label: 'Total Cost', render: (r) => formatCurrency(r.totalCost) },
       { key: 'opsProfit', label: 'Operations Profit', render: (r) => el('strong', { class: r.opsProfit >= 0 ? 'text-good' : 'text-critical' }, formatCurrency(r.opsProfit)) },
@@ -616,6 +622,7 @@ function renderDashboardBasis(body, project, from, to) {
     .map((o) => o.date))].sort();
   const s = computeProjectStats(project, effFrom, to);
   for (const row of s.logisticsRegister.rows.filter(r=>r.counted)) if(!dates.includes(row.date)) dates.push(row.date);
+  for(const row of s.vehicleMaintenanceRows||[])if(!dates.includes(row.date))dates.push(row.date);
   dates.sort();
   if (!dates.length) return;
   const days = dates.map((d) => ({ date: d, ...computeProjectStats(project, d, d) }));
@@ -634,6 +641,7 @@ function renderDashboardBasis(body, project, from, to) {
     ['Revenue', s.provisionalRevenue, `${s.areaCleared.toFixed(1)} ha × contract rate`],
     ['Diesel Cost', s.dieselCost, `${s.fuelUsed.toLocaleString()} L used × diesel price`],
     ['Logistics', s.logisticsCost, 'Staff/diesel transport, bike fuel, and hotel/accommodation and bike/Tacoma repairs and servicing; excludes lowbed'],
+    ['Vehicle maintenance', s.vehicleMaintenanceCost || 0, 'Approved repairs assigned to this project; payments are not a second cost'],
     ['Manual Operations', s.manualOperationsCost || 0, 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
     ['Operator Allowance', s.operatorAllowanceCost, 'Owned EMG fleet: day rate per 8 hrs (₦50,000 on Sundays)'],
     ['Supervisor Sunday Allowance', s.supervisorSundayAllowance, SUNDAY_BONUS_BASIS_TEXT],
@@ -649,6 +657,18 @@ function renderDashboardBasis(body, project, from, to) {
     el('thead', {}, [el('tr', {}, [el('th', {}, 'Line'), el('th', {}, 'Amount'), el('th', {}, 'Basis')])]),
     el('tbody', {}, lineRows),
   ])]));
+
+  if(s.vehicleMaintenanceRows?.length){
+    const detail=el('details',{},[el('summary',{},'Vehicle maintenance — cost sources')]);
+    const table=el('div');detail.append(table);body.append(detail);
+    renderTable(table,{columns:[
+      {key:'date',label:'Cost date',render:r=>formatDate(r.date)},
+      {key:'source',label:'Reference'},
+      {key:'description',label:'Repair',wrap:true},
+      {key:'kind',label:'Source'},
+      {key:'amount',label:'Cost',render:r=>formatCurrency(r.amount)},
+    ],rows:s.vehicleMaintenanceRows});
+  }
 
   const transportDetails = el('details', {}, [el('summary', {}, 'Logistics cost register — actuals, estimates and reconciliation')]);
   transportDetails.append(el('p', {}, formatCurrency(s.logisticsRegister.actualTotal) + ' actual · ' +
@@ -730,6 +750,7 @@ function renderSingleProject(body, project, from, to) {
       { label: 'Diesel', value: s.dieselCost, colorVar: CATEGORICAL_COLORS[1] },
       { label: 'Operator Allowance', value: s.operatorAllowanceCost, colorVar: CATEGORICAL_COLORS[2] },
       { label: 'Logistics', value: s.logisticsCost, colorVar: CATEGORICAL_COLORS[3] },
+      { label: 'Vehicle maintenance', value: s.vehicleMaintenanceCost || 0, colorVar: CATEGORICAL_COLORS[4] },
       { label: 'Other', value: s.otherCost, colorVar: CATEGORICAL_COLORS[4] },
       { label: 'PMS', value: s.pmsCost, colorVar: CATEGORICAL_COLORS[5 % CATEGORICAL_COLORS.length] },
     ],

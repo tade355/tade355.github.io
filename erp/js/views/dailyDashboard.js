@@ -440,6 +440,7 @@ function profitSection(d) {
   const lines = [
     ['Revenue', 'provisionalRevenue', 'Ha × contract rate'],
     ['Diesel Cost', 'dieselCost', 'Litres used × diesel price'],
+    ['Vehicle maintenance', 'vehicleMaintenanceCost', 'Approved repairs assigned to this project; counted once, regardless of payment'],
     ['Manual Operations', 'manualOperationsCost', 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
     ['Logistics', 'logisticsCost', 'Staff/diesel transport, bike fuel and hotel/accommodation and bike/Tacoma repairs and servicing; actual dated costs'],
     ['Operator Allowance', 'operatorAllowanceCost', 'Owned EMG operators, day rate per 8 hrs'],
