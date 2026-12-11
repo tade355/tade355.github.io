@@ -1,3 +1,4 @@
+import { compareRequestSubmissions, formatRequestSubmission, requestSubmittedAt } from '../requestReminderRules.js';
 import { selectableProjects, selectableEmployees } from '../selectionOptions.js';
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
@@ -207,7 +208,7 @@ export function renderLeaveAttendance(container) {
 
     function refresh() {
       const allRows = store.get('leaveRequests');
-      const rows = filterLeaveRequests(allRows).slice().sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
+      const rows = filterLeaveRequests(allRows).slice().sort(compareRequestSubmissions);
       const pending = rows.filter((r) => r.status === 'Pending').length;
 
       const currentUserId = getCurrentUserId();
@@ -246,6 +247,7 @@ export function renderLeaveAttendance(container) {
 
       renderTable(tableContainer, {
         columns: [
+          {key:'submittedTime',label:'Submitted date / time',render:formatRequestSubmission,sortValue:r=>requestSubmittedAt(r)||r.appliedDate||r.date},
           { key: 'employee', label: 'Employee', render: (r) => employeeName(r.employeeId) },
           { key: 'leaveType', label: 'Type' },
           { key: 'startDate', label: 'Start', render: (r) => formatDate(r.startDate) },

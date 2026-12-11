@@ -1,3 +1,5 @@
+import { loadRequestReminders, requestReminderPanel } from '../requestReminders.js';
+import { compareRequestSubmissions, formatRequestSubmission, requestSubmittedAt } from '../requestReminderRules.js';
 import { isOperatorAccount } from '../operatorPortalData.js';
 import { attachLogisticsFields } from '../logisticsForm.js';
 import { requestCategoryLabel } from '../requestCostClassification.js';
@@ -525,10 +527,12 @@ function renderRequestsTab(container, onRefresh = () => {}) {
 
   let signatures;
   let signatureError='';
+  let reminders;
   async function refresh() {
     try { signatures=await loadSignatureStates(); signatureError=''; } catch(error){ signatures=undefined;signatureError=error.message; }
+    try { reminders=await loadRequestReminders(); } catch { reminders=null; }
     onRefresh();
-    const allRows = filterFundRequests(store.get('fundRequests')).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id, undefined, { numeric: true }));
+    const allRows = filterFundRequests(store.get('fundRequests')).slice().sort(compareRequestSubmissions);
     let rows = allRows.filter((r) => requestView === 'active' ? r.status === 'Pending' : r.status !== 'Pending');
     const pending = allRows.filter((r) => r.status === 'Pending').length;
     const totalPending = allRows.filter((r) => r.status === 'Pending').reduce((sum, r) => sum + totalOf(r), 0);
@@ -547,7 +551,8 @@ function renderRequestsTab(container, onRefresh = () => {}) {
 
     renderTable(tableContainer, {
       columns: [
-        { key: 'submittedDate', label: 'Date', render: (r) => formatDate(requestSubmissionDate(r)), sortValue: requestSubmissionDate },
+        { key: 'submittedDate', label: 'Submitted date / time', render: formatRequestSubmission, sortValue:r=>requestSubmittedAt(r)||requestSubmissionDate(r) },
+        { key:'reminders',label:'Reminders',wrap:true,sort:false,render:r=>requestReminderPanel(r,signatures?.get(r.id),reminders?.get(r.id),refresh,!!reminders) },
         { key: 'status', label: 'Status', render: (r) => statusPill(r.status) },
         { key: 'signatures', label: 'A/B and payment', wrap:true, render:r=>signatureError ? 'Signature status unavailable' : signatures ? signatureSummary(r,signatures.get(r.id)) : 'A/B setup pending' },
         { key: 'total', label: 'Amount', render: (r) => formatCurrency(totalOf(r)) },

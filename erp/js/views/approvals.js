@@ -1,3 +1,5 @@
+import { loadRequestReminders, requestReminderPanel } from '../requestReminders.js';
+import { compareRequestSubmissions, compareReminderQueue, formatRequestSubmission, activeRequestReminder } from '../requestReminderRules.js';
 import { loadSignatureStates, signatureSummary, signatureActions, awaitingSignature, paymentAuthorization } from '../fundSignatures.js';
 import { requestCategoryLabel } from '../requestCostClassification.js';
 import { renderFuelWorkflow } from './fuelWorkflow.js';
@@ -93,8 +95,10 @@ export function renderApprovals(container, onRefresh = () => {}) {
   container.appendChild(summarySlot);
   let signatures;
   let signatureError = '';
+  let reminders;
   const signatureStatus = el('p', {role:'status'}, 'Loading A/B signatures…');
-  const signatureView = el('select', {'aria-label':'Signature queue'}, [el('option',{value:'mine'},'Awaiting my signature'),el('option',{value:'payments'},'Approved / recommended — record payment'),el('option',{value:'all'},'All signatures and payment statuses')]);
+  const signatureView = el('select', {'aria-label':'Signature queue'}, [el('option',{value:'mine'},'Awaiting my signature'),el('option',{value:'payments'},'Approved / recommended — record payment'),el('option',{value:'reminders'},'Reminders — existing requests'),el('option',{value:'all'},'All signatures and payment statuses')]);
+  if(new URLSearchParams(location.hash.split('?')[1]||'').get('reminder'))signatureView.value='reminders';
   container.append(signatureStatus,signatureView);
   signatureView.addEventListener('change',refresh);
   const tableContainer = el('div');
@@ -150,6 +154,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
   async function refresh() {
     try { signatures = await loadSignatureStates(); signatureError=''; }
     catch(error) { signatures = undefined; signatureError=error.message; }
+    try { reminders=await loadRequestReminders(); } catch { reminders=null; }
     signatureStatus.textContent=signatureError ? 'Could not verify signatures: '+signatureError : signatures ? 'B: COO recommends · A: CEO approves. Accounts may pay after either signature. Olumide and Gideon can also record completed payments here. CEO holds block further payment.' : 'A/B setup is pending. Existing approval rules remain active.';
     signatureView.hidden=!signatures;
     onRefresh();
@@ -160,12 +165,12 @@ export function renderApprovals(container, onRefresh = () => {}) {
     let vouchers = [];
 
     if (canDecideFundRequests()) {
-      fundRequests = filterFundRequests(store.get('fundRequests')).filter((r) => signatures ? signatureView.value==='all' || (signatureView.value==='payments' ? paymentAuthorization(r,signatures.get(r.id)).allowed : awaitingSignature(r,signatures.get(r.id),getCurrentUserId())) : !signatureError && r.status==='Pending');
+      fundRequests = filterFundRequests(store.get('fundRequests')).filter((r) => signatures ? signatureView.value==='all' || (signatureView.value==='reminders' ? !!activeRequestReminder(r,signatures.get(r.id),reminders?.get(r.id)) : signatureView.value==='payments' ? paymentAuthorization(r,signatures.get(r.id)).allowed : awaitingSignature(r,signatures.get(r.id),getCurrentUserId())) : !signatureError && r.status==='Pending');
     }
-    if (canDecideLeave()) {
+    if (canDecideLeave() && signatureView.value!=='reminders') {
       leaveRequests = filterLeaveRequests(store.get('leaveRequests')).filter((r) => r.status === 'Pending');
     }
-    if (tier === 'Admin' || tier === 'Supervisor') {
+    if ((tier === 'Admin' || tier === 'Supervisor') && signatureView.value!=='reminders') {
       vouchers = filterByProject(store.get('fuelingVouchers'), 'project').filter((r) => r.status === 'Pending Approval');
     }
 
@@ -191,7 +196,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
         amount: r.estimatedCost,
         record: r, collection: 'fuelingVouchers',
       })),
-    ].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.record.id.localeCompare(a.record.id, undefined, { numeric: true }));
+    ].sort((a,b)=>compareRequestSubmissions(a.record,b.record));
 
     summarySlot.innerHTML = '';
     summarySlot.appendChild(el('div', { class: 'stats-grid' }, [
@@ -200,8 +205,11 @@ export function renderApprovals(container, onRefresh = () => {}) {
       statCard({ label: 'Leave Requests', value: String(leaveRequests.length) }),
       statCard({ label: 'Vouchers', value: String(vouchers.length) }),
     ]));
+    const reminderCount=filterFundRequests(store.get('fundRequests')).filter(r=>activeRequestReminder(r,signatures?.get(r.id),reminders?.get(r.id))).length;
+    if(reminderCount)summarySlot.append(el('button',{type:'button',class:'btn btn-ghost',onClick:()=>{signatureView.value='reminders';refresh();}},`${reminderCount} existing request(s) have reminders — open reminder queue`));
 
     tableContainer.replaceChildren();
+    if(signatureView.value==='reminders')rows.sort((a,b)=>compareReminderQueue(a.record,b.record,signatures,reminders));
     const search = el('input', { type: 'search', placeholder: 'Search project, requester or request…', 'aria-label': 'Search approvals' });
     tableContainer.appendChild(search);
     const cards = el('div', { class: 'approval-card-list' });
@@ -217,11 +225,12 @@ export function renderApprovals(container, onRefresh = () => {}) {
         return el('article', { class: 'approval-request-card' }, [
           el('strong', {}, r.type + ' · ' + r.record.id),
           el('h3', {}, r.amount === null ? r.summary : formatCurrency(r.amount)),
-          el('p', {}, r.by + ' · ' + (r.record.project || 'No project') + ' · Submitted ' + formatDate(requestSubmissionDate(r.record))),
+          el('p', {}, r.by + ' · ' + (r.record.project || 'No project') + ' · Submitted ' + formatRequestSubmission(r.record)),
           r.collection === 'fundRequests' ? el('p', {}, 'Category: ' + requestCategoryLabel(r.record) + (r.record.equipment ? ' · Dozer: ' + r.record.equipment : '')) : null,
           shortSummary(r.summary),
           r.collection === 'fundRequests' && findDuplicateRequests(r.record, store.get('fundRequests').filter(other=>other.id!==r.record.id)).length ? el('p',{},'Possible duplicate — review related requests before deciding.') : null,
           r.record.approvalNote ? el('p',{},'Latest feedback: '+r.record.approvalNote) : null,
+          r.collection === 'fundRequests' ? requestReminderPanel(r.record,signatures?.get(r.record.id),reminders?.get(r.record.id),refresh,!!reminders) : null,
           r.collection === 'fundRequests' ? paymentCard(signatures && !paymentAuthorization(r.record,signatures.get(r.record.id)).allowed ? {...r.record,status:'Held'} : r.record) : null,
           breakdown,
           r.collection === 'fundRequests' && r.record.status==='Pending' ? el('button',{type:'button',class:'btn btn-ghost',onClick:async()=>{

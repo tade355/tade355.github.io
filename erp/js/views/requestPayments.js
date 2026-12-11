@@ -1,3 +1,5 @@
+import { loadRequestReminders, requestReminderPanel } from '../requestReminders.js';
+import { formatRequestSubmission } from '../requestReminderRules.js';
 import { loadSignatureStates, signatureSummary, paymentAuthorization, recordSignaturePayment, openSignedPaymentForm } from '../fundSignatures.js';
 import { renderAllowanceClaimReview } from './operatorAllowanceClaims.js';
 import { store } from '../store.js';
@@ -18,15 +20,17 @@ export function renderRequestPayments(container) {
   const search = el('input', {type:'search',placeholder:'Search approved requests…','aria-label':'Search payments'});
   const cards = el('div',{class:'approval-card-list'});
   const historyStatus = el('p', { role: 'status' }, 'Loading approval dates…');
-  container.append(el('p', {}, 'Newest approvals first · grouped using Nigeria time.'), search, historyStatus, cards);
+  container.append(el('p', {}, 'Newest submissions first · grouped by submission date in Nigeria time. Payment reminders appear first in a separate group.'), search, historyStatus, cards);
   let signatures;
   let signatureError = '';
+  let reminders;
   let approvalTimes = new Map();
   const expanded = new Map();
   const approvalDateText = value => new Date(value).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
   async function loadApprovalHistory() {
     try {
       signatures=await loadSignatureStates(); signatureError='';
+      try { reminders=await loadRequestReminders(); } catch { reminders=null; }
       const audit = await fetchAllPages(async (from, to) => {
         const { data, error } = await supabase.from('fund_request_approval_audit')
           .select('id,request_id,to_status,acted_at').in('to_status', ['Approved', 'Partially Approved'])
@@ -57,16 +61,17 @@ export function renderRequestPayments(container) {
         el('strong',{},r.id+' · '+(r.project||'No project')),
         el('h3',{},formatCurrency(due)+' to pay'),
         el('p', {}, r.queueApprovedAt ? 'Authorized ' + approvalDateText(r.queueApprovedAt) + ' WAT' : 'Approval date unavailable'),
-        el('p', {}, 'Submitted ' + formatDate(requestSubmissionDate(r))),
+        el('p', {}, 'Submitted ' + formatRequestSubmission(r)),
         el('p', {}, 'Category: ' + (r.costHead || 'Not categorized') + (r.equipment ? ' · Dozer: ' + r.equipment : '')),
         el('p',{},r.description||'Fund request'),
         el('p',{},'Requested '+formatCurrency(total)+' · Approved '+formatCurrency(approved)+' · Paid '+formatCurrency(paid)),
         el('p',{},(recipient.accountName||'Missing account name')+' · '+(recipient.bankName||'Missing bank')+' · '+(recipient.accountNumber||'Missing account number')),
         r.approvalNote?el('p',{},'Approval note: '+r.approvalNote):null,
         signatures ? signatureSummary(r,signatures.get(r.id)) : null,
+        requestReminderPanel(r,signatures?.get(r.id),reminders?.get(r.id),loadApprovalHistory,!!reminders),
         paymentCard(signatures && !paymentAuthorization(r,signatures.get(r.id)).allowed ? {...r,status:'Held'} : r),
         el('details',{},[el('summary',{},'Items'),...(r.items||[]).map(i=>el('p',{},i.description+' — '+formatCurrency(i.amount)))]),
-        el('button',{type:'button',class:'btn btn-primary',disabled:!!signatureError || signatures && !paymentAuthorization(r,signatures.get(r.id)).allowed,onClick:()=>{
+        el('button',{type:'button',class:'btn btn-primary',...((!!signatureError || signatures && !paymentAuthorization(r,signatures.get(r.id)).allowed)?{disabled:true}:{}),onClick:()=>{
           if(signatures){openSignedPaymentForm(r,loadApprovalHistory).catch(error=>window.alert(error.message));return;}
           const token=crypto.randomUUID();
           if(!recipient.accountNumber||!recipient.bankName){window.alert('Recipient bank details are incomplete. Resolve these before payment.');return;}
@@ -101,7 +106,7 @@ export function renderRequestPayments(container) {
       ]);
     };
     cards.replaceChildren();
-    const groups = groupApprovedPayments(rows, approvalTimes).filter(group => group.rows.length);
+    const groups = groupApprovedPayments(rows, approvalTimes, new Date(), { sortBySubmission:true, signatures, reminders }).filter(group => group.rows.length);
     for (const group of groups) {
       const due = group.rows.reduce((sum, r) => {
         const total = (r.items || []).reduce((s, item) => s + Number(item.amount || 0), 0);

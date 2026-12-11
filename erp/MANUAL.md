@@ -946,3 +946,11 @@ async function boot() {
 
 boot();
 
+
+### Request reminders and submission order
+
+The requester, Olumide and Gideon can use **Remind for approval** or **Remind for payment** on an existing fund request. It is a reminder, not a new submission: it does not duplicate the request, change its amount/date or clear signatures. Approval reminders notify COO/CEO; authorized unpaid requests can send payment reminders to Accounts and COO/CEO. Each type has a shared one-hour cooldown per request. Held, rejected and fully paid requests cannot be chased for payment. Every reminder keeps its sender, server time and note in an immutable history.
+
+Approvals has a **Reminders — existing requests** queue, also opened by reminder alerts. Request Payments puts payment reminders in their own group. Normal request lists sort newest submission first using the original created timestamp, display Nigeria time and never substitute the approval/payment/edit time. Old rows without a timestamp explicitly show time unavailable. Request History keeps chronological order when a reminder is sent.
+
+**Setup:** run the whole `supabase/20261211_fund_request_reminders.sql` script once in Supabase SQL Editor, then reload the ERP. Publishing this file does not apply it. Until installed, request and payment actions continue normally and reminders show a setup/unavailable message.

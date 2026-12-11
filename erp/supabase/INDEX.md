@@ -94,3 +94,4 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 - 20261211_simple_logistics_requests.sql — allow all six simplified Logistics choices; preserve cost-date and duplicate safeguards. Run manually in Supabase SQL Editor.
 
 - `20261211_private_messages.sql` — private direct and assignment-scoped project conversations, idempotent sends, read receipts and generic alerts. No existing module permissions change.
+- `20261211_fund_request_reminders.sql` — requester/COO/CEO approval and payment reminders, immutable sender/time/note history, one-hour shared cooldown, in-app notifications and strict current-payment authorization. Run manually after A/B signatures; does not alter requests or payments.

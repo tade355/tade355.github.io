@@ -1,3 +1,4 @@
+import { compareRequestSubmissions, formatRequestSubmission } from '../requestReminderRules.js';
 import { buildLogisticsRegister, LOGISTICS_COMPONENTS, validateCostBasis } from '../logisticsRegister.js';
 import { selectableProjects, selectableMachines } from '../selectionOptions.js';
 import { store } from '../store.js';
@@ -157,7 +158,7 @@ export function renderFuelWorkflow(container,{approvalsOnly=false,costsOnly=fals
   }
   function view(r){
     openCustomModal({title:r.id+' · '+r.project,wide:true,build:body=>{
-      body.append(el('p',{},r.status+' · Submitted '+new Date(r.createdAt).toLocaleString()));
+      body.append(el('p',{},r.status+' · Submitted '+formatRequestSubmission(r)));
       if(r.kind==='Fuel') {
         const table=el('div');body.append(table);
         renderTable(table,{columns:[{key:'product',label:'Product'},{key:'equipment',label:'Equipment'},{key:'purpose',label:'Purpose'},
@@ -178,7 +179,7 @@ export function renderFuelWorkflow(container,{approvalsOnly=false,costsOnly=fals
     if(costsOnly) rows=rows.filter(r=>r.kind==='Cost');
     if(project.value) rows=rows.filter(r=>r.project===project.value);
     if(state.value!=='All statuses') rows=rows.filter(r=>r.status===state.value);
-    rows=rows.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+    rows=rows.slice().sort(compareRequestSubmissions);
     list.replaceChildren();
     message.textContent=costsOnly?'You can update your reimbursement request while it awaits approval. Once approved or paid, submit a new request for any additional cost.':'Reported costs affect the date incurred. Unapproved costs are provisional; later payments reduce the payable without adding the cost again.';
     for(const r of rows){
@@ -202,6 +203,7 @@ export function renderFuelWorkflow(container,{approvalsOnly=false,costsOnly=fals
         el('strong',{},r.id+' · '+r.kind),statusPill(r.status),
         r.kind==='Fuel'&&(r.events||[]).some(e=>e.type==='collection')?statusPill(workflowOutstanding(r)===0?'Fully Paid':(r.events||[]).some(e=>e.type==='payment')?'Partially Paid':'Awaiting Payment'):null,
         el('p',{},r.project),
+        el('p',{},'Submitted '+formatRequestSubmission(r)),
         el('p',{},r.kind==='Fuel'?r.data.station+' · '+formatDate(r.data.supplyDate)+' · '+r.data.supplyMethod:r.data.description+' · Incurred '+formatDate(r.data.incurredDate)+(r.data.incurredTo&&r.data.incurredTo!==r.data.incurredDate?' to '+formatDate(r.data.incurredTo):'')+(r.data.equipment?' · '+r.data.equipment:'')),
         el('p',{},'Outstanding: '+formatCurrency(r.data.supplyMethod==='Site stock'?0:workflowOutstanding(r))),actions]));
     }
