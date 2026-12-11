@@ -9,15 +9,15 @@ export function attachLogisticsFields(row, initial, config) {
     const input=el('select',{'aria-label':name},options.map(([value,text])=>el('option',{value},text)));
     input.value=value||'';return input;
   };
-  const component=select('Transport component',[['','— Select component —'],...LOGISTICS_COMPONENTS.map(c=>[c,c])],b.component||inferLogisticsComponent(initial.description));
+  const component=select('Transport component',[['','— What is this for? —'],...LOGISTICS_COMPONENTS.map(c=>[c,c==='Hotel / accommodation'?'Accommodation':c])],b.component||inferLogisticsComponent(initial.description));
   const date=el('input',{type:'date','aria-label':'Date cost incurred'});date.value=b.incurredDate||config.date();
   const treatment=select('Cost treatment',[
-    ['Incurred','Actual cost incurred'],['Additional','Additional trip / separate cost'],
-    ['Linked','Pay an existing recorded cost'],['Settlement','Previous balance / settlement only'],
+    ['Incurred','New cost'],['Additional','Separate extra trip / cost'],
+    ['Linked','Pay a cost already recorded'],['Settlement','Pay a previous balance'],
     ['Estimate','Planned / estimate'],
-  ],b.treatment||(initial.description?'':'Incurred'));
+  ],b.treatment||(config.requestId && initial.description?'':'Incurred'));
   // Existing legacy rows stay unclassified until the reviewer explicitly chooses.
-  if(initial.description&&!b.treatment) {
+  if(config.requestId&&initial.description&&!b.treatment) {
     treatment.prepend(el('option',{value:''},'— Classify this existing line —'));treatment.value='';
   }
   const service=el('input',{type:'text','aria-label':'Trip or receipt reference',placeholder:'Provider, trip or receipt reference'});
@@ -27,20 +27,34 @@ export function attachLogisticsFields(row, initial, config) {
   note.value=b.note||'';
   const message=el('small',{'aria-live':'polite'});
   const serviceField=label('Trip / receipt reference',service),sourceField=label('Existing cost',source),noteField=label('Reason / notes',note);
-  const box=el('fieldset',{class:'request-item-name'},[
-    el('legend',{},'Logistics: date and cost basis'),
-    el('p',{},'Actual costs count immediately. Linking or paying a recorded cost does not add it again. Enter one dated line per transport component.'),
-    el('div',{class:'form-grid-2'},[label('Component',component),label('Date incurred',date),label('Cost treatment',treatment),
-      serviceField,sourceField,noteField]),message,
+  const options=el('details',{class:'request-item-name'},[
+    el('summary',{},'Date and payment options'),
+    el('div',{class:'form-grid-2'},[label('Cost incurred on',date),label('Is this a new cost?',treatment),serviceField,sourceField,noteField]),
   ]);
-  row.append(box);
+  const box=el('fieldset',{class:'request-item-name'},[
+    el('legend',{},'Logistics'),label('What is this for?',component),
+    el('small',{},'Check the suggested choice before sending. The cost date defaults to the request date.'),
+    options,message,
+  ]);
+  let componentChosen=!!b.component, dateChosen=!!b.incurredDate, treatmentChosen=!!b.treatment;
+  const description=row.querySelector?.('.li-description');
+  description?.addEventListener('input',()=>{
+    if(!componentChosen)component.value=inferLogisticsComponent(description.value);
+    refresh();
+  });
+  component.addEventListener('change',()=>{componentChosen=true;});
+  date.addEventListener('change',()=>{dateChosen=true;});
+  treatment.addEventListener('change',()=>{treatmentChosen=true;});
+  if(description)row.insertBefore(box,description.parentElement.nextSibling);else row.append(box);
   function read() {
     if(!treatment.value) return null;
     return {component:component.value,incurredDate:date.value,treatment:treatment.value,eventRef,
-      sourceRef:source.value,serviceRef:service.value.trim(),note:note.value.trim()};
+      sourceRef:source.value,serviceRef:service.value.trim(),note:note.value.trim()||(component.value==='Other logistics'?(description?.value||initial.description||'').trim():'')};
   }
   function refresh() {
     box.hidden=!config.enabled(); if(box.hidden)return;
+    if(!dateChosen)date.value=config.date();
+    if(!treatmentChosen&&!(config.requestId&&initial.description))treatment.value=date.value>config.today()?'Estimate':'Incurred';
     const selected=source.value||b.sourceRef||'';
     const ctx=config.context();
     ctx.fundRequests=(ctx.fundRequests||[]).filter(r=>r.id!==config.requestId);
@@ -50,12 +64,13 @@ export function attachLogisticsFields(row, initial, config) {
       ...actual.map(r=>el('option',{value:r.ref},r.date+' · '+r.source+' · '+formatCurrency(r.amount))));
     source.value=selected;
     source.disabled=!['Linked','Settlement'].includes(treatment.value);
-    sourceField.hidden=!['Linked','Settlement'].includes(treatment.value);
-    serviceField.hidden=treatment.value!=='Additional';
-    noteField.hidden=!['Additional','Settlement'].includes(treatment.value);
+    sourceField.hidden=!['Linked','Settlement'].includes(treatment.value);if(sourceField.style)sourceField.style.display=sourceField.hidden?'none':'';
+    serviceField.hidden=treatment.value!=='Additional';if(serviceField.style)serviceField.style.display=serviceField.hidden?'none':'';
+    noteField.hidden=!['Additional','Settlement'].includes(treatment.value);if(noteField.style)noteField.style.display=noteField.hidden?'none':'';
+    if(actual.length||!treatment.value||treatment.value!=='Incurred'||dateChosen)options.open=true;
     message.textContent=!config.project()?'You may submit without a project. This cost enters project profitability only after a project is assigned.':actual.length
-      ? 'Already recorded: '+actual.map(r=>r.source+' '+formatCurrency(r.amount)).join('; ')+'. Link this line, or identify a genuine additional trip.'
-      : treatment.value==='Estimate'?'Planned costs remain estimates; actual costs replace them.':'Approval and payment do not delay this cost being included.';
+      ? 'Possible duplicate: '+actual.map(r=>r.source+' '+formatCurrency(r.amount)).join('; ')+'. Open Date and payment options to pay the existing cost or explain a separate cost.'
+      : treatment.value==='Estimate'?'Planned costs remain estimates; actual costs replace them.':'New costs are included on the cost date. Payment will not count them twice.';
   }
   for(const control of [component,date,treatment,service,source,note]) control.addEventListener('change',refresh);
   row.readLogisticsBasis=read;
@@ -63,7 +78,7 @@ export function attachLogisticsFields(row, initial, config) {
   row.validateLogistics=()=>{
     if(!config.enabled())return '';
     const basis=read();
-    if(!basis)return 'Classify each logistics line before saving.';
+    if(!basis)return 'Open Date and payment options and choose whether this is a new cost or a payment for an existing cost.';
     const error=validateCostBasis(basis,config.today());if(error)return error;
     if(!config.project())return ''; // Unassigned requests remain allowed.
     const ctx=config.context();ctx.fundRequests=(ctx.fundRequests||[]).filter(r=>r.id!==config.requestId);

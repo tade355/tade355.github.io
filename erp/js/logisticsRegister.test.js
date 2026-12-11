@@ -142,3 +142,11 @@ test('linked hotel payment expense does not repeat the original stay cost',()=>{
  const result=buildLogisticsRegister({fundRequests:[hotel],expenses:[payment]},project,day,'2026-11-05');
  assert.equal(result.accommodation,100);
 });
+
+test('other logistics requires an explanation and counts as an incurred logistics cost',()=>{
+ const basis={component:'Other logistics',incurredDate:'2026-11-01',treatment:'Incurred',eventRef:'other-event',note:'Parking at collection point'};
+ assert.equal(validateCostBasis(basis),'');
+ assert.match(validateCostBasis({...basis,note:''}),/describe/i);
+ const r=buildLogisticsRegister({fundRequests:[{id:'FR-other',date:'2026-11-01',project:'Site A',costHead:'Logistics',status:'Pending',items:[{amount:500,costBasis:basis}]}]},'Site A','2026-11-01','2026-11-01');
+ assert.equal(r.actualTotal,500);
+});

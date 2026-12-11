@@ -4,7 +4,7 @@ import { isVehicleLogisticsCost } from './additionalOperatingCosts.js';
 import { isLowbedCost } from './projectLogistics.js';
 import { dieselLogisticsCost } from './rules.js';
 
-export const LOGISTICS_COMPONENTS = ['Diesel transport', 'Staff transport', 'Bike fuel', 'Vehicle repairs / servicing', 'Hotel / accommodation'];
+export const LOGISTICS_COMPONENTS = ['Diesel transport', 'Staff transport', 'Bike fuel', 'Vehicle repairs / servicing', 'Hotel / accommodation', 'Other logistics'];
 export const COST_TREATMENTS = ['Incurred', 'Additional', 'Linked', 'Settlement', 'Estimate'];
 const dayOK = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && !Number.isNaN(Date.parse(value+'T00:00:00Z')) && new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 const norm = value => String(value || '').trim().toLowerCase().replace(/\s+/g,' ');
@@ -23,7 +23,8 @@ export function inferLogisticsComponent(text) {
 }
 export function validateCostBasis(basis, today) {
   if(!basis) return '';
-  if(basis.treatment!=='Settlement' && !LOGISTICS_COMPONENTS.includes(basis.component)) return 'Choose diesel transport, staff transport, bike fuel, vehicle repairs / servicing or hotel / accommodation.';
+  if(basis.treatment!=='Settlement' && !LOGISTICS_COMPONENTS.includes(basis.component)) return 'Choose what this logistics item is for.';
+  if(basis.component==='Other logistics'&&!String(basis.note||'').trim()) return 'Briefly describe the other logistics cost.';
   if(!COST_TREATMENTS.includes(basis.treatment)) return 'Choose how this cost should be recorded.';
   if(!dayOK(basis.incurredDate)) return 'Enter the actual service date for each logistics line.';
   if(basis.treatment !== 'Estimate' && today && basis.incurredDate>today) return 'Future costs must be marked Planned / estimate.';

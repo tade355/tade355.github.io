@@ -55,6 +55,23 @@ test('non-logistics requests keep their normal form and incur no additional vali
 test('future requests must remain estimates and actual dates stay explicit',()=>fixture(()=>{
  const row=new Node('div');attachLogisticsFields(row,{},config());const get=controls(row);
  get('Transport component').change('Diesel transport');get('Date cost incurred').change('2026-11-11');
- assert.match(row.validateLogistics(),/Future/);
+ assert.equal(get('Cost treatment').value,'Estimate');assert.equal(row.validateLogistics(),'');
+ get('Cost treatment').change('Incurred');assert.match(row.validateLogistics(),/Future/);
  get('Cost treatment').change('Estimate');assert.equal(row.validateLogistics(),'');
+}));
+
+test('simple new lines default to new cost and keep advanced options folded',()=>fixture(()=>{
+ const row=new Node('div');const c=config();c.context=()=>({fundRequests:[],expenses:[]});
+ attachLogisticsFields(row,{},c);const get=controls(row);
+ get('Transport component').change('Diesel transport');
+ assert.equal(row.readLogisticsBasis().treatment,'Incurred');
+ assert.equal(row.readLogisticsBasis().incurredDate,day);
+ const details=row.children[0].children.find(n=>n.tagName==='details');
+ assert.ok(!details.open);assert.equal(row.validateLogistics(),'');
+}));
+test('legacy logistics lines still require review and never silently become new costs',()=>fixture(()=>{
+ const row=new Node('div');const c=config();c.requestId='FR-old';
+ attachLogisticsFields(row,{description:'Staff transport'},c);
+ assert.equal(row.readLogisticsBasis(),null);
+ assert.match(row.validateLogistics(),/choose whether/);
 }));

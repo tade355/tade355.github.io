@@ -88,7 +88,29 @@ function buildItemRow(item, onChange, dozerNames, logisticsConfig) {
   rate.addEventListener('input', recalculate);
   recalculate();
   removeBtn.addEventListener('click', () => { row.remove(); onChange(); });
-  if (logisticsConfig) attachLogisticsFields(row, item, logisticsConfig);
+  if (logisticsConfig) {
+    attachLogisticsFields(row, item, logisticsConfig);
+    const detailed=el('input',{type:'checkbox',style:'width:18px;height:18px;min-height:0;padding:0;flex:none','aria-label':'Use quantity and unit price'});
+    detailed.checked=Number(item.quantity||1)!==1||!!item.unit;
+    const toggle=field('Use quantity × unit price (optional)',detailed);
+    toggle.style.cssText='display:flex;align-items:center;gap:10px;flex-direction:row-reverse;justify-content:flex-end';
+    row.insertBefore(toggle,quantity.parentElement);
+    const refreshBasis=row.refreshLogistics;
+    const refreshAmounts=()=>{
+      const simple=logisticsConfig.enabled()&&!detailed.checked;
+      toggle.hidden=!logisticsConfig.enabled();toggle.style.display=logisticsConfig.enabled()?'flex':'none';
+      for(const control of [quantity,unit,rate]){control.parentElement.hidden=simple;control.parentElement.style.display=simple?'none':'';}
+      amount.readOnly=!simple;
+      if(simple){quantity.value=1;rate.value=amount.value;}
+      else recalculate();
+    };
+    amount.addEventListener('input',()=>{
+      if(logisticsConfig.enabled()&&!detailed.checked){quantity.value=1;rate.value=amount.value;onChange();}
+    });
+    detailed.addEventListener('change',()=>{refreshAmounts();onChange();});
+    row.refreshLogistics=()=>{refreshAmounts();refreshBasis();};
+    row.refreshLogistics();
+  }
   return row;
 }
 
