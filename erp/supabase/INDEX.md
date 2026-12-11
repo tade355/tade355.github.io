@@ -92,3 +92,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 - `20261209_recruitment.sql` — Maintenance Manager public application form, private CV/cover-letter/photo uploads, two referees, HR/management shortlisting, interview decisions and immutable review history. Run manually before sharing the application link.
 
 - 20261211_simple_logistics_requests.sql — allow all six simplified Logistics choices; preserve cost-date and duplicate safeguards. Run manually in Supabase SQL Editor.
+
+- `20261211_private_messages.sql` — private direct and assignment-scoped project conversations, idempotent sends, read receipts and generic alerts. No existing module permissions change.
