@@ -88,6 +88,7 @@ export function renderInventory(container) {
   function refresh() {
     const rows = store.get('inventory').filter((i) => !EXCLUDED_CATEGORIES.includes(i.category));
     renderTable(tableContainer, {
+      priorityColumns: ["name","quantity","location","currentProject","actions"],
       columns: [
         { key: 'name', label: 'Item' },
         { key: 'category', label: 'Category' },

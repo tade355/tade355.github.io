@@ -416,6 +416,8 @@ export function renderFleet(container) {
       summarySlot.appendChild(grid);
 
       renderTable(body, {
+        priorityColumns: ['name','currentProject','fleetStatus','nextService','totalHours','actions'],
+        mobileColumns: ['name','currentProject','fleetStatus','nextService','totalHours','actions'],
         columns: [
           { key: 'name', label: 'Asset' },
           { key: 'assetCode', label: 'Asset ID', render: (r) => r.assetCode || r.sku || '—' },
