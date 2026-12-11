@@ -73,6 +73,7 @@ export function buildProfitReportHtml(r, { title = 'Operations Profitability Rep
     const lines = [
       ['Revenue', t.provisionalRevenue, `${fmt(t.areaCleared, 1)} ha × contract rate`],
       ['Diesel Cost', t.dieselCost, `${fmt(t.fuelUsed)} L used`],
+      ['Vehicle maintenance', t.vehicleMaintenanceCost || 0, 'Approved repairs assigned to this project; payments are not a second cost'],
       ['Manual Operations', t.manualOperationsCost || 0, 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
       ['Logistics', t.logisticsCost, 'Staff/diesel transport, bike fuel and hotel/accommodation and bike/Tacoma repairs and servicing, by date incurred; excludes lowbed and tank withdrawals'],
       ['Operator Allowance', t.operatorAllowanceCost, 'Owned EMG operators'],
