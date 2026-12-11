@@ -248,7 +248,7 @@ function operationsSection(d) {
     statCard({ label: 'Site cumulative', value: `${num(o.cumulativeHa)} ha`, tone: 'good', hint: `since ${formatDate(d.since)}` }),
   ]);
   const table = sortableTable([
-    { label: 'Dozer', render: (r) => el('span', {}, [el('strong', {}, r.equipment), r.operator ? el('span', { class: 'dd-muted' }, ` · ${r.operator}`) : null]), text: (r) => r.equipment },
+    { label: 'Dozer', render: (r) => el('span', {}, [el('strong', {}, r.equipment), r.assignmentNote ? el('small', { class:'dd-muted', style:'display:block;max-width:280px;white-space:normal' }, r.assignmentNote) : null, r.operator ? el('span', { class: 'dd-muted' }, ` · ${r.operator}`) : null]), text: (r) => r.equipment },
     { label: 'Supervisor', render: (r) => r.supervisor || '—', text: (r) => r.supervisor || '' },
     { label: 'Block', render: (r) => r.block || '—', text: (r) => r.block || '' },
     { label: 'Hrs Worked', num: true, render: (r) => (r.reported ? num(r.hours) : '0'), sortValue: (r) => r.hours },

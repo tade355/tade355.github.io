@@ -4,7 +4,7 @@ const CURRENT_PROJECTS = new Set([
   'blue sky project - ajue-ore',
 ]);
 export function selectableProjects(projects) {
-  return projects.filter((project) => CURRENT_PROJECTS.has(String(project.name || '').trim().toLowerCase())
+  return projects.filter((project) => (CURRENT_PROJECTS.has(String(project.name || '').trim().toLowerCase()) || /\belimech\b/i.test(String(project.name || '')))
     && String(project.status || '').toLowerCase() === 'active');
 }
 export function selectableEmployees(employees) {
@@ -29,10 +29,17 @@ function latestMachineReport(item, date, reports = []) {
     .sort((a,b) => b.date.localeCompare(a.date) || b.stamp.localeCompare(a.stamp))[0] || null;
 }
 
+export function datedMachineProject(item, date, known = null) {
+  const effective=item.currentProjectSince || (known && known.project===item.currentProject ? known.since : '');
+  return item.currentProject && effective && effective<=date ? item.currentProject : null;
+}
+
 // Current roster assignments populate today's portal even before the first
 // work report. Historical dates use dated deployment/report evidence.
 export function machineProjectAsOf(item, date, operations = [], reports = [], today = '', known = null) {
   const effective = item.currentProjectSince || (known && known.project === item.currentProject ? known.since : '');
+  const assigned=datedMachineProject(item,date,known);
+  if(assigned)return assigned;
   if (item.currentProject && !effective && today && date >= today) return item.currentProject;
   const events = operations.filter(o => o.equipment === item.name && o.date <= date && o.siteName)
     .map(o => ({ date: o.date, project: o.siteName, rank: 0 }));
