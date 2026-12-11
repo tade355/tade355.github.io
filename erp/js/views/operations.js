@@ -1,4 +1,5 @@
 import { reportDieselPreview } from '../reportDieselPreview.js';
+import { recentReportRemarks } from '../reportRemarks.js';
 import { DIESEL_READING_VARIANCE_LITRES } from '../rules.js';
 import { dozerRatesAsOf } from '../rateHistory.js';
 import { businessDealEntitlement } from '../dozerRentalPolicy.js';
@@ -618,12 +619,12 @@ export function renderOperations(container) {
       });
     }
 
-    const withRemarks = rows.filter(row => String(row.notes || '').trim());
+    const withRemarks = recentReportRemarks(rows);
     remarksPanel.replaceChildren();
+    remarksPanel.append(el('h3', {}, `Reports with remarks — today and yesterday (${withRemarks.length})`));
     if (withRemarks.length) {
-      const heading = el('h3', {}, `Reports with remarks (${withRemarks.length})`);
       const list = el('div');
-      withRemarks.slice(0, 10).forEach(row => {
+      withRemarks.forEach(row => {
         const text = el('p', {}, row.notes);
         text.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;';
         const card = el('article', {}, [
@@ -632,8 +633,8 @@ export function renderOperations(container) {
         card.style.cssText = 'border-left:4px solid #d69e20;padding:10px 12px;margin:8px 0;background:#fff9eb;';
         list.appendChild(card);
       });
-      remarksPanel.append(heading, el('p', {}, 'Latest 10 remarks for the selected filters. All remarks are also shown in the report table below.'), list);
-    }
+      remarksPanel.append(el('p', {}, 'Only remarks dated today or yesterday, matching the selected filters. Older remarks remain in the report table below.'), list);
+    } else remarksPanel.append(el('p', {}, 'No remarks for today or yesterday match the selected filters. Older remarks remain in the report table below.'));
     const milestones = operationMilestones(rows);
     const totalFuel = rows.reduce((sum, row) => sum + (Number(row.fuelUsed) || 0), 0);
     const totalHours = rows.reduce((sum, row) => sum + (Number(row.hoursWorked) || 0), 0);
