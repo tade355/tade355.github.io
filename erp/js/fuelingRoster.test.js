@@ -52,3 +52,14 @@ test('saved manual selection does not relabel the machine physical status',()=>{
  const r=buildFuelingRoster(ctx,{project,planDate:date,includeInactive:true});
  assert.equal(r.rows[0].selectedByPlan,true);assert.equal(r.rows[0].status,'Under Maintenance');
 });
+
+
+test('dated deployment cannot be undone by an old-project status report or saved fuel plan',()=>{
+ const old='REX Kangidi',current='Elimech Project';
+ const ctx={today:'2026-12-11',inventory:[{name:'EMG-005',category:'Heavy Equipment',currentProject:current,currentProjectSince:'2026-11-18',fleetStatus:'Active'}],machineStatusReports:[{date:'2026-12-11',project:old,lines:[{equipment:'BIG-001',status:'Active'}]}],fuelWorkflows:[{id:'OLD-PLAN',kind:'Fuel',status:'Submitted',project:old,data:{supplyDate:'2026-12-11',planningRows:[{name:'EMG-005',active:true}]}}]};
+ assert.equal(buildFuelingRoster(ctx,{project:old,planDate:'2026-12-11',includeInactive:true}).rows.length,0);
+ const actual=buildFuelingRoster(ctx,{project:current,planDate:'2026-12-11',includeInactive:true});
+ assert.equal(actual.rows.length,1);assert.equal(actual.rows[0].project,current);assert.equal(actual.rows[0].selectedByPlan,undefined);
+ assert.ok(actual.warnings.some(w=>w.includes('fleet assignment')));
+ assert.equal(buildFuelingRoster(ctx,{project:'all',planDate:'2026-12-11',includeInactive:true}).rows.length,1);
+});

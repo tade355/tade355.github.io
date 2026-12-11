@@ -112,6 +112,7 @@ export function buildDailyDashboard(ctx) {
     const op = empName(lastOp?.operatorId);
     return {
       equipment: name,
+      assignmentNote: !equipmentBelongs(name) && equipmentProjectAsOf(name) ? 'Recorded work here; fleet assigned to '+equipmentProjectAsOf(name) : '',
       operator: op,
       reported: rows.length > 0,
       supervisor: empName(rows[0]?.supervisorId),

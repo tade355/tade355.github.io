@@ -301,7 +301,8 @@ export function buildDashboardHtml(d, { expectedHaPer8 = 1.3, idealStart = '7:00
 
   // --------------------------------------------------------- 1 operations
   const opRows = d.operations.rows.map((r) => {
-    const label = r.operator ? `${r.reported ? `<strong>${esc(r.equipment)}</strong>` : esc(r.equipment)} <span class="src">· ${esc(shortName(r.operator))}</span>` : (r.reported ? `<strong>${esc(r.equipment)}</strong>` : esc(r.equipment));
+    const baseLabel = r.operator ? `${r.reported ? `<strong>${esc(r.equipment)}</strong>` : esc(r.equipment)} <span class="src">· ${esc(shortName(r.operator))}</span>` : (r.reported ? `<strong>${esc(r.equipment)}</strong>` : esc(r.equipment));
+    const label=baseLabel+(r.assignmentNote?`<br><small class="src">${esc(r.assignmentNote)}</small>`:'');
     if (!r.reported) {
       return `      <tr class="missing"><td>${label}</td><td>—</td><td>—</td><td class="num">0</td><td class="num">0</td><td class="num">—</td><td class="num">—</td><td class="num">${r.cumulativeHa > 0 ? fmt(r.cumulativeHa, 1) : '—'}</td></tr>`;
     }

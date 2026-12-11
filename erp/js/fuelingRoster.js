@@ -1,4 +1,4 @@
-import { machineProjectAsOf } from './selectionOptions.js';
+import { machineProjectAsOf, datedMachineProject } from './selectionOptions.js';
 import { workReportMachineKey } from './workReportCoverage.js';
 const statusName=value=>{
  const s=String(value||'').trim().toLowerCase();
@@ -27,10 +27,14 @@ export function buildFuelingRoster(ctx,{project,planDate,knownRedeployments={},i
    .sort((a,b)=>b.date.localeCompare(a.date)||b.stamp.localeCompare(a.stamp));
   const exact=reports.find(r=>r.date===planDate&&statusName(r.status)!=='Unreported');
   const planMatches=[...latestPlans.values()].flatMap(p=>p.data.planningRows.filter(r=>key(r.name||r.equipment)===canonical).map(row=>({plan:p,row})));
-  const matchingPlan=planMatches.filter(p=>project==='all'||p.plan.project===project)[0];
+  const datedProject=datedMachineProject(item,planDate,knownRedeployments[item.name]);
+  const eligiblePlans=datedProject?planMatches.filter(p=>p.plan.project===datedProject):planMatches;
+  const matchingPlan=eligiblePlans.filter(p=>project==='all'||p.plan.project===project)[0];
   const fallbackProject=machineProjectAsOf(item,planDate,ctx.operations||[],ctx.machineStatusReports||[],ctx.today||'',knownRedeployments[item.name]);
   if(exact?.project&&matchingPlan&&exact.project!==matchingPlan.plan.project)warnings.push(item.name+': the dated machine-status project differs from the submitted fuel plan. Review the planned project before fueling.');
-  const assignedProject=exact?.project||matchingPlan?.plan.project||fallbackProject;
+  if(datedProject&&exact?.project&&exact.project!==datedProject)warnings.push(item.name+': the status report lists '+exact.project+' but the dated fleet assignment is '+datedProject+'. Review the report; the fleet assignment controls the roster.');
+  if(datedProject&&planMatches.some(p=>p.plan.project!==datedProject))warnings.push(item.name+': a saved fuel plan lists another project. The dated assignment to '+datedProject+' takes priority; review the saved plan.');
+  const assignedProject=datedProject||exact?.project||matchingPlan?.plan.project||fallbackProject;
   if(project!=='all'&&assignedProject!==project)continue;
   let status,basis,explicit=false;
   if(exact) {

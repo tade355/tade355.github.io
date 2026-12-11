@@ -400,3 +400,17 @@ test('diesel activity ordering ignores status reports after the selected date', 
   const d = buildDailyDashboard(ctx({ inventory, operations: [], machineStatusReports, distributions }));
   assert.deepEqual(d.diesel.rows.map(r => r.equipment), ['B Active', 'A Idle']);
 });
+
+
+test('transferred dozer leaves current Rex fleet but retains clearly labelled recorded work',()=>{
+ const old=P,current='Elimech Project';
+ const common={today:'2026-12-11',date:'2026-12-11',since:'2026-11-01',statsFor:()=>({...ctx().statsFor(),areaCleared:3}),inventory:[{name:'EMG-005',category:'Heavy Equipment',currentProject:current,currentProjectSince:'2026-11-18'}],operations:[op({date:'2026-11-17',equipment:'BIG-001',hoursWorked:8,quantity:1,fuelUsed:200}),op({date:'2026-12-10',equipment:'EMG-005',hoursWorked:8,quantity:2,fuelUsed:200})],machineStatusReports:[{date:'2026-12-11',project:old,lines:[{equipment:'BIG-001',status:'Active'}]}],distributions:[],fuelCreditCollections:[],dieselStockCounts:[]};
+ const rex=buildDailyDashboard(ctx({...common,project:old}));
+ assert.equal(rex.fleet.length,0);assert.equal(rex.operations.fleetCount,0);
+ assert.equal(rex.operations.cumulativeHa,3);assert.match(rex.operations.rows[0].assignmentNote,/Elimech/);
+ assert.ok(!rex.diesel.fuelingChoices.some(r=>r.equipment==='EMG-005'));
+ const target=buildDailyDashboard(ctx({...common,project:current}));
+ assert.equal(target.fleet[0].equipment,'EMG-005');assert.equal(target.operations.fleetCount,1);
+ const before=buildDailyDashboard(ctx({...common,date:'2026-11-17',project:old}));
+ assert.equal(before.fleet[0].equipment,'EMG-005');
+});
