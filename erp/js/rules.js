@@ -13,6 +13,7 @@ export const TARGET_HOURS = 8;
 export const DIESEL_RESERVE_LITRES = 50;
 export const DIESEL_FILL_LITRES = TARGET_HOURS * LITRES_PER_HOUR + DIESEL_RESERVE_LITRES; // 250 L target per working dozer
 export const KEG_LITRES = 30;
+export const DIESEL_READING_VARIANCE_LITRES = 0.5; // matches the guarded physical-reading comparison in Postgres
 export const DIESEL_LOGISTICS_PER_LITRE = 50; // naira per litre supplied to Company-owned and Rented dozers
 
 // Output

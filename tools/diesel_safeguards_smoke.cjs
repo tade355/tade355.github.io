@@ -8,37 +8,67 @@ const {chromium}=require('playwright-core');const ROOT=path.resolve(__dirname,'.
   res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/plain');fs.createReadStream(file).pipe(res);
  });await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
- try{for(const width of [1400,400]){
+ try{for(const tier of ['Admin','Supervisor'])for(const width of [1400,400]){
   const context=await browser.newContext({viewport:{width,height:1000}});const errors=[];
   await context.route('**/*.supabase.co/**',r=>r.fulfill({status:200,contentType:'application/json',body:'[]'}));
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/test.html`);
-  await page.evaluate(async()=>{
+  await page.evaluate(async tier=>{
+   const userId=tier==='Admin'?'EMP-26':'EMP-6';
    const {store}=await import('/erp/js/store.js');const state=store.all();
-   Object.assign(state,{employees:[{id:'EMP-26',name:'Test owner',status:'Active',accessTier:'Admin',role:'COO'}],projects:[{name:'Site',status:'Active'}],
-    inventory:[{name:'Test dozer',category:'Heavy Equipment',ownership:'Company',currentProject:'Site'}],operations:[],customers:[],dieselSiteDistributions:[]});
+   Object.assign(state,{employees:[{id:userId,name:'Test manager',status:'Active',accessTier:tier,role:tier==='Admin'?'COO':'Site Manager',assignedProject:'REX Forestry Project - Kangidi'}],projects:[{name:'REX Forestry Project - Kangidi',status:'Active'}],
+    inventory:[{name:'Test dozer',category:'Heavy Equipment',ownership:'Company',currentProject:'REX Forestry Project - Kangidi'}],operations:[{id:'previous',date:'2026-12-10',siteName:'REX Forestry Project - Kangidi',equipment:'Test dozer',operatorId:userId,supervisorId:userId,operationType:'Phase 1',closingDiesel:80,dieselSafeguardVersion:1}],customers:[],dieselSiteDistributions:[]});
    store.dieselSafeguardsAvailable=async()=>true;
-   (await import('/erp/js/session.js')).setCurrentEmployeeId('EMP-26');
+   (await import('/erp/js/session.js')).setCurrentEmployeeId(userId);
    (await import('/erp/js/ui.js')).initModalRoot();
    (await import('/erp/js/views/operations.js')).renderOperations(document.querySelector('#root'));
-  });
+  },tier);
   await page.getByRole('button',{name:'+ Log Daily Report',exact:true}).click();
-  await page.getByLabel('Measured closing tank level (optional)').waitFor();
+  await page.getByLabel('Actual tank reading (litres)').waitFor();
+  await page.locator('input[name="date"]').fill('2026-12-11');
+  await page.locator('select[name="siteName"]').selectOption('REX Forestry Project - Kangidi');
   await page.locator('input[name="hoursWorked"]').fill('8');
   await page.locator('input[name="dieselSupplied"]').fill('240');
-  assert.equal(await page.locator('input[name="closingDiesel"]').inputValue(),'-200.0','unconfirmed proposal must not fill the tank');
-  await page.getByText(/Insufficient confirmed fuel/).waitFor();
+  assert.equal(await page.locator('input[name="closingDiesel"]').inputValue(),'-120.0','confirmed balance must exclude unconfirmed proposal');
+  assert.match(await page.getByTestId('expected-diesel-closing').innerText(),/120.0 L/);
+  assert.match(await page.getByTestId('pending-diesel-supply').innerText(),/240.0 L awaiting confirmation/);
+  assert.equal(await page.locator('input[name="closingDiesel"]').isVisible(),false,'technical figures stay collapsed');
+  await page.locator('input[name="hoursWorked"]').fill('4');
+  assert.match(await page.getByTestId('expected-diesel-closing').innerText(),/220.0 L/);
+  await page.locator('input[name="hoursWorked"]').fill('10');
+  assert.match(await page.getByTestId('expected-diesel-closing').innerText(),/80.0 L/,'tiered overtime fuel rate');
+  await page.locator('input[name="measuredClosingDiesel"]').fill('75');
+  assert.equal(await page.locator('input[name="dieselMeasurementNote"]').isVisible(),true);
+  for(const [litres,expected] of [[240,'80.0 L'],[220,'60.0 L'],[0,'-160.0 L']]) {
+   await page.evaluate(async litres=>{const {store}=await import('/erp/js/store.js');store.all().dieselSiteDistributions=[{date:'2026-12-11',project:'REX Forestry Project - Kangidi',equipment:'Test dozer',litres}];window.dispatchEvent(new CustomEvent('erp-data-health'));},litres);
+   assert.ok((await page.getByTestId('expected-diesel-closing').innerText()).endsWith(expected));
+   assert.equal((await page.getByTestId('pending-diesel-supply').innerText()).includes('awaiting confirmation'),false);
+  }
+  await page.evaluate(async()=>{(await import('/erp/js/store.js')).store.all().dieselSiteDistributions=[];window.dispatchEvent(new CustomEvent('erp-data-health'));});
+  await page.locator('input[name="hoursWorked"]').fill('8');
+  await page.locator('input[name="measuredClosingDiesel"]').fill('120');
+  assert.equal(await page.locator('input[name="dieselMeasurementNote"]').isVisible(),false);
   assert.equal(await page.locator('input[name="openingDiesel"]').isDisabled(),true);
+  if(tier==='Admin') {
   await page.getByRole('switch',{name:'Edit diesel figures'}).check();
   await page.getByLabel('Reason for correction (required)').waitFor();
+  assert.equal(await page.locator('input[name="closingDiesel"]').isVisible(),true);
   assert.equal(await page.locator('input[name="closingDiesel"]').isDisabled(),false);
   await page.getByRole('switch',{name:'Edit diesel figures'}).uncheck();
-  assert.equal(await page.getByLabel('Reason for correction (required)').isVisible(),false);
+  } else assert.equal(await page.getByRole('switch',{name:'Edit diesel figures'}).count(),0);
   assert.equal(await page.locator('input[name="closingDiesel"]').isDisabled(),true);
-  assert.equal(await page.locator('input[name="closingDiesel"]').inputValue(),'-200.0');
+  assert.equal(await page.locator('input[name="closingDiesel"]').inputValue(),'-120.0');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'horizontal overflow');
-  await page.locator('input[name="closingDiesel"]').scrollIntoViewIfNeeded();
+  await page.getByTestId('expected-diesel-closing').scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(ROOT,'..',`diesel-safeguards-${width}.png`),fullPage:true});
-  assert.deepEqual(errors,[]);await context.close();console.log(`PASS: locked figures, proposal isolation, negative warning, measured reading and reason switch at ${width}px.`);
+  await page.evaluate(async()=>{const {store}=await import('/erp/js/store.js');store.add=async(collection,payload)=>{window.savedReport={collection,payload};return payload;};});
+  await page.locator('input[name="quantity"]').fill('1');
+  await page.getByRole('button',{name:'Log Report',exact:true}).click();
+  const saved=await page.evaluate(()=>window.savedReport);
+  assert.equal(saved.collection,'operations');
+  assert.equal(saved.payload.managerDieselSupplied,240);
+  assert.equal(saved.payload.closingDiesel,-120,'provisional estimate must not be saved as confirmed fuel');
+  assert.equal(saved.payload.measuredClosingDiesel,120,'physical reading stays separately reported');
+  assert.deepEqual(errors,[]);await context.close();console.log(`PASS: live pending preview, tiered hours, confirmation replacement, safe save, physical variance and compact layout for ${tier} at ${width}px.`);
  }}finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,3 +1,5 @@
+import { reportDieselPreview } from '../reportDieselPreview.js';
+import { DIESEL_READING_VARIANCE_LITRES } from '../rules.js';
 import { dozerRatesAsOf } from '../rateHistory.js';
 import { businessDealEntitlement } from '../dozerRentalPolicy.js';
 import { previousDieselClosing, precedingDieselReports, unallocatedDieselSupply } from '../dieselReportChain.js';
@@ -166,6 +168,7 @@ async function openForm(record, refresh) {
       ], record?.status || 'Completed');
 
       const dieselSuppliedField = textField('dieselSupplied', 'Manager-reported supply (litres)', 'number', record?.managerDieselSupplied ?? record?.dieselSupplied);
+      dieselSuppliedField.querySelector('input').min = '0';
       const openingDieselField = textField('openingDiesel', 'Opening Diesel (litres)', 'number', record?.openingDiesel);
       const fuelField = textField('fuelUsed', 'Fuel/Diesel Used (litres)', 'number', record?.fuelUsed, true);
       const closingDieselField = textField('closingDiesel', 'Closing Diesel (litres)', 'number', record?.closingDiesel);
@@ -177,9 +180,30 @@ async function openForm(record, refresh) {
       const overrideReasonField = textField('dieselOverrideReason', 'Reason for correction (required)', 'text', record?.dieselOverrideReason);
       overrideReasonField.hidden = true;
       overrideReasonField.style.display = 'none';
-      const measuredClosingField = textField('measuredClosingDiesel', 'Measured closing tank level (optional)', 'number', record?.measuredClosingDiesel);
-      const measurementNoteField = textField('dieselMeasurementNote', 'Physical reading notes (optional)', 'text', record?.dieselMeasurementNote);
-      const dieselPreview = el('p', { role: 'status', 'aria-live': 'polite', class: 'section-subtitle' });
+      const measuredClosingField = textField('measuredClosingDiesel', 'Actual tank reading (litres)', 'number', record?.measuredClosingDiesel, isNew);
+      measuredClosingField.querySelector('input').min = '0';
+      const measurementNoteField = textField('dieselMeasurementNote', 'Reason for tank-reading difference', 'text', record?.dieselMeasurementNote);
+      const expectedClosingText = el('strong', { 'data-testid': 'expected-diesel-closing' });
+      const pendingSupplyText = el('span', { 'data-testid': 'pending-diesel-supply' });
+      const dieselPreview = el('div', { role:'status', 'aria-live':'polite', class:'report-diesel-preview' }, [expectedClosingText, pendingSupplyText]);
+      const calculationDetails = el('details', { class:'report-diesel-details' }, [el('summary', {}, 'Calculation details')]);
+      let currentDieselPreview = null;
+      let physicalVariance = null;
+      function updateDieselPreview() {
+        const manual = dieselCorrectionMode || (record?.dieselManualOverride && !clearDieselOverride);
+        const measured = measuredClosingField.querySelector('input').value;
+        currentDieselPreview = safeguards && !manual ? reportDieselPreview({reports:store.get('operations'), distributions:store.get('dieselSiteDistributions'),draft:dieselDraft(),reportedSupply:dieselSuppliedField.querySelector('input').value,used:fuelField.querySelector('input').value,measuredClosing:measured}) : null;
+        const expected = currentDieselPreview?.expectedClosing ?? Number(closingDieselField.querySelector('input').value);
+        physicalVariance = measured === '' ? null : Number(measured)-expected;
+        expectedClosingText.textContent = `Expected closing: ${expected.toFixed(1)} L`;
+        const pending = currentDieselPreview?.pendingTotal || 0;
+        pendingSupplyText.textContent = pending > 0 ? `Includes ${pending.toFixed(1)} L awaiting confirmation` : manual ? 'Approved correction figures' : 'Using site-confirmed supply';
+        if (currentDieselPreview?.previousClosing === null) pendingSupplyText.textContent += ' · No earlier balance recorded; estimate starts at 0 L';
+        if (physicalVariance !== null && Math.abs(physicalVariance) > 0.05) pendingSupplyText.textContent += ` · Actual reading ${Math.abs(physicalVariance).toFixed(1)} L ${physicalVariance > 0 ? 'higher' : 'lower'}`;
+        measurementNoteField.hidden = !(physicalVariance !== null && Math.abs(physicalVariance) > DIESEL_READING_VARIANCE_LITRES) && !measurementNoteField.querySelector('input').value;
+        measurementNoteField.style.display = measurementNoteField.hidden ? 'none' : '';
+      }
+      measuredClosingField.querySelector('input').addEventListener('input', updateDieselPreview);
       const dieselFields = [openingDieselField, fuelField, closingDieselField];
       dieselFields.forEach(field => { field.querySelector('input').disabled = true; });
       const dieselEditSwitch = canCorrectDiesel ? el('input', {
@@ -197,6 +221,7 @@ async function openForm(record, refresh) {
       }
       dieselEditSwitch?.addEventListener('change', () => {
         dieselCorrectionMode = canCorrectDiesel && dieselEditSwitch.checked;
+        calculationDetails.open = dieselCorrectionMode;
         if (!dieselCorrectionMode && record?.dieselManualOverride) clearDieselOverride = true;
         overrideReasonField.hidden = !dieselCorrectionMode;
         overrideReasonField.style.display = dieselCorrectionMode ? '' : 'none';
@@ -210,6 +235,7 @@ async function openForm(record, refresh) {
         if (!dieselCorrectionMode) {
           recomputeOpeningDiesel(); recomputeDieselUsed(); recomputeClosingDiesel();
         }
+        updateDieselPreview();
       });
 
       function dieselDraft() {
@@ -263,15 +289,11 @@ async function openForm(record, refresh) {
       }
 
       function recomputeClosingDiesel() {
-        if (dieselCorrectionMode || (record?.dieselManualOverride && !clearDieselOverride)) return;
-        const opening = openingDieselField.querySelector('input').value;
-        if (opening === '') return;
-        const used = Number(fuelField.querySelector('input').value) || 0;
-        const closing = Number(opening) - used;
-        closingDieselField.querySelector('input').value = closing.toFixed(1);
-        dieselPreview.textContent = closing < 0 ? `Insufficient confirmed fuel: ${Math.abs(closing).toFixed(1)} L short. The report will remain pending diesel review; a negative balance is never changed to zero.`
-          : safeguards ? 'Balances use Site Distribution confirmations. Saving recalculates later reports automatically.'
-          : 'Database safeguards setup is pending. Automatic forward recalculation is not yet active.';
+        if (!dieselCorrectionMode && !(record?.dieselManualOverride && !clearDieselOverride)) {
+          const opening = openingDieselField.querySelector('input').value;
+          if (opening !== '') closingDieselField.querySelector('input').value = (Number(opening) - Number(fuelField.querySelector('input').value || 0)).toFixed(1);
+        }
+        updateDieselPreview();
       }
 
       openingDieselField.querySelector('input').addEventListener('input', recomputeClosingDiesel);
@@ -350,9 +372,14 @@ async function openForm(record, refresh) {
         operationTypeField, quantityField, statusField,
       ]);
 
-      const dieselGrid = el('div', { class: 'form-grid-2' }, [
-        dieselSuppliedField, openingDieselField, fuelField, closingDieselField,
-      ]);
+      const dieselGrid = el('div', { class:'form-grid-2' }, [dieselSuppliedField, ...(safeguards ? [measuredClosingField] : [])]);
+      calculationDetails.appendChild(el('div', {class:'form-grid-2'}, [openingDieselField,fuelField,closingDieselField]));
+      calculationDetails.appendChild(el('p', {class:'section-subtitle'}, 'These saved figures use confirmed distributions only. Pending supply is included in the expected closing above, never added to confirmed stock.'));
+      const refreshDieselPreview = () => {
+        if (!container.isConnected) { window.removeEventListener('erp-data-health',refreshDieselPreview); return; }
+        recomputeDieselSupplied(); recomputeOpeningDiesel(); recomputeDieselUsed(); recomputeClosingDiesel();
+      };
+      window.addEventListener('erp-data-health',refreshDieselPreview);
 
       // Only Partnership/Rented dozers need the Office/Business question —
       // Company-owned dozers have no owner to keep a formal ledger for.
@@ -427,6 +454,15 @@ async function openForm(record, refresh) {
         }
         if (dieselCorrectionMode && overrideReasonField.querySelector('input').value.trim().length < 10) {
           window.alert('Explain the diesel correction in at least 10 characters. Later balances will be recalculated.'); return;
+        }
+        if (safeguards) {
+          const measured = measuredClosingField.querySelector('input').value;
+          if ((isNew && measured === '') || (measured !== '' && (!Number.isFinite(Number(measured)) || Number(measured) < 0))) {
+            window.alert('Enter the actual tank reading in litres, including 0 for an empty tank.'); return;
+          }
+          if (physicalVariance !== null && Math.abs(physicalVariance) > DIESEL_READING_VARIANCE_LITRES && !measurementNoteField.querySelector('input').value.trim()) {
+            window.alert('Add a brief reason for the difference between the actual and expected tank reading.'); return;
+          }
         }
         const equipment = equipmentField.querySelector('select').value;
         const relevant = needsWorkType(equipment);
@@ -510,12 +546,13 @@ async function openForm(record, refresh) {
       container.appendChild(heading('Work done'));
       container.appendChild(workGrid);
 
-      container.appendChild(heading('Diesel', `Same-day reports carry forward in time order. Supply is counted once. Used is ${DEFAULT_DIESEL_RATES.first8h} L/hr for the first 8 hrs and ${DEFAULT_DIESEL_RATES.after8h} L/hr after that (${DEFAULT_DIESEL_RATES.trekking} L/hr flat for Trekking). Site Distribution must confirm the reported supply. Opening, Used, and Closing are calculated and locked by default. Olumide can unlock them with the correction switch below.`));
-      if (dieselEditControl) container.appendChild(dieselEditControl);
-      container.appendChild(overrideReasonField);
+      container.appendChild(heading('Diesel', 'Enter any supply received and the actual tank reading. Expected closing updates with your hours; pending supply remains provisional.'));
       container.appendChild(dieselGrid);
       container.appendChild(dieselPreview);
-      if (safeguards) container.appendChild(el('div', { class: 'form-grid-2' }, [measuredClosingField, measurementNoteField]));
+      if (safeguards) container.appendChild(measurementNoteField);
+      if (dieselEditControl) container.appendChild(dieselEditControl);
+      container.appendChild(overrideReasonField);
+      container.appendChild(calculationDetails);
 
       container.appendChild(workTypeWrap);
       container.appendChild(notesField);

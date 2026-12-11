@@ -979,3 +979,8 @@ Olumide (EMP-26), HR/Victoria (EMP-27) and CEO/Gideon (EMP-28) can open **HR & E
 Search or filter by stage and self-reported core requirements. These checks flag declared qualifications and experience, not proof of suitability. They never reject or shortlist automatically and do not use the applicant photograph. Read the CV, verify qualifications and record a review note. Stages are Received, Under review, Shortlisted, Interview, Offer, Hired, Rejected and Withdrawn. Interview stage requires a date/time; an optional 0–100 reviewer score can be recorded. Every decision is retained in review history. Concurrent edits must refresh before saving. Hired does not create an employee account automatically.
 
 Use **Print candidate report** to preview/print/save PDF. Export the current filtered page as CSV. Pagination shows all matching applicants in groups of 50. **Copy application link** shares the vacancy, and **Close applications** stops new submissions without deleting past applications. No application emails, interview invitations or referee messages are sent automatically.
+
+
+### Daily report: expected closing diesel
+
+Enter manager-reported supply and the actual tank reading. Expected closing updates when hours, supply, dozer or date change. A short label identifies litres awaiting Site Distribution confirmation. Confirmed daily totals replace pending supply, including a confirmed zero; the estimate does not post stock or create another distribution. Actual readings are recorded separately. A difference above 0.5 litre requires a brief note. Existing reports without a physical reading can still be edited. Calculation details remain collapsed; only Olumide can unlock a correction.
