@@ -23,7 +23,7 @@ import { findDuplicateRequests, requestTotal } from '../requestDuplicates.js';
 import { canDecideFundRequests, canDecideLeave } from '../access.js';
 
 function costHeadOptions() {
-  return [{ value: '', label: '— Select request category —' }, ...EXPENSE_CATEGORIES.filter(c=>c!=='Salary and Allowance'||!isOperatorAccount(store.find('employees',getCurrentUserId()))).map((c) => ({ value: c, label: c === 'Administration' ? 'Admin / office' : c === 'Maintenance' ? 'Bulldozer maintenance' : c }))];
+  return [{ value: '', label: '— Select request category —' }, ...EXPENSE_CATEGORIES.filter(c=>c!=='Salary and Allowance'||!isOperatorAccount(store.find('employees',getCurrentUserId()))).map((c) => ({ value: c, label: c === 'Administration' ? 'Admin / office' : c === 'Maintenance' ? 'Bulldozer maintenance' : c === 'Vehicle Maintenance' ? 'Vehicle maintenance' : c }))];
 }
 
 function projectOptions() {

@@ -146,6 +146,7 @@ export const EXPENSE_CATEGORIES = [
   'Fuel',
   'PMS',
   'Maintenance',
+  'Vehicle Maintenance',
   'Extra Hours',
   'Business Deals',
   'Payroll',

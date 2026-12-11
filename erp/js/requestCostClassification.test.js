@@ -65,3 +65,16 @@ test('linked cash payment and residual split once, with the same original refere
  assert.equal(ledger.filter(r=>r.category==='Maintenance').reduce((s,r)=>s+r.amount,0),40);
  assert.deepEqual([...new Set(ledger.map(r=>r.sourceId))].sort(),['EXP-TEST','TEST-MIXED']);
 });
+
+
+test('vehicle maintenance remains separate from dozer maintenance and reaches accounting',async()=>{
+ const {EXPENSE_CATEGORIES}=await import('./constants.js');
+ assert.ok(EXPENSE_CATEGORIES.includes('Vehicle Maintenance'));
+ const request={id:'TEST-VEHICLE',date,project,costHead:'Vehicle Maintenance',status:'Paid',paidAmount:15000,items:[{description:'Pickup repair',amount:15000}]};
+ assert.equal(requestCategoryLabel(request),'Vehicle maintenance');
+ assert.equal(requestLineCategory(request,request.items[0]),'Vehicle Maintenance');
+ const cash=financialActivity({fundRequests:[request]});
+ assert.equal(cash[0].costHead,'Vehicle Maintenance');
+ assert.equal(cash[0].amount,15000);
+ assert.equal(maintenanceBasis({fundRequests:[request],expenses:[],fundRequestTotal:r=>r.items.reduce((s,i)=>s+i.amount,0),pms:{maintenance:0}}),0);
+});
