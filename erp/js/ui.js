@@ -239,7 +239,7 @@ export function statusPill(status) {
 // regardless, so this doesn't need to be threaded through the ~60 call
 // sites across the app individually; it just gets a nicer filename than
 // the generic timestamped default where the caller has one to give.
-export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename }) {
+export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename, tableClass = '', exportColumns = columns }) {
   container._tableScrollbarCleanup?.();
   container._tableScrollbarCleanup = null;
   container.innerHTML = '';
@@ -264,13 +264,13 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
     type: 'button',
     class: 'btn btn-ghost btn-sm table-export-btn',
     title: 'Download this table as a CSV file (opens in Excel)',
-    onClick: () => downloadCSV(exportFilename || `emagrims-export-${todayISOString()}`, columns, displayedRows),
+    onClick: () => downloadCSV(exportFilename || `emagrims-export-${todayISOString()}`, exportColumns, displayedRows),
   }, [ico('download'), 'Export CSV']);
   container.appendChild(el('div', { class: 'table-toolbar' }, [exportBtn]));
 
-  const table = el('table', { class: 'data-table' });
+  const table = el('table', { class: `data-table ${tableClass}`.trim() });
   const headers = columns.map((c, index) => {
-    const th = el('th');
+    const th = el('th', { class: c.className || undefined, scope: 'col' });
     if (c.sort === false || !c.label || c.key === 'actions') { th.textContent = c.label; return th; }
     th.appendChild(el('button', { class: 'table-sort', type: 'button', title: `Sort by ${c.label}`, onClick: () => {
       sorting = { index, direction: sorting?.index === index && sorting.direction === 'asc' ? 'desc' : 'asc' };
@@ -285,7 +285,7 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
     displayedRows = column && column.sort !== false && column.label && column.key !== 'actions' ? sortRows(rows, row => valueFor(column,row), sorting.direction) : rows;
     headers.forEach((header,index) => header.setAttribute('aria-sort', sorting?.index === index ? sorting.direction === 'asc' ? 'ascending' : 'descending' : 'none'));
     tbody.replaceChildren(...displayedRows.map((row) => el('tr', { class: rowClass ? rowClass(row) : undefined }, columns.map((c) => {
-    const cell = el('td', c.wrap ? { class: 'cell-wrap' } : {});
+    const cell = el('td', { class: [c.wrap ? 'cell-wrap' : '', c.className || ''].filter(Boolean).join(' ') || undefined, 'data-label': c.label || '' });
     const content = c.render ? c.render(row) : row[c.key];
     if (content instanceof Node) cell.appendChild(content);
     else cell.textContent = content ?? '—';

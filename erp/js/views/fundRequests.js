@@ -484,9 +484,9 @@ function renderRequestsTab(container, onRefresh = () => {}) {
     el('button', { class: 'btn btn-primary', onClick: () => openRequestForm(null, refresh) }, '+ Submit Fund Request'),
     el('button', { class: 'btn btn-secondary', onClick: () => openEarlierCostForm(refresh) }, '+ Earlier Cost / Reimbursement Request'),
   ]);
-  container.appendChild(sectionHeader('Fund Requests', 'Staff requests for funds, with approval and payee details', requestActions));
+  container.appendChild(el('div', { class: 'request-register-toolbar' }, [requestActions]));
 
-  const summarySlot = el('div');
+  const summarySlot = el('div', { class: 'request-register-metrics' });
   container.appendChild(summarySlot);
 
   let requestView = 'active';
@@ -514,7 +514,7 @@ function renderRequestsTab(container, onRefresh = () => {}) {
   searchInput.addEventListener('input', () => { searchQuery = searchInput.value.trim().toLowerCase(); refresh(); });
   statusSelect.addEventListener('change', () => { statusFilter = statusSelect.value; refresh(); });
 
-  const tableContainer = el('div');
+  const tableContainer = el('div', { class: 'request-register' });
   container.appendChild(tableContainer);
 
   const earlierCosts = el('div');
@@ -523,6 +523,21 @@ function renderRequestsTab(container, onRefresh = () => {}) {
 
   function totalOf(request) {
     return request.items.reduce((sum, it) => sum + it.amount, 0);
+  }
+
+  function showDetails(r) {
+    openCustomModal({title:'Fund request · '+r.id,build(body){
+      body.classList.add('request-record-details');
+      body.append(el('div',{class:'request-record-total'},[el('strong',{},formatCurrency(totalOf(r))),statusPill(r.status)]));
+      const meta=el('dl',{class:'request-record-meta'});
+      for(const [label,value] of [['Submitted',formatDate(requestSubmissionDate(r))],['Submitted by',employeeName(r.submittedBy)],['Project',r.project||'—'],['Category',requestCategoryLabel(r)],['Dozer',r.equipment||'—'],['Approved',r.approvedAmount!=null?formatCurrency(r.approvedAmount):'—'],['Paid',r.paidAmount!=null?formatCurrency(r.paidAmount):'—'],['Payment date',r.paidAt?formatDate(r.paidAt):'—']])meta.append(el('div',{},[el('dt',{},label),el('dd',{},value)]));
+      body.append(meta,el('h4',{},'Description'),el('p',{class:'request-record-text'},r.description||'—'),el('h4',{},'Items'));
+      for(const item of r.items||[])body.append(el('div',{class:'request-record-item'},[el('span',{},item.description||'Item'),el('strong',{},formatCurrency(item.amount))]));
+      body.append(el('h4',{},'Approval & payment'),signatureError?el('p',{},'Signature status unavailable. Refresh to try again.'):signatures?signatureSummary(r,signatures.get(r.id)):el('p',{},'A/B setup pending'));
+      body.append(el('h4',{},'Reminders'),requestReminderPanel(r,signatures?.get(r.id),reminders?.get(r.id),refresh,!!reminders));
+      if(r.approvalNote)body.append(el('h4',{},'Feedback'),el('p',{class:'request-record-text'},r.approvalNote));
+      if(r.attachments?.length)body.append(el('p',{},String(r.attachments.length)+' attached file(s). Open Edit to view the attachments.'));
+    }});
   }
 
   let signatures;
@@ -544,15 +559,12 @@ function renderRequestsTab(container, onRefresh = () => {}) {
 
     summarySlot.innerHTML = '';
     summarySlot.appendChild(el('div', { class: 'stats-grid' }, [
-      statCard({ label: requestView === 'active' ? 'Awaiting Action' : 'History Records', value: String(rows.length) }),
-      statCard({ label: 'Pending Approval', value: String(pending), tone: pending ? 'warning' : 'good' }),
+      statCard({ label: requestView === 'active' ? 'Pending Approval' : 'History Records', value: String(requestView === 'active' ? pending : rows.length) }),
       statCard({ label: 'Pending Amount', value: formatCurrency(totalPending) }),
     ]));
 
-    renderTable(tableContainer, {
-      columns: [
+    const fullColumns = [
         { key: 'submittedDate', label: 'Submitted date / time', render: formatRequestSubmission, sortValue:r=>requestSubmittedAt(r)||requestSubmissionDate(r) },
-        { key:'reminders',label:'Reminders',wrap:true,sort:false,render:r=>requestReminderPanel(r,signatures?.get(r.id),reminders?.get(r.id),refresh,!!reminders) },
         { key: 'status', label: 'Status', render: (r) => statusPill(r.status) },
         { key: 'signatures', label: 'A/B and payment', wrap:true, render:r=>signatureError ? 'Signature status unavailable' : signatures ? signatureSummary(r,signatures.get(r.id)) : 'A/B setup pending' },
         { key: 'total', label: 'Amount', render: (r) => formatCurrency(totalOf(r)) },
@@ -599,6 +611,16 @@ function renderRequestsTab(container, onRefresh = () => {}) {
         { key: 'equipment', label: 'Dozer code', render: (r) => r.equipment || '—' },
         { key: 'paidAt', label: 'Payment Date', render: (r) => r.paidAt ? formatDate(r.paidAt) : '—' },
         { key: 'attachments', label: 'Files', render: (r) => (r.attachments?.length ? el('span', { class: 'attach-count' }, [ico('paperclip'), String(r.attachments.length)]) : '—') },
+      ];
+    renderTable(tableContainer, {
+      tableClass: 'request-register-table', exportColumns: fullColumns,
+      columns: [
+        {key:'submittedDate',label:'Date / Ref',className:'request-register-date',sortValue:r=>requestSubmittedAt(r)||requestSubmissionDate(r),render:r=>{const stamp=formatRequestSubmission(r),parts=stamp.split(', ');return el('div',{},[el('span',{},parts.length>1?parts[0]:formatDate(requestSubmissionDate(r))),el('small',{},parts.length>1?parts.slice(1).join(', '):'Time unavailable'),el('small',{},r.id)]);}},
+        {key:'description',label:'Request',className:'request-register-request',render:r=>el('div',{class:'request-register-description'},[el('strong',{class:'request-register-title',title:r.description||''},r.description||'Fund request'),el('span',{},r.project||'No project specified'),el('small',{},requestCategoryLabel(r))])},
+        {key:'total',label:'Amount',className:'request-register-amount',sortValue:totalOf,render:r=>formatCurrency(totalOf(r))},
+        {key:'submittedBy',label:'Submitted by',className:'request-register-person',render:r=>employeeName(r.submittedBy)},
+        {key:'status',label:'Status',className:'request-register-status',render:r=>el('div',{},[statusPill(r.status),el('small',{},signatureError?'Status details unavailable':signatures?.get(r.id)?'B: '+signatures.get(r.id).b_status+' · A: '+signatures.get(r.id).a_status:'')])},
+        {key:'actions',label:'Actions',className:'request-register-action-cell',sort:false,render:r=>el('div',{class:'request-register-actions'},[el('button',{type:'button',class:'btn btn-ghost btn-sm',onClick:()=>showDetails(r)},'View details'),fullColumns.find(c=>c.key==='actions').render(r)])},
       ],
       rows,
       emptyText: requestView === 'active' ? 'Nothing is awaiting action.' : 'No request history yet.',
