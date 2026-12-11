@@ -1,3 +1,4 @@
+import { prioritizeTableColumns, primaryColumnIndexes, isMetricColumn } from './tablePresentation.js';
 import { el, ico, statusPillClass } from './utils.js';
 import { ICONS } from './icons.js';
 import { createAttachmentPicker } from './attachments.js';
@@ -239,7 +240,10 @@ export function statusPill(status) {
 // regardless, so this doesn't need to be threaded through the ~60 call
 // sites across the app individually; it just gets a nicer filename than
 // the generic timestamped default where the caller has one to give.
-export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename, tableClass = '', exportColumns = columns }) {
+export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename, tableClass = '', exportColumns = columns, priorityColumns = [], mobileColumns, mobileCards = true }) {
+  columns = prioritizeTableColumns(columns, priorityColumns);
+  const responsive = mobileCards && !tableClass.includes('request-register-table');
+  const primary = primaryColumnIndexes(columns, mobileColumns);
   container._tableScrollbarCleanup?.();
   container._tableScrollbarCleanup = null;
   container.innerHTML = '';
@@ -266,9 +270,27 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
     title: 'Download this table as a CSV file (opens in Excel)',
     onClick: () => downloadCSV(exportFilename || `emagrims-export-${todayISOString()}`, exportColumns, displayedRows),
   }, [ico('download'), 'Export CSV']);
-  container.appendChild(el('div', { class: 'table-toolbar' }, [exportBtn]));
+  const toolbar = el('div', { class: 'table-toolbar' });
+  const sortSelect = el('select', { class:'table-phone-sort', 'aria-label':'Sort records' });
+  sortSelect.append(el('option',{value:''},'Default order'));
+  columns.forEach((column,index)=>{
+    if(column.sort===false || !column.label || column.key==='actions')return;
+    sortSelect.append(el('option',{value:index+':asc'},column.label+' ↑'),el('option',{value:index+':desc'},column.label+' ↓'));
+  });
+  const viewToggle = el('button', { type:'button', class:'btn btn-ghost btn-sm table-phone-view', 'aria-pressed':'false' }, 'Table view');
+  if(responsive)toolbar.append(sortSelect,viewToggle);
+  toolbar.append(exportBtn);container.append(toolbar);
 
-  const table = el('table', { class: `data-table ${tableClass}`.trim() });
+  const table = el('table', { class: `data-table ${responsive ? 'table-responsive-list' : ''} ${tableClass}`.trim() });
+  const savedView = responsive && readPreference('tableView',scope)==='table';
+  const setTableView = enabled => {
+    table.classList.toggle('table-phone-comparison',enabled);
+    viewToggle.textContent=enabled?'Card view':'Table view';
+    viewToggle.setAttribute('aria-pressed',String(enabled));
+  };
+  setTableView(savedView);
+  viewToggle.addEventListener('click',()=>{const enabled=!table.classList.contains('table-phone-comparison');setTableView(enabled);writePreference('tableView',scope,enabled?'table':'cards');requestAnimationFrame(updateFloatingScrollbar);});
+  sortSelect.addEventListener('change',()=>{const [index,direction]=sortSelect.value.split(':');sorting=sortSelect.value?{index:Number(index),direction}:null;writePreference('sort',scope,sorting);draw();});
   const headers = columns.map((c, index) => {
     const th = el('th', { class: c.className || undefined, scope: 'col' });
     if (c.sort === false || !c.label || c.key === 'actions') { th.textContent = c.label; return th; }
@@ -284,13 +306,26 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
     const column = sorting && columns[sorting.index];
     displayedRows = column && column.sort !== false && column.label && column.key !== 'actions' ? sortRows(rows, row => valueFor(column,row), sorting.direction) : rows;
     headers.forEach((header,index) => header.setAttribute('aria-sort', sorting?.index === index ? sorting.direction === 'asc' ? 'ascending' : 'descending' : 'none'));
-    tbody.replaceChildren(...displayedRows.map((row) => el('tr', { class: rowClass ? rowClass(row) : undefined }, columns.map((c) => {
-    const cell = el('td', { class: [c.wrap ? 'cell-wrap' : '', c.className || ''].filter(Boolean).join(' ') || undefined, 'data-label': c.label || '' });
-    const content = c.render ? c.render(row) : row[c.key];
-    if (content instanceof Node) cell.appendChild(content);
-    else cell.textContent = content ?? '—';
-    return cell;
-    }))));
+    sortSelect.value=sorting?sorting.index+':'+sorting.direction:'';
+    tbody.replaceChildren(...displayedRows.map(row => {
+      const tr=el('tr',{class:rowClass?rowClass(row):undefined});
+      columns.forEach((c,index)=>{
+        const classes=[c.wrap?'cell-wrap':'',c.className||'',isMetricColumn(c)?'table-cell-metric':'',responsive&&!primary.has(index)?'table-cell-secondary':'',c.key==='actions'?'table-cell-actions':''].filter(Boolean).join(' ');
+        const cell=el('td',{class:classes||undefined,'data-label':c.label||(c.key==='actions'?'Actions':'Details')});
+        const content=c.render?c.render(row):row[c.key];
+        if(content instanceof Node)cell.append(content);
+        else if(typeof content==='string' && content.length>180){
+          cell.append(el('details',{class:'table-long-text'},[el('summary',{},content.slice(0,140).trim()+'…'),el('div',{},content)]));
+        } else cell.textContent=content??'—';
+        tr.append(cell);
+      });
+      if(responsive&&primary.size<columns.length){
+        const toggle=el('button',{type:'button',class:'btn btn-ghost btn-sm','aria-expanded':'false'},'More details');
+        toggle.addEventListener('click',()=>{const expanded=!tr.classList.contains('table-record-expanded');tr.classList.toggle('table-record-expanded',expanded);toggle.setAttribute('aria-expanded',String(expanded));toggle.textContent=expanded?'Fewer details':'More details';});
+        tr.append(el('td',{class:'table-phone-details',colspan:String(columns.length)},[toggle]));
+      }
+      return tr;
+    }));
   }
   draw();
   table.appendChild(thead);

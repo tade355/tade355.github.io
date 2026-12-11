@@ -297,6 +297,7 @@ function renderSiteDistributionTab(container) {
     const rows = filterByProject(store.get('dieselSiteDistributions'), 'project').filter(r => dateInRange(r.date, fromInput.value, toInput.value))
       .filter(r => !(Number(r.litres) === 0 && /^\[Superseded:/i.test(String(r.notes || '')))).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
     renderTable(distributionsContainer, {
+      priorityColumns: ["date","equipment","litres","project","actions"],
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
         { key: 'project', label: 'Site / Project' },

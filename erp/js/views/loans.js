@@ -232,6 +232,7 @@ export function renderLoans(container) {
     summaryGrid.appendChild(statCard({ label: 'Loans Overdue', value: String(overdueCount), tone: overdueCount ? 'critical' : 'good' }));
 
     renderTable(tableContainer, {
+      priorityColumns: ["lender","outstanding","status","dueDate","actions"],
       columns: [
         { key: 'lender', label: 'Lender' },
         { key: 'category', label: 'Category' },

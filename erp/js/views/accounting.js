@@ -331,6 +331,7 @@ export function renderAccounting(container) {
         el('div', {}, [el('span', {}, 'Paid fund requests'), el('strong', {}, formatCurrency(sum(rows.filter(row => row.source === 'Paid Fund Request'))))]),
       );
       renderTable(tableContainer, {
+      priorityColumns: ["date","description","amount","payee","project","actions"],
         columns: [
           { key: 'date', label: 'Date', render: row => formatDate(row.date) },
           { key: 'sourceId', label: 'Record', render: row => el('span', { class: 'finance-expense-record' }, [

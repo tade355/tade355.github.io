@@ -658,6 +658,8 @@ export function renderOperations(container) {
     });
 
     renderTable(tableContainer, {
+      priorityColumns: ["date","equipment","operator","hoursWorked","quantity","status","actions"],
+      mobileColumns: ["date","equipment","hoursWorked","quantity","status","actions"],
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
         { key: 'siteName', label: 'Site' },

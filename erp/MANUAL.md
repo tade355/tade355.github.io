@@ -954,3 +954,6 @@ The requester, Olumide and Gideon can use **Remind for approval** or **Remind fo
 Approvals has a **Reminders — existing requests** queue, also opened by reminder alerts. Request Payments puts payment reminders in their own group. Normal request lists sort newest submission first using the original created timestamp, display Nigeria time and never substitute the approval/payment/edit time. Old rows without a timestamp explicitly show time unavailable. Request History keeps chronological order when a reminder is sent.
 
 **Setup:** run the whole `supabase/20261211_fund_request_reminders.sql` script once in Supabase SQL Editor, then reload the ERP. Publishing this file does not apply it. Until installed, request and payment actions continue normally and reminders show a setup/unavailable message.
+
+### Table layouts on phones
+Shared record tables show up to six key fields per record on phones. Tap More details for the remaining fields, or Table view to compare columns horizontally. Card view restores the phone layout. Sort records changes the order in either view; Export CSV still includes every original export column and the full text. Desktop tables retain comparison columns, with long text expandable. These are presentation changes only; record permissions and calculations are unchanged.

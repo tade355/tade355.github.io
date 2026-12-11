@@ -2034,3 +2034,35 @@ a.btn { text-decoration: none; }
 .request-reminder-panel p { overflow-wrap:anywhere; }
 
 .request-register-table .request-register-date{width:128px}
+
+/* Shared record lists: restrained desktop tables, progressive phone details. */
+.data-table td{max-width:24rem;line-height:1.45}
+.table-responsive-list td{white-space:normal;overflow-wrap:anywhere}
+.data-table .table-cell-metric{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.table-responsive-list th{min-width:90px;vertical-align:middle}
+.table-responsive-list .table-cell-actions{min-width:125px}
+.table-long-text{min-width:180px;max-width:26rem;white-space:normal;line-height:1.45}.table-long-text summary{cursor:pointer;color:var(--text-primary);overflow-wrap:anywhere}.table-long-text[open] summary{color:var(--brand)}.table-long-text>div{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.table-phone-sort,.table-phone-view,.table-phone-details{display:none}
+.filter-bar select,.search-bar select{min-width:0;max-width:100%;min-height:38px;padding:.5rem .65rem;border:1px solid var(--border);border-radius:8px;background:var(--surface-1);color:var(--text-primary);font:inherit;font-size:.85rem}
+@media screen and (max-width:720px){
+ .table-toolbar{flex-wrap:wrap;gap:8px}.table-phone-sort{display:block;flex:1 1 160px;min-width:0;max-width:100%;min-height:42px;padding:8px;border:1px solid var(--border);border-radius:8px;color:var(--text-primary);background:var(--surface-1);font:inherit;font-size:16px}.table-phone-view{display:inline-flex;min-height:42px}
+ .table-wrap:has(>.table-responsive-list:not(.table-phone-comparison)){overflow:visible;border:0;background:transparent;box-shadow:none}
+ .table-responsive-list:not(.table-phone-comparison),.table-responsive-list:not(.table-phone-comparison)>tbody{display:block;min-width:0;width:100%;table-layout:auto}
+ .table-responsive-list:not(.table-phone-comparison)>thead{display:none}
+ .table-responsive-list:not(.table-phone-comparison)>tbody>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;margin-bottom:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-1);box-shadow:0 1px 3px var(--shadow-color)}
+ .table-responsive-list:not(.table-phone-comparison)>tbody>tr>td{display:block;width:auto!important;min-width:0!important;max-width:none!important;padding:0!important;border:0!important;white-space:normal;overflow-wrap:anywhere;text-align:left;background:transparent}
+ .table-responsive-list:not(.table-phone-comparison)>tbody>tr>td:before{content:attr(data-label);display:block;margin-bottom:4px;color:var(--text-secondary);font-size:.68rem;font-weight:600;letter-spacing:.035em;text-transform:uppercase}
+ .table-responsive-list:not(.table-phone-comparison)>tbody>tr>td:first-child{grid-column:1/-1;font-weight:600}
+ .table-responsive-list:not(.table-phone-comparison)>tbody>tr>td.table-cell-secondary{display:none}
+ .table-responsive-list:not(.table-phone-comparison)>tbody>tr.table-record-expanded>td.table-cell-secondary{display:block}
+ .table-responsive-list:not(.table-phone-comparison)>tbody>tr>td.table-cell-actions,.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td.table-phone-details{grid-column:1/-1}
+ .table-responsive-list:not(.table-phone-comparison)>tbody>tr>td.table-phone-details:before{display:none}
+ .table-responsive-list:not(.table-phone-comparison) .row-actions{flex-wrap:wrap;gap:8px}
+ .table-responsive-list:not(.table-phone-comparison) .icon-btn,.table-responsive-list:not(.table-phone-comparison) .row-actions .btn{min-width:44px;min-height:44px}
+ .table-responsive-list:not(.table-phone-comparison) .table-long-text{min-width:0;max-width:none}
+ .table-responsive-list:not(.table-phone-comparison) td>span[style],.table-responsive-list:not(.table-phone-comparison) td>div[style]{min-width:0!important;max-width:100%!important}
+ .table-responsive-list:not(.table-phone-comparison) tr.row-warning{border-left:3px solid var(--warning)}.table-responsive-list:not(.table-phone-comparison) tr.row-critical{border-left:3px solid var(--critical)}
+}
+@media print{.table-phone-sort,.table-phone-view,.table-phone-details{display:none!important}.table-long-text>div{display:block!important}}
+
+@media screen and (max-width:720px){.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td{overflow-x:auto}.table-responsive-list:not(.table-phone-comparison) .row-actions>.btn{max-width:100%;white-space:normal}}

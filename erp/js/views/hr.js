@@ -243,6 +243,7 @@ export function renderHR(container) {
         .sort((a, b) => CATEGORY_ORDER.indexOf(employmentCategory(a)) - CATEGORY_ORDER.indexOf(employmentCategory(b)) || STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.name.localeCompare(b.name, undefined, { numeric: true }));
       count.textContent = `${rows.length} ${listMode.value === 'archived' ? 'archived staff' : 'current staff'}`;
       renderTable(tableContainer, {
+      priorityColumns: ["name","role","status","assignedProject","actions"],
         columns: [
           { key: 'name', label: 'Name' },
           { key: 'role', label: 'Role' },
