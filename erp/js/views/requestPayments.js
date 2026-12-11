@@ -1,4 +1,4 @@
-import { loadSignatureStates, signatureSummary, paymentAuthorization, recordSignaturePayment } from '../fundSignatures.js';
+import { loadSignatureStates, signatureSummary, paymentAuthorization, recordSignaturePayment, openSignedPaymentForm } from '../fundSignatures.js';
 import { renderAllowanceClaimReview } from './operatorAllowanceClaims.js';
 import { store } from '../store.js';
 import { el, formatCurrency, formatDate } from '../utils.js';
@@ -67,6 +67,7 @@ export function renderRequestPayments(container) {
         paymentCard(signatures && !paymentAuthorization(r,signatures.get(r.id)).allowed ? {...r,status:'Held'} : r),
         el('details',{},[el('summary',{},'Items'),...(r.items||[]).map(i=>el('p',{},i.description+' — '+formatCurrency(i.amount)))]),
         el('button',{type:'button',class:'btn btn-primary',disabled:!!signatureError || signatures && !paymentAuthorization(r,signatures.get(r.id)).allowed,onClick:()=>{
+          if(signatures){openSignedPaymentForm(r,loadApprovalHistory).catch(error=>window.alert(error.message));return;}
           const token=crypto.randomUUID();
           if(!recipient.accountNumber||!recipient.bankName){window.alert('Recipient bank details are incomplete. Resolve these before payment.');return;}
           openModal({title:'Record completed payment · '+r.id,fields:[

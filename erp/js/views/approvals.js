@@ -94,7 +94,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
   let signatures;
   let signatureError = '';
   const signatureStatus = el('p', {role:'status'}, 'Loading A/B signatures…');
-  const signatureView = el('select', {'aria-label':'Signature queue'}, [el('option',{value:'mine'},'Awaiting my signature'),el('option',{value:'all'},'All signatures and payment statuses')]);
+  const signatureView = el('select', {'aria-label':'Signature queue'}, [el('option',{value:'mine'},'Awaiting my signature'),el('option',{value:'payments'},'Approved / recommended — record payment'),el('option',{value:'all'},'All signatures and payment statuses')]);
   container.append(signatureStatus,signatureView);
   signatureView.addEventListener('change',refresh);
   const tableContainer = el('div');
@@ -150,7 +150,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
   async function refresh() {
     try { signatures = await loadSignatureStates(); signatureError=''; }
     catch(error) { signatures = undefined; signatureError=error.message; }
-    signatureStatus.textContent=signatureError ? 'Could not verify signatures: '+signatureError : signatures ? 'B: COO recommends · A: CEO approves. Accounts may pay after either signature. CEO holds block further payment.' : 'A/B setup is pending. Existing approval rules remain active.';
+    signatureStatus.textContent=signatureError ? 'Could not verify signatures: '+signatureError : signatures ? 'B: COO recommends · A: CEO approves. Accounts may pay after either signature. Olumide and Gideon can also record completed payments here. CEO holds block further payment.' : 'A/B setup is pending. Existing approval rules remain active.';
     signatureView.hidden=!signatures;
     onRefresh();
     const tier = getCurrentTier();
@@ -160,7 +160,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
     let vouchers = [];
 
     if (canDecideFundRequests()) {
-      fundRequests = filterFundRequests(store.get('fundRequests')).filter((r) => signatures ? signatureView.value==='all' || awaitingSignature(r,signatures.get(r.id),getCurrentUserId()) : !signatureError && r.status==='Pending');
+      fundRequests = filterFundRequests(store.get('fundRequests')).filter((r) => signatures ? signatureView.value==='all' || (signatureView.value==='payments' ? paymentAuthorization(r,signatures.get(r.id)).allowed : awaitingSignature(r,signatures.get(r.id),getCurrentUserId())) : !signatureError && r.status==='Pending');
     }
     if (canDecideLeave()) {
       leaveRequests = filterLeaveRequests(store.get('leaveRequests')).filter((r) => r.status === 'Pending');
@@ -231,7 +231,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
             } catch(error){window.alert(error.message||'Could not send clarification.');}
           }},'Ask for clarification') : null,
           r.collection === 'fundRequests' && signatures ? signatureSummary(r.record,signatures.get(r.record.id)) : null,
-          r.collection === 'fundRequests' && signatures ? signatureActions(r.record,signatures.get(r.record.id),refresh,()=>editRequest(r.record)) : decisionButtons({ onApprove: () => decide(r, 'Approved'), onReject: () => decide(r, 'Rejected'), onEdit:r.collection==='fundRequests' && canDecideFundRequests() ? ()=>editRequest(r.record) : null }),
+          r.collection === 'fundRequests' && signatures ? signatureActions(r.record,signatures.get(r.record.id),()=>{if(['Approved','Partially Approved'].includes(store.find('fundRequests',r.record.id)?.status))signatureView.value='payments';return refresh();},()=>editRequest(r.record)) : decisionButtons({ onApprove: () => decide(r, 'Approved'), onReject: () => decide(r, 'Rejected'), onEdit:r.collection==='fundRequests' && canDecideFundRequests() ? ()=>editRequest(r.record) : null }),
         ]);
       }));
       if (!visible.length) cards.appendChild(el('p', {}, 'No requests awaiting your decision.'));

@@ -1,6 +1,10 @@
+import { openModal } from './ui.js';
+import { todayISOString } from './dateUtils.js';
+import { remainingAuthorizedPayment, canConfirmApproverPayment, validateCompletedPayment } from './fundSignatureRules.js';
+export { canConfirmApproverPayment };
 import { supabase } from './supabaseClient.js';
 import { store } from './store.js';
-import { getCurrentUserId } from './session.js';
+import { getCurrentUserId, getCurrentTier } from './session.js';
 import { el, formatCurrency } from './utils.js';
 import { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval, canRejectFundRequestAsCOO } from './fundSignatureRules.js';
 export { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval, canRejectFundRequestAsCOO };
@@ -62,6 +66,12 @@ export function signatureActions(request, signature, onRefresh, onEdit = null) {
   if(['EMP-26','EMP-28'].includes(actor)&&request.status!=='Paid'&&!Number(request.paidAmount||0)
     &&(actor==='EMP-28'||signature?.a_status==='Pending')&&request.status!=='Pending')add('Return for correction','reopen');
   if(onEdit && canEditRequestBeforeApproval(request,signature,actor))buttons.push(el('button',{type:'button',class:'btn btn-ghost btn-sm',onClick:onEdit},'Edit'));
+  if(canConfirmApproverPayment(request,signature,actor))buttons.push(el('button',{
+    type:'button',class:'btn btn-primary btn-sm',onClick:async(event)=>{
+      const button=event.currentTarget;button.disabled=true;
+      try{await openSignedPaymentForm(request,onRefresh);}catch(error){window.alert(error.message);}finally{button.disabled=false;}
+    },
+  },'Confirm payment made'));
   const history=el('details',{},[el('summary',{},'Signature history')]);
   history.addEventListener('toggle',async()=>{
     if(!history.open||history.dataset.loaded)return;
@@ -78,4 +88,36 @@ export async function recordSignaturePayment(request, data, token) {
   });
   if(error)throw new Error(error.message);
   await Promise.all([store.refreshCollection('fundRequests'),store.refreshCollection('fundRequestPayments')]);
+}
+
+
+// Records an already completed transfer through the same atomic ledger as Accounts.
+export async function openSignedPaymentForm(request, onSaved = () => {}) {
+  if(!['Admin','Accounts'].includes(getCurrentTier()))throw new Error('Payment recording access is required.');
+  await store.refreshCollection('fundRequests');
+  const states=await loadSignatureStates();
+  const current=store.find('fundRequests',request.id), signature=states?.get(request.id);
+  if(!current||!paymentAuthorization(current,signature).allowed)throw new Error('Refresh and confirm that this request is still authorized for payment.');
+  const due=remainingAuthorizedPayment(current,signature);
+  if(!(due>0))throw new Error('This request has no remaining authorized balance.');
+  const recipient=current.items?.[0]||{};
+  if(!recipient.accountNumber||!recipient.bankName)throw new Error('Recipient bank details are incomplete. Resolve these before recording payment.');
+  const token=crypto.randomUUID();
+  openModal({title:'Record payment already made · '+current.id,fields:[
+    {name:'amount',label:'Amount actually paid (NGN)',type:'number',min:0,step:'0.01',required:true},
+    {name:'paidAt',label:'Actual payment date',type:'date',required:true},
+    {name:'paymentReference',label:'Transfer / receipt reference',required:true},
+    {name:'paymentConfirmed',label:'This records a completed payment; it does not transfer money',type:'select',required:true,options:[
+      {value:'',label:'— Confirm payment —'},{value:'yes',label:'Yes, payment has already been made'},
+    ]},
+  ],initial:{amount:due,paidAt:todayISOString(),paymentConfirmed:''},submitLabel:'Confirm payment recorded',onSubmit:async data=>{
+    await store.refreshCollection('fundRequests');
+    const latestStates=await loadSignatureStates();
+    const latest=store.find('fundRequests',current.id);
+    if(!latest)throw new Error('Request no longer available. Refresh first.');
+    const error=validateCompletedPayment(latest,latestStates?.get(current.id),data,todayISOString());
+    if(error)throw new Error(error);
+    await recordSignaturePayment(latest,{...data,paymentReference:data.paymentReference.trim()},token);
+    await onSaved();
+  }});
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval, canRejectFundRequestAsCOO } from './fundSignatureRules.js';
+import { paymentAuthorization, awaitingSignature, canEditRequestBeforeApproval, canRejectFundRequestAsCOO, canConfirmApproverPayment, remainingAuthorizedPayment, validateCompletedPayment } from './fundSignatureRules.js';
 const r={status:'Approved'};
 const s={b_status:'Recommended',a_status:'Pending',signed_hash:'v1',current_hash:'v1'};
 test('B recommendation permits payment while A validation remains pending',()=>{
@@ -61,4 +61,24 @@ test('COO rejection blocks payment but remains in the CEO review queue',()=>{
 });
 test('CEO approval can authorize payment while retaining the earlier B rejection',()=>{
  assert.equal(paymentAuthorization(r,{...s,b_status:'Rejected',a_status:'Approved'}).allowed,true);
+});
+
+
+test('only the named approvers can confirm an authorized outstanding payment',()=>{
+ const request={status:'Approved',approvedAmount:100000,paidAmount:20000};
+ assert.equal(remainingAuthorizedPayment(request,s),80000);
+ for(const actor of ['EMP-26','EMP-28'])assert.equal(canConfirmApproverPayment(request,s,actor),true);
+ assert.equal(canConfirmApproverPayment(request,s,'EMP-6'),false);
+ for(const status of ['Pending','Rejected','Paid'])assert.equal(canConfirmApproverPayment({...request,status},s,'EMP-26'),false);
+ assert.equal(canConfirmApproverPayment({...request,paidAmount:100000},s,'EMP-28'),false);
+ assert.equal(canConfirmApproverPayment(request,{...s,a_status:'Held'},'EMP-26'),false);
+ assert.equal(canConfirmApproverPayment(request,{...s,current_hash:'changed'},'EMP-28'),false);
+});
+test('completed payments require actual amount, date, reference and explicit confirmation',()=>{
+ const request={status:'Approved',approvedAmount:100000,paidAmount:20000};
+ const data={amount:80000,paidAt:'2026-12-11',paymentReference:'test receipt',paymentConfirmed:'yes'};
+ assert.equal(validateCompletedPayment(request,s,data,'2026-12-11'),'');
+ for(const patch of [{amount:80001},{amount:0},{amount:-5},{amount:NaN},{paidAt:'2026-12-12'},{paidAt:'2026-02-30'},{paymentReference:' '},{paymentConfirmed:''}])assert.ok(validateCompletedPayment(request,s,{...data,...patch},'2026-12-11'));
+ assert.ok(validateCompletedPayment({...request,status:'Paid'},s,data,'2026-12-11'));
+ assert.ok(validateCompletedPayment(request,{...s,a_status:'Rejected'},data,'2026-12-11'));
 });

@@ -26,3 +26,22 @@ export function canRejectFundRequestAsCOO(request, signature, actor) {
   return actor === 'EMP-26' && request?.status === 'Pending' && !Number(request.paidAmount || 0)
     && signature?.a_status === 'Pending';
 }
+
+
+export function remainingAuthorizedPayment(request, signature) {
+  const approved = Number(signature?.authorized_amount ?? request.approvedAmount ?? (request.items || []).reduce((s,i)=>s+Number(i.amount||0),0));
+  return Math.max(0, approved - Number(request.paidAmount || 0));
+}
+export function canConfirmApproverPayment(request, signature, actor) {
+  return ['EMP-26','EMP-28'].includes(actor) && paymentAuthorization(request,signature).allowed
+    && remainingAuthorizedPayment(request,signature) > 0;
+}
+export function validateCompletedPayment(request, signature, data, today) {
+  if (!paymentAuthorization(request,signature).allowed) return paymentAuthorization(request,signature).reason;
+  const amount=Number(data.amount);
+  if(!Number.isFinite(amount)||amount<=0||amount>remainingAuthorizedPayment(request,signature)) return 'Enter a positive amount within the remaining authorized balance.';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(data.paidAt||'') || Number.isNaN(Date.parse(data.paidAt+'T00:00:00Z')) || new Date(data.paidAt+'T00:00:00Z').toISOString().slice(0,10)!==data.paidAt || data.paidAt>today) return 'Enter the actual payment date, not a future date.';
+  if(!String(data.paymentReference||'').trim()) return 'Enter the transfer or receipt reference.';
+  if(data.paymentConfirmed!=='yes') return 'Confirm that payment has already been made.';
+  return '';
+}

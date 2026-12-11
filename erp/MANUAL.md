@@ -984,3 +984,6 @@ Use **Print candidate report** to preview/print/save PDF. Export the current fil
 ### Daily report: expected closing diesel
 
 Enter manager-reported supply and the actual tank reading. Expected closing updates when hours, supply, dozer or date change. A short label identifies litres awaiting Site Distribution confirmation. Confirmed daily totals replace pending supply, including a confirmed zero; the estimate does not post stock or create another distribution. Actual readings are recorded separately. A difference above 0.5 litre requires a brief note. Existing reports without a physical reading can still be edited. Calculation details remain collapsed; only Olumide can unlock a correction.
+
+### Fast-tracked fund request payments
+After B recommendation or A approval, Olumide and Gideon can use Fund Requests > Approvals > Approved / recommended — record payment. Select Confirm payment made and enter the actual paid amount, date and transfer/receipt reference, then confirm that payment has already happened. This records an existing payment; it does not transfer money. Accounts uses the same signed-payment ledger. Partial payments retain the remaining balance; CEO holds and changed requests block further payment. Paid entries retain the recording user in the audit trail.
