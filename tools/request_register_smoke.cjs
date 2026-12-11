@@ -10,6 +10,11 @@ const {chromium}=require('playwright-core');const root=path.resolve(__dirname,'.
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port+'/test.html');
  await page.evaluate(async theme=>{document.documentElement.dataset.theme=theme;const {store}=await import('/erp/js/store.js');Object.assign(store.all(),{employees:[{id:'TEST',name:'Test Requester',status:'Active',accessTier:'Admin'}],fundRequests:[{id:'FR-1',date:'2026-12-11',status:'Pending',submittedBy:'TEST',project:'Test Project',description:'Parts needed for repairs and servicing of project equipment. '+('Long supporting description. '.repeat(12)),costHead:'Maintenance',items:[{description:'Replacement part',amount:74000}],attachments:[]},{id:'FR-2',date:'2026-12-10',status:'Paid',submittedBy:'TEST',description:'Completed request',project:'Test Project',paidAmount:1000,items:[{description:'Other',amount:1000}]}]});(await import('/erp/js/session.js')).setCurrentEmployeeId('TEST');(await import('/erp/js/ui.js')).initModalRoot();(await import('/erp/js/views/fundRequests.js')).renderFundRequests(document.querySelector('#root'));},theme);
  await page.locator('.request-register-table').waitFor();
+ await page.getByRole('button',{name:'+ Submit Fund Request',exact:true}).click();
+ const category=page.locator('select[name="costHead"]');
+ await category.selectOption('Vehicle Maintenance');
+ assert.equal(await category.locator('option:checked').innerText(),'Vehicle maintenance');
+ await page.getByRole('button',{name:'Close',exact:true}).click();
  assert.equal(await page.locator('.request-register-table th').count(),6);
  assert.equal(await page.locator('.request-register-table tbody tr').count(),1,'acted-on requests stay out of landing list');
  const style=await page.locator('.request-register-table').evaluate(t=>({collapse:getComputedStyle(t).borderCollapse,border:getComputedStyle(t.querySelector('td')).borderBottomWidth,background:getComputedStyle(t.closest('.table-wrap')).backgroundColor}));assert.equal(style.collapse,'collapse','base shared table styles must load');

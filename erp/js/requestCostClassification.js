@@ -10,7 +10,7 @@ export function requestLineDescription(item) {
 }
 export function requestCategoryLabel(request) {
   const categories = [...new Set((request.items || []).map(item => requestLineCategory(request, item)))].filter(Boolean);
-  const label = category => category === 'Maintenance' ? 'Bulldozer maintenance' : category === 'Administration' ? 'Admin / office' : category;
+  const label = category => category === 'Maintenance' ? 'Bulldozer maintenance' : category === 'Administration' ? 'Admin / office' : category === 'Vehicle Maintenance' ? 'Vehicle maintenance' : category;
   return categories.length > 1 ? 'Mixed: ' + categories.map(label).join(' / ') : label(categories[0] || request.costHead || '—');
 }
 // Split a reporting amount, including a partial cash payment, without posting
