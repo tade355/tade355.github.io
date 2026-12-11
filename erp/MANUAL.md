@@ -806,184 +806,143 @@ Simple daily clock-in/clock-out, with GPS location captured automatically where 
 
 - Pick an **Employee** and, optionally, a **Project / Site**, then click **Clock In**. You can't clock in twice the same day — the app blocks it and tells you your existing clock-in time.
 - Click **Clock Out** later the same day (you must have clocked in first).
-- Each clocked time shows a 📍 icon if location was captured — click it to open that location in Google Maps.
+- Each clocked time shows a 📍…32176 tokens truncated…n initApp() {
+  setNavigationUser(getCurrentUser()?.id);
+  const healthBanner = el('div', { role: 'alert', class: 'backup-warning' });
+  viewContainer.before(healthBanner);
+  function showHealth() {
+    const failed = Object.entries(store.getHealth()).filter(([, value]) => !value.ok).map(([key]) => key);
+    healthBanner.hidden = failed.length === 0;
+    healthBanner.textContent = failed.length
+      ? `Some data could not be loaded (${failed.join(', ')}). Refresh Data before using reports or backups.`
+      : '';
+    // Keep operational pages usable when an optional or permission-limited
+    // collection fails. Reports and backups still fail closed through
+    // store.assertComplete(), while the rest of the ERP remains visible.
+    viewContainer.hidden = false;
+  }
+  window.addEventListener('erp-data-health', showHealth);
+  showHealth();
+  renderUserBadge();
+  initTrialReminder();
+  startUsageMonitor(getCurrentUser());
+  initNotificationCenter(document.getElementById('notificationBell'));
+  initMessages(document.getElementById('notificationBell'));
+  initPushOptIn();
+  startFieldSync(store, ({ pending }) => {
+    const bell = document.getElementById('notificationBell');
+    if (bell) bell.title = pending ? `${pending} field submission(s) waiting to sync` : 'Notifications';
+  });
+  globalSearchBtn.addEventListener('click', openGlobalSearch);
+  initGlobalSearchShortcut();
 
-Attendance times **cannot be edited** through the app — clicking Edit just tells you to ask your site supervisor for a correction. Only deleting a record is possible.
+  const navLinks = {};
+  const groups = [
+    ['Overview', ['dashboard','dailyDashboard','askErp']],
+    ['Field Operations', ['projects','operations','dailyDashboard','dailyStatus','dozerIssues']],
+    ['Fleet & Resources', ['fleet','resourceManagement']],
+    ['Commercial', ['sales','purchasing']],
+    ['Finance', ['accounting','fundRequests']],
+    ['People', ['hr','leave','operatorAllowances','mySalary','training','actionCenter','noticeBoard','messages']],
+    ['Data Tools', ['pasteEntry','dataImport']],
+  ];
+  groups.forEach(([label, paths]) => {
+    const visible = paths.map(path => ROUTES.find(route => route.path === path)).filter(route => route && !route.hideFromNav && canAccessRoute(route) && (!route.guard || route.guard()));
+    if (!visible.length) return;
+    sidebarNav.appendChild(el('div', { class: 'nav-group-label' }, label));
+    visible.forEach((route) => {
+    if (route.hideFromNav) return;
+    if (!canAccessRoute(route) || (route.guard && !route.guard())) return;
+    const link = el('a', { href: `#/${route.path}`, class: 'nav-link' }, [
+      el('span', { class: 'nav-icon', 'aria-hidden': 'true', html: route.icon }),
+      el('span', {}, route.label),
+    ]);
+    navLinks[route.path] = link;
+    sidebarNav.appendChild(link);
+    link.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+    });
+    });
+  });
 
----
+  const router = initRouter(viewContainer, (path) => {
+    Object.entries(navLinks).forEach(([key, link]) => {
+      link.classList.toggle('active', key === path);
+    });
+  });
 
-## 18. Backup & Data
+  menuToggle.addEventListener('click', () => {
+    sidebar.classList.toggle('open');
+  });
 
-**Who sees it:** Admin only.
+  // Background refreshes must not disrupt whatever the user is doing —
+  // router.render() closes any open modal and resets each view's local
+  // state (active tab, search text), so it's only safe to call from an
+  // explicit user action. Passive syncs (tab regaining focus, the
+  // background timer) just refresh the underlying cache silently; the
+  // update shows up next time the user navigates or clicks Refresh Data.
+  async function silentRefresh() {
+    try {
+      await store.refreshAll();
+    } catch (err) {
+      console.warn('Background refresh failed.', err);
+    }
+  }
 
-Everything in this ERP lives in one shared, central database — not on any one device — so everyone always sees the same, current data. This screen is your safety net against accidental data loss.
+  refreshBtn.addEventListener('click', async () => {
+    refreshBtn.disabled = true;
+    refreshBtn.textContent = 'Refreshing…';
+    await silentRefresh();
+    await router.render();
+    refreshBtn.disabled = false;
+    refreshBtn.replaceChildren(ico('refresh'), 'Refresh Data');
+  });
 
-- **⬇ Download Backup** — downloads every record in the entire system as one JSON file. Do this regularly (the Dashboard nudges you if it's been more than 7 days).
-- **Restore from a Backup** — choose a previously downloaded file and click **Restore This File** to replace **every record in the shared database, for the whole company, on every device** with that file's contents. You'll be asked to confirm twice. **This cannot be undone** — only restore a backup if you're certain, and ideally after downloading a fresh backup of the current state first, in case you need to go back.
+  // ERP records still sync by refetching; web push delivers alerts. Refresh
+  // whenever the tab regains focus (someone switching back to check on
+  // something) and on a slow background timer for tabs left open and
+  // visible — but never for a hidden/minimized tab, which has no one
+  // watching it anyway and would otherwise burn Supabase egress
+  // re-fetching all ~36 tables on a timer no one benefits from.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') silentRefresh();
+  });
+  setInterval(() => {
+    if (document.visibilityState === 'visible') silentRefresh();
+  }, 600000);
+}
 
----
+async function boot() {
+  try {
+    // A signed-out user only needs the login form. Loading the full ERP
+    // database first makes the sign-in screen wait on dozens of tables.
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (!session) {
+      loadingScreen.classList.remove('open');
+      showLoginForm(() => window.location.reload());
+      return;
+    }
+    // Fetch the requested page's code while the database loads, so its
+    // network and parsing time do not add another wait after the data arrives.
+    const requestedPath = window.location.hash.replace('#/', '').split('?')[0];
+    const requestedRoute = ROUTES.find((route) => route.path === requestedPath);
+    if (requestedRoute) void requestedRoute.load().catch(() => {});
+    await store.init({ sessionReady: true });
+    const employee = await restoreSession({ employeesLoaded: true });
+    loadingScreen.classList.remove('open');
+    if (!employee) {
+      showLoginForm(() => window.location.reload());
+      return;
+    }
+    initApp();
+  } catch (err) {
+    loadingMessage.textContent = 'Could not connect. Check your connection and try again.';
+    const retryBtn = el('button', { type: 'button', class: 'btn btn-primary btn-block' }, 'Retry');
+    retryBtn.addEventListener('click', () => window.location.reload());
+    loadingScreen.querySelector('.gate-card').appendChild(retryBtn);
+  }
+}
 
-## 19. Step-by-Step Workflows
+boot();
 
-### Onboard a new employee
-1. Go to **HR & Employees → Employees → + Add Employee**.
-2. Fill in Full Name, Job Role, Department, contact details.
-3. Set **Monthly Salary** (office staff) or **Day Rate** (dozer operators), whichever applies.
-4. Set **ERP Access Level** based on their role (see [Access Tiers](#3-access-tiers--who-can-see-what)).
-5. If they're a Supervisor (or any tier whose visibility should be limited to one job), set **Assigned Project**.
-6. **Separately, have whoever administers the underlying system set up their actual login** (a username and an initial password, linked to this employee record) — adding someone in HR & Employees on its own does **not** give them the ability to log in. Once that's done, give them the username and password and ask them to use **Change Password** on first login.
-
-### Log a day's work in the field
-1. Go to **Daily Operations → + Log Daily Report**.
-2. Fill in Date, Site/Project, Equipment, Operator, Supervisor.
-3. Enter Hours Worked, Operation Type, Quantity, Fuel Used.
-4. If the equipment is Partnership/Rented, choose Work Type (Office or Business).
-5. Attach any KML boundary file or site photos — these will automatically show up under **Projects → Map View / Photo Gallery**.
-
-### Submit and approve a fund request
-1. Requester: **Fund Requests & Approvals → Requests → + Submit Fund Request**, fill in the line items with payee bank details, submit.
-2. Approver (Admin or Supervisor): go to **Fund Requests & Approvals → Approvals**, find the request, click **Approve** or **Reject**.
-3. Once Approved, an Admin can move it on to **Paid** by editing the request directly on the Requests tab and changing Status.
-
-### Run monthly office payroll
-1. **HR & Employees → Payroll → + New Payroll Run.**
-2. Pick the Pay Period. Every Active employee is added automatically with their HR salary as Base Salary.
-3. Adjust Bonus/Deductions per person as needed.
-4. Set Status to **Paid** once finalized — this automatically posts a matching Expense record.
-5. Print the Payroll Register for your records, or print individual payslips per employee.
-
-### Run dozer operator day-rate pay (Operator Allowance)
-1. **HR & Employees → Operator Allowance → + New Day-Rate Run.**
-2. Set Period Start/End and the Overtime Rate.
-3. Add each operator via the dropdown — their Days, OT Hours, and Business earnings pull in automatically from Daily Operations.
-4. Adjust Deductions if needed, then set Status to Paid when finalized.
-5. Check the **Operator Balances** table periodically for anyone still owed money from a past run.
-
-### Track and settle a Partnership dozer owner
-1. Set the dozer's Ownership to **Partnership** on **Fleet Management → Fleet Roster**.
-2. Log each day's work in Daily Operations as normal, choosing **Office** or **Business** as the Work Type.
-3. When it's time to settle: **Resource Management → Dozer Rent Payments → + New Settlement**, choose the dozer and period, click **↻ Fill Days, Repairs & Rates from Records**, review, then save.
-4. Print the settlement statement to hand to the owner.
-
-### Order and track dozer parts
-1. Add the part to the catalog: **Resource Management → Bulldozer Parts & Supplies → + Add Part.**
-2. When a part is used on a job: **+ Log Withdrawal**, pick the part, quantity, and which dozer it went into — stock deducts automatically.
-3. Watch for amber-highlighted rows in the catalog (at or below Reorder Level) to know what to reorder.
-
-### Restock inventory from a Purchase Order
-1. **Purchasing & Suppliers → Purchase Orders → + New Purchase Order.**
-2. Fill it in as normal, and set **Restocks Inventory Item** to the item this order is for (leave it blank if the order isn't for stocked inventory — a service, a one-off).
-3. When the order arrives, edit it and set **Status** to **Received** — the item's stock updates automatically.
-
-### Log a tool withdrawal
-1. **Fleet Management → Inventory & Equipment → + Log Withdrawal** (below the main item table).
-2. Pick the item (Tools/Safety Gear only), quantity, and who it was issued to — stock deducts automatically.
-3. If you logged one by mistake, edit it rather than deleting it, so the stock correction actually happens.
-
-### Log a consumable withdrawal (oil, grease, hydraulic fluid, etc.)
-1. **Resource Management → Lubricants & Consumables → + Log Withdrawal.**
-2. Pick the item, quantity, and who it was issued to (and which dozer, if relevant) — stock deducts automatically.
-3. If you logged one by mistake, edit it rather than deleting it, so the stock correction actually happens.
-
-### Track diesel from a station down to a dozer
-1. **Station Ledger:** when you prepay a station, log it under **Resource Management → Diesel Management → Station Ledger → + Log Prepayment.**
-2. As deliveries arrive, log them under **Resource Management → Diesel Management → Diesel Tracking → + Log Diesel Receipt**, tagging the **Filling Station** it came from and, if it's going straight to a site's bulk tank, the **Site / Project** too — this single receipt is what draws down the Station Ledger balance and feeds the site's stock.
-3. **Site Distribution:** the Distributed figure on this tab already tracks itself from every Daily Operations report's Diesel Supplied field for that site — nothing to log here for it to count. Optionally, log it under **Resource Management → Diesel Management → Site Distribution → + Log Distribution** first if you want an accountability record of who handed it over; this auto-fills that dozer's Diesel Supplied field the next time a matching Daily Operations report is logged (same equipment, date, and site).
-4. **Dozer Discrepancy Report:** periodically check **Resource Management → Diesel Management → Dozer Discrepancy Report** for any dozer whose actual tank reading (a physical dip, saved as Closing Diesel on a Daily Operations report) doesn't match what the numbers say it should be — that gap is your signal to investigate.
-
-### Back up the company's data
-1. **Backup & Data → ⬇ Download Backup**, at least weekly.
-2. Store the downloaded file somewhere safe outside the app (e.g. a shared drive).
-3. Only use **Restore This File** in a genuine emergency — it overwrites everyone's data everywhere, with no undo.
-
----
-
-## 20. Glossary
-
-| Term | Meaning |
-|---|---|
-| **Ownership (Company / Partnership / Rented)** | **Company**: owned and maintained by Emagrims, operators paid per day worked. **Partnership**: owned by a 2nd party; Emagrims pays a day-rate rental and keeps a management fee, but still pays the operators directly. **Rented**: owned by a 3rd party who pays their own operators; Emagrims just pays a day rate. |
-| **Office vs. Business (Work Type)** | Only relevant for Partnership/Rented equipment. **Office** = the normal, formal arrangement shared with the owner. **Business** = a private arrangement, visible only to Admin in Dozer Economics' Internal Ledger, and always excluded from owner settlements (Resource Management → Dozer Rent Payments). |
-| **Station Ledger vs. Fuel Credit** | Two different directions a filling-station relationship can run. **Fuel Credit** (Purchasing & Suppliers): collect diesel/PMS on credit, pay the station later — a balance means the company owes the station. **Station Ledger** (Resource Management → Diesel Management): pay the station up front, it supplies diesel afterward — a balance means the station owes the company. Both can be used, station by station, whichever matches the real arrangement. |
-| **Site Dump Tank** | A project's own bulk diesel stock (Resource Management → Diesel Management → Site Distribution): Opening + New Supply (receipts tagged to that site) − Distributed (handed to individual dozers) = Closing. |
-| **Closing Diesel Expected vs. Reported** | On the Dozer Discrepancy Report: **Expected** is opening + supplied − used, recomputed from the numbers; **Reported** is whatever was actually saved as Closing Diesel on a Daily Operations report (a real tank dip, if one overrode the computed estimate). A gap between the two is a discrepancy worth investigating. |
-| **Ha-unit operation types** | Felling, Stacking, Direct Stacking, Root Picking, Bonding — measured in hectares. Road is measured in KM, Trekking in hours; both are excluded from "hectares cleared" totals everywhere in the app. |
-| **Rate History / "as of a date"** | Every rate that matters (dozer hourly rate, project rate, diesel price) is tracked with an effective date. Reports always use whichever rate was in effect on the actual day the work happened — never today's rate applied backward to old work. |
-| **Cost Head** | The category a cost or income item is grouped under for the Income & Expenditure report — the same list as Expense Categories, plus a few income-only categories. |
-| **Assigned Project** | Set per employee in HR. For Supervisors, this scopes almost everything they see (Daily Operations, Fund Requests, Leave Requests, Fueling Vouchers, Map View, Photo Gallery) down to just that one project. |
-| **Status pill** | The colored badge on a status field — green (good/paid/active), amber (pending/needs attention), red (a problem). |
-| **Manual Entry** | An Income & Expenditure row you type in directly, for money movements that don't come from an invoice, expense, or fund request (e.g. a loan, an equity injection). |
-
----
-
-## 21. Known Limitations
-
-Worth knowing about, so nothing here surprises you:
-
-- **The access-tier system is a UI convenience, not hard security.** It hides the wrong screens from the wrong people, but it isn't a database-level lock.
-- **Email notifications for new/decided fund and leave requests are wired into the app but currently inactive** (the email service isn't yet configured) — don't wait for an email; check the **Approvals** tab directly.
-- **Invoices and Purchase Orders currently hold a single line item each** — for a multi-item sale or order, you'd need to raise one per item for now.
-- **Deleting a Bulldozer Parts, Consumables, or general Inventory withdrawal does not restore the stock it deducted** — if you logged one by mistake, edit it instead of deleting it.
-- **"Filling Station" is still a fixed list of names, not a manageable record** — Station Ledger, Fuel Credit, and Fueling Vouchers all draw from the same fixed list; there's no separate screen to add/edit a station's own details.
-- **Attendance times can't be edited in the app** — only deleted; corrections go through a site supervisor.
-- **Restoring a backup replaces data for the entire company on every device, with no undo** — treat it as a last resort.
-- **Adding someone in HR & Employees does not, by itself, give them a login.** The employee record (name, role, salary, access tier, etc.) and the actual username/password login are two separate things — a new hire's login has to be set up by whoever administers the underlying system, outside this app, and linked to their employee record before they can sign in.
-- **There's no in-app "forgot password" or admin password reset** — a locked-out user needs whoever administers the underlying system to issue them a new one; it isn't a self-service or HR action.
-
----
-
-*This manual reflects the app as of the current build. If a screen looks different from what's described here, the app has likely gained a new feature since this was written — ask an Admin, or check with whoever maintains the ERP, to get this document updated.*
-
-
-### Operator allowance requests and rolling cycles
-
-Operators land on **My Pay & Allowances**. This shows only their own allowance statement, earlier unpaid claims (B/F), cycle earnings/payments and the unrequested balance. Company work estimates exclude trekking, maintenance, repair testing and idling. Approved allowance records and evidenced opening balances stay authoritative.
-
-Supervisors, HR and Olumide use **Operator Allowances**. **Request outstanding allowance** opens a short review of the calculated amount, period and beneficiary details. Choose a completed day (yesterday or earlier, Nigeria time), confirm the bank details and submit. The server recalculates, reserves the unrequested amount and creates one Pending fund request under Salary and Allowance. The next cycle starts the following day. Earlier unpaid claims remain B/F without another request or another expense. A claim never means approval or payment.
-
-Example: 50,000 previously requested but unpaid plus 30,000 new earnings gives 80,000 outstanding, with only 30,000 available to request. Payments reduce both the balance and the unpaid claim. Payments update through today even when earnings stop at yesterday. Repeated clicks, retries, changed previews and already claimed periods are checked by the database.
-
-COO/CEO use the existing A/B approval process. Accounts records completed payment against the existing fund request. Do not record the same transfer again as Payroll Amount Paid or an unrelated expense. Claimed payroll periods are protected against that second payment route. Explicitly linked expense receipts are excluded from duplicate credits/cash reporting. Finance allowance statements also read claim payments.
-
-Missing rates, overlapping approved periods, changed balances below earlier claims and unresolved/unallocated legacy allowance requests require Accounts review. No guessed balancing adjustment is made. Admin/Accounts may release a wholly unpaid rejected claim with a reason under **Accounting & Expenses / Request Payments / Operator allowance claim corrections** (also available in HR / Operator Allowance). History stays intact and the released request can never be reopened or paid. Corrected amounts can be claimed in the next completed cycle. Part-approved unpaid remainders stay reserved pending management review.
-
-Setup: run the whole `supabase/20261205_operator_allowance_claims.sql` file manually in Supabase SQL Editor after the existing A/B signature/payment setup. It includes the opening-record columns, enables RLS on both new tables and changes no historical earnings, payments or balances. Until installed the operator page shows setup pending and cannot submit claims. Financial and operational access boundaries are preserved.
-
-
-### Corrected allowance request authority
-
-Operators use **My Pay & Allowances** for their own balance, payments, claim status and printable statement. They cannot initiate allowance claims. The self-submission RPC is revoked, and the general request form also prevents operators from submitting Salary and Allowance requests.
-
-Supervisors, the designated HR account and Olumide use **People / Operator Allowances**. Select the project/operator, review the server-calculated balance and request the unclaimed amount. Supervisors are limited to their assigned project unless explicitly granted all-project management; HR and Olumide can select across projects. The request records the actual initiator under Submitted By and the operator under Concerned Staff. Existing cycles, duplicate protection, unpaid B/F and A/B approvals/payments continue unchanged. Ordinary Accounts access does not grant claim-initiation permission.
-
-Run `supabase/20261205_allowance_requester_roles.sql` after the initial allowance-cycle migration, or run the supplied combined Enable_Operator_Allowance_Cycles.sql setup. The corrected frontend hides operator submission immediately; database enforcement requires this migration. No historical earnings, payments or balances are changed.
-# Diesel balance safeguards
-
-After applying `20261208_diesel_balance_safeguards.sql`, opening, used and closing diesel are database calculations. Manager supply is a proposal. Site Distribution confirms one daily total per dozer/project, including zero; repeated fueling belongs in that total. A different confirmed total overrides the proposal, which remains visible for comparison.
-
-Changing hours, a confirmed issue, drilling, loss or a direct tank transfer recalculates that machine's later reports atomically. Normal consumption is tiered across all reports for a machine/day; trekking uses its separate rate. Negative closing remains visible and prevents diesel finalisation. Missing confirmation for a positive proposal also leaves the diesel check pending; this does not prevent recording the work itself.
-
-The measured closing field is a separate physical observation. A difference is flagged for investigation; it does not overwrite the calculation. Olumide's correction switch requires an explanation and balanced figures, records the approver and time, and recalculates later reports. To remove a saved override, turn the switch on and then off and save as Olumide. Correction history is retained in `diesel_balance_changes`.
-
-Setup creates opening anchors from valid tank readings before 6 December. A calculated reading is not accepted as an anchor if it has inconsistent arithmetic or earlier work was submitted after that reading was saved. In that case, the engine starts earlier and corrects subsequent balances, including affected reports before 6 December. Explicit physical measurements and approved overrides are retained. Review `diesel_balance_anchors` after setup. A historical physical anchor stops propagation from older events; correct that anchor with an audited Olumide correction if the physical baseline was wrong. Superseded distribution rows remain in backups but do not count twice. Existing cash, rental, allowance and work-hour records are unaffected.
-
-
-## Recruitment
-
-Run `supabase/20261209_recruitment.sql` manually to enable the private recruitment tables and document bucket. Before setup the applicant page shows that applications are unavailable and does not claim to accept them. Existing staff, payroll and historical records are unaffected.
-
-Share `/erp/apply.html?job=maintenance-manager`. Applicants do not need an ERP account. The form requires contact details, qualifications, relevant experience, a CV, a cover letter, a photograph and two distinct referees. PDF/DOCX documents are limited to 5 MB each, photos to 2 MB. Submission is confirmed only after all three uploaded objects have been verified by the server. Interrupted submissions can be retried in the same browser tab without duplicating the application. Draft upload sessions expire after two hours.
-
-Olumide (EMP-26), HR/Victoria (EMP-27) and CEO/Gideon (EMP-28) can open **HR & Employees → Recruitment**. Other employees and anonymous callers cannot read applicant records, referee contacts, review history or private documents. Downloads use signed links that expire in 60 seconds. Candidate documents are kept outside the general ERP store and backups. Do not forward signed document links to other people.
-
-Search or filter by stage and self-reported core requirements. These checks flag declared qualifications and experience, not proof of suitability. They never reject or shortlist automatically and do not use the applicant photograph. Read the CV, verify qualifications and record a review note. Stages are Received, Under review, Shortlisted, Interview, Offer, Hired, Rejected and Withdrawn. Interview stage requires a date/time; an optional 0–100 reviewer score can be recorded. Every decision is retained in review history. Concurrent edits must refresh before saving. Hired does not create an employee account automatically.
-
-Use **Print candidate report** to preview/print/save PDF. Export the current filtered page as CSV. Pagination shows all matching applicants in groups of 50. **Copy application link** shares the vacancy, and **Close applications** stops new submissions without deleting past applications. No application emails, interview invitations or referee messages are sent automatically.
-
-
-### Daily report: expected closing diesel
-
-Enter manager-reported supply and the actual tank reading. Expected closing updates when hours, supply, dozer or date change. A short label identifies litres awaiting Site Distribution confirmation. Confirmed daily totals replace pending supply, including a confirmed zero; the estimate does not post stock or create another distribution. Actual readings are recorded separately. A difference above 0.5 litre requires a brief note. Existing reports without a physical reading can still be edited. Calculation details remain collapsed; only Olumide can unlock a correction.
-
-### Fast-tracked fund request payments
-After B recommendation or A approval, Olumide and Gideon can use Fund Requests > Approvals > Approved / recommended — record payment. Select Confirm payment made and enter the actual paid amount, date and transfer/receipt reference, then confirm that payment has already happened. This records an existing payment; it does not transfer money. Accounts uses the same signed-payment ledger. Partial payments retain the remaining balance; CEO holds and changed requests block further payment. Paid entries retain the recording user in the audit trail.

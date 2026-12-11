@@ -10,6 +10,7 @@ import { restoreSession, logout, changePassword } from './auth.js';
 import { initThemeSwitch } from './theme.js';
 import { setNavigationUser } from './navigationState.js';
 import { openGlobalSearch, initGlobalSearchShortcut } from './globalSearch.js';
+import { initMessages } from './messages.js';
 import { initNotificationCenter } from './notificationCenter.js';
 import { initPushOptIn, disablePushForCurrentDevice } from './pushNotifications.js';
 import { startFieldSync, pendingFieldSyncCount } from './fieldSync.js';
@@ -171,6 +172,7 @@ function initApp() {
   initTrialReminder();
   startUsageMonitor(getCurrentUser());
   initNotificationCenter(document.getElementById('notificationBell'));
+  initMessages(document.getElementById('notificationBell'));
   initPushOptIn();
   startFieldSync(store, ({ pending }) => {
     const bell = document.getElementById('notificationBell');
@@ -186,7 +188,7 @@ function initApp() {
     ['Fleet & Resources', ['fleet','resourceManagement']],
     ['Commercial', ['sales','purchasing']],
     ['Finance', ['accounting','fundRequests']],
-    ['People', ['hr','leave','operatorAllowances','mySalary','training','actionCenter','noticeBoard']],
+    ['People', ['hr','leave','operatorAllowances','mySalary','training','actionCenter','noticeBoard','messages']],
     ['Data Tools', ['pasteEntry','dataImport']],
   ];
   groups.forEach(([label, paths]) => {
