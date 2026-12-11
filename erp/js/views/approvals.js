@@ -99,6 +99,8 @@ export function renderApprovals(container, onRefresh = () => {}) {
   const signatureStatus = el('p', {role:'status'}, 'Loading A/B signatures…');
   const signatureView = el('select', {'aria-label':'Signature queue'}, [el('option',{value:'mine'},'Awaiting my signature'),el('option',{value:'payments'},'Approved / recommended — record payment'),el('option',{value:'reminders'},'Reminders — existing requests'),el('option',{value:'all'},'All signatures and payment statuses')]);
   if(new URLSearchParams(location.hash.split('?')[1]||'').get('reminder'))signatureView.value='reminders';
+  const requestedQueue=new URLSearchParams(location.hash.split('?')[1]||'').get('queue');
+  if(['mine','payments','reminders','all'].includes(requestedQueue))signatureView.value=requestedQueue;
   container.append(signatureStatus,signatureView);
   signatureView.addEventListener('change',refresh);
   const tableContainer = el('div');

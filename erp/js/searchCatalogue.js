@@ -8,6 +8,7 @@
 // `perm: 'profitReports'` marks features only Olumide's account can use.
 
 export const CATALOGUE = [
+ {kind:'Page',route:'home',label:'My Work Today',words:'home landing personal assigned tasks role next actions pending decisions payment work queue'},
  {kind:'Page',route:'projectWorkspace',label:'Daily Project Workspace',words:'today tomorrow prepare close day project checklist work reports diesel confirmation physical count maintenance handover transport'},
  {kind:'Feature',route:'projectWorkspace',label:'Tank statement breakdown',words:'statement carryover supplied drilled transfer tank loss maintenance measured variance sources'},
  {kind:'Tab',route:'resourceManagement',tabs:['Diesel','Daily Statement'],label:'Daily Diesel Statement',words:'dozer daily fuel statement supplied drilled losses physical measured closing variance sources'},

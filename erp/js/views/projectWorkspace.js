@@ -15,6 +15,13 @@ const litres=value=>value===null||value===undefined?'Not recorded':Number(value)
 const button=(label,action,primary=false)=>el('button',{type:'button',class:primary?'btn btn-primary':'btn btn-ghost',onClick:action},label);
 const field=(label,input)=>el('label',{class:'field'},[el('span',{class:'field-label'},label),input]);
 const message=text=>el('p',{class:'section-subtitle'},text);
+const frame=(number,title,description,extra='')=>{
+  const body=el('div',{class:'workspace-section-body'});
+  const node=el('section',{class:'workspace-section '+extra},[
+    el('header',{class:'workspace-section-heading'},[el('span',{class:'workspace-step','aria-hidden':'true'},number),el('div',{},[el('h3',{},title),message(description)])]),body,
+  ]);
+  return {node,body};
+};
 
 export function renderProjectWorkspace(container,{statementOnly=false}={}) {
   const root=el('div',{class:'project-workspace','data-project-context':'true'});container.replaceChildren(root);container=root;
@@ -39,20 +46,20 @@ export function renderProjectWorkspace(container,{statementOnly=false}={}) {
     el('div',{class:'filter-bar workspace-filters'},[field('Project / site',project),field('Working date',date),button('Today',()=>changeDate(projectDayToday()))]),error,summary,taskPane);
   taskPane.append(button('Back to daily checklist',()=>{
     if(dirty&&!window.confirm('Leave this task? Unsaved entries may be lost.'))return;
-    taskPane.style.display='none';taskBody.replaceChildren();dirty=false;refresh();container.scrollIntoView({behavior:'auto',block:'start'});
+    taskPane.style.display='none';summary.hidden=false;taskBody.replaceChildren();dirty=false;refresh();container.scrollIntoView({behavior:'auto',block:'start'});
   }),taskBody);
   taskBody.addEventListener('input',()=>{dirty=true;});
   function saved(){dirty=false;refresh();}
   function openTask(label,render){
     if(dirty&&!window.confirm('Switch task? Unsaved entries may be lost.'))return;
-    dirty=false;taskBody.replaceChildren(el('h3',{},label));taskPane.style.display='block';
+    dirty=false;summary.hidden=true;taskBody.replaceChildren(el('h3',{},label));taskPane.style.display='block';
     const host=el('div');taskBody.append(host);render(host);taskPane.scrollIntoView({behavior:'auto',block:'start'});
   }
   function changeDate(next){date.value=next;change();}
   function change(){
     if(dirty&&!window.confirm('Change project or date? Unsaved task entries may be lost.')){project.value=selection.project;date.value=selection.date;return;}
     if(!date.value)return;
-    selection={project:project.value,date:date.value};dirty=false;taskPane.style.display='none';taskBody.replaceChildren();
+    selection={project:project.value,date:date.value};dirty=false;summary.hidden=false;taskPane.style.display='none';taskBody.replaceChildren();
     const q=new URLSearchParams({project:project.value,date:date.value});
     if(!statementOnly)history.replaceState(null,'',`#/projectWorkspace?${q}`);
     refresh();
@@ -85,27 +92,26 @@ export function renderProjectWorkspace(container,{statementOnly=false}={}) {
     }catch(e){summary.replaceChildren(message('Project data could not be verified. Refresh successfully before relying on this statement.'));error.textContent=e.message;}
   }
   function renderChecklist(){
-    summary.append(el('h3',{class:'workspace-review-heading'},'Review today'),message(model.future?'Future date: use this workspace for planning. Reports and counts are not yet evidence of today’s work.':model.readyForReview?'All displayed checks are complete. Review the source records and issue your daily handover.':'Complete the missing items below. This checklist does not close or lock an accounting period.'));
+    const review=frame('01','Today’s checklist',model.future?'Future date: use this workspace for planning. Reports and counts are not yet evidence of today’s work.':model.readyForReview?'All displayed checks are complete. Review the source records and issue your daily handover.':'Complete the missing items below. This checklist does not close or lock an accounting period.','workspace-review-heading');summary.append(review.node);
     const act={status:()=>openTask('Daily machine status',host=>renderMachineStatusReport(host,{project:model.project,date:model.date,onSaved:saved})),
       reports:()=>report(),confirmation:()=>openTask('Confirm daily diesel',host=>renderSiteDistributionTab(host,{project:model.project,date:model.date,confirmOnly:true,onSaved:saved})),
       count:()=>renderDailyReconciliationTab(el('div'),{project:model.project,date:model.date,countOnly:true,onSaved:saved}),
       tanks:()=>summary.querySelector('.workspace-diesel')?.scrollIntoView({behavior:'smooth'})};
-    summary.append(el('div',{class:'workspace-checks'},model.checks.map(check=>el('article',{class:'card workspace-check'},[
+    review.body.append(el('div',{class:'workspace-checks'},model.checks.map(check=>el('article',{class:'card workspace-check'},[
       el('div',{},[el('strong',{},check.label),statusPill(check.done?'Completed':'Pending')]),message(check.detail),
       check.missing?.length?message('Missing: '+check.missing.join(', ')):null,
       (canReport||check.key==='tanks')&&!model.future?button(check.key==='tanks'?'Review tank statements':'Open '+check.label.toLowerCase(),act[check.key],!check.done):null,
     ]))));
-    const roster=el('div');summary.append(el('h3',{},'Dozers on this project'),roster);
+    const work=frame('02','Dozers & work reports','Review the status, work and remarks recorded for this project and date.');summary.append(work.node);const roster=el('div');work.body.append(roster);
     renderTable(roster,{columns:[{key:'equipment',label:'Dozer'},{key:'dailyStatus',label:'Status for this date',render:r=>r.dailyStatus||'Not submitted'},
       {key:'hours',label:'Hours',render:r=>r.hours.toLocaleString()},{key:'hectares',label:'Hectares',render:r=>r.hectares.toLocaleString()},
       {key:'reports',label:'Work report',render:r=>r.reportIds.length?`${r.reportIds.length} entry/entries`:r.expectedReport?'Needed':'No work reported'},
       {key:'actions',label:'',render:r=>canReport&&!model.future?button(r.reportIds.length?'Open report':'Add report',()=>report(r.equipment,r.reportIds[0])):'View only'}],rows:model.roster,emptyText:'No assigned dozers or daily reports for this project/date.'});
     const remarks=model.reports.filter(row=>String(row.notes||'').trim());
-    if(remarks.length){const d=el('details',{},[el('summary',{},`Daily report remarks (${remarks.length})`)]);for(const row of remarks)d.append(el('p',{class:'workspace-note'},`${row.equipment} · ${row.id}: ${row.notes}`));summary.append(d);}
+    if(remarks.length){const d=el('details',{class:'workspace-remarks'},[el('summary',{},`Daily report remarks (${remarks.length})`)]);for(const row of remarks)d.append(el('p',{class:'workspace-note'},`${row.equipment} · ${row.id}: ${row.notes}`));work.body.append(d);}
   }
   function renderStatements(){
-    const section=el('section',{class:'workspace-diesel'});summary.append(section);
-    section.append(el('h3',{},'Clear diesel statement'),message('Supply is shown separately from drilling, transfers, tank losses and maintenance use. Calculated balances are estimates; only an explicitly recorded tank reading is shown as physical.'));
+    const diesel=frame(statementOnly?'01':'03','Clear diesel statement','Supply is shown separately from drilling, transfers, tank losses and maintenance use. Calculated balances are estimates; only an explicitly recorded tank reading is shown as physical.','workspace-diesel');summary.append(diesel.node);const section=diesel.body;
     section.append(el('div',{class:'workspace-site card'},[
       el('strong',{},'Site storage — '+model.site.status),
       message(`Opening ${litres(model.site.opening)} + receipts/recoveries ${litres(model.site.supplied)} − issues ${litres(model.site.distributed)} = expected ${litres(model.site.expected)}.`),
@@ -146,12 +152,11 @@ export function renderProjectWorkspace(container,{statementOnly=false}={}) {
   }
   function renderPreparation(){
     const health=store.getHealth(),plansAvailable=!health.fuelWorkflows?.optionalUnavailable,actionsAvailable=!health.staffActionItems?.optionalUnavailable;
-    summary.append(el('h3',{class:'workspace-preparation-heading'},'Prepare '+formatDate(model.tomorrow)),message('A submitted fuel plan is not proof of delivery or payment. Transport arrangements should have a responsible person and a completed preparation action.'));
-    const panel=el('div',{class:'workspace-prepare card'});summary.append(panel);
+    const prep=frame('04','Prepare '+formatDate(model.tomorrow),'A submitted fuel plan is not proof of delivery or payment. Transport arrangements should have a responsible person and a completed preparation action.','workspace-preparation-heading');summary.append(prep.node);const panel=el('div',{class:'workspace-prepare'});prep.body.append(panel);
     panel.append(message(plansAvailable?(model.plan?`Saved fuel plan ${model.plan.id} · ${model.plan.status}`:'No submitted fuel plan for tomorrow.'):'Fuel-plan setup is unavailable; saved planning could not be checked.'),
       message(actionsAvailable?`${model.tasks.filter(row=>row.status==='Completed').length} of ${model.tasks.length} preparation actions completed.`:'Preparation-action setup is unavailable. Check Action Center setup before recording arrangements.'),
       message(`Visible project requests: ${model.requests.filter(r=>r.status==='Pending').length} await approval; ${model.requests.filter(r=>['Approved','Partially Approved'].includes(r.status)).length} have payment still to review.`),
-      el('div',{class:'row-actions'},[plansAvailable?button('Plan tomorrow’s fuel',()=>openTask('Tomorrow’s fuel plan',host=>renderAgoPlanner(host,{project:model.project,date:model.date,planDate:model.tomorrow,onSaved:saved}))):null,
+      el('div',{class:'row-actions workspace-preparation-actions'},[plansAvailable?button('Plan tomorrow’s fuel',()=>openTask('Tomorrow’s fuel plan',host=>renderAgoPlanner(host,{project:model.project,date:model.date,planDate:model.tomorrow,onSaved:saved}))):null,
         button('Submit fund request',()=>openProjectFundRequest({project:model.project,date:model.date},saved)),
         actionsAvailable?button('Assign transport / preparation',()=>openProjectPreparationAction({title:'Arrange transport for '+model.project,description:'Confirm staff transport, bike fuel and diesel transport for '+formatDate(model.tomorrow)+'. Record the arrangement and responsible person.',dueDate:model.tomorrow,sourceTitle:model.preparationSource},saved)):null,
         el('a',{class:'btn btn-ghost',href:'#/actionCenter'},'Update preparation actions')]),
@@ -159,7 +164,7 @@ export function renderProjectWorkspace(container,{statementOnly=false}={}) {
     for(const task of model.tasks)panel.append(message(`${task.title} · ${task.status} · ${store.find('employees',task.assigneeId)?.name||task.assigneeId}`));
     for(const warning of model.warnings)panel.append(message(warning));
     const handover=button('Review / print machine handover',()=>openTask('Daily machine status and handover',host=>renderMachineStatusReport(host,{project:model.project,date:model.date,onSaved:saved})));
-    if(canReport)summary.append(el('h3',{},'Daily handover'),message('Use the existing daily machine report to review and publish the handover. Checklist completion does not automatically approve or finalise records.'),handover);
+    if(canReport){const final=frame('05','Daily handover','Use the daily machine report to review and publish the handover. Checklist completion does not automatically approve or finalise records.');final.body.append(handover);summary.append(final.node);}
   }
   refresh();
 }

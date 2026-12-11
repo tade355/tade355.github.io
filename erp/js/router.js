@@ -24,6 +24,7 @@ export const ROUTES = [
   { path:'staffActivity', label:'Staff Activity Monitor', icon:ICONS.activity, load:()=>import('./views/staffActivity.js').then(m=>m.renderUsageMonitor), tiers:['Admin'], guard:canViewStaffActivity, hideFromNav:true },
   { path:'messages', label:'Messages', icon:ICONS.chat, load:()=>import('./views/messages.js').then(m=>m.renderMessages), tiers:['Admin','Accounts','Supervisor','Staff'] },
   // Overview
+  {path:'home',label:'My Work Today',icon:ICONS.home,load:()=>import('./views/home.js').then(m=>m.renderHome),tiers:['Admin','Accounts','Supervisor','Staff']},
   { path:'projectWorkspace',label:'Daily Project Workspace',icon:ICONS.clipboard,load:()=>import('./views/projectWorkspace.js').then(m=>m.renderProjectWorkspace),tiers:['Admin','Accounts','Supervisor'] },
   { path: 'dashboard', label: 'Dashboard', icon: ICONS.dashboard, load: () => import('./views/dashboardFleet2.js').then((m) => m.renderDashboard), tiers: ['Admin', 'Accounts'] },
   { path: 'dailyDashboard', label: 'Daily Operations Dashboard', icon: ICONS.barChart, load: () => import('./views/dailyDashboard.js').then((m) => m.renderDailyDashboard), tiers: ['Admin', 'Accounts', 'Supervisor', 'Staff'] },
@@ -74,11 +75,11 @@ export function initRouter(viewContainer, onRouteChange) {
   async function render() {
     disposeNavigation();
     closeModal();
-    try { store.assertComplete(); } catch (error) {
+    const path = currentPath();
+    try { if(path!=='home')store.assertComplete(); } catch (error) {
       viewContainer.replaceChildren(el('p', { role: 'alert', class: 'backup-warning' }, error.message));
       return;
     }
-    const path = currentPath();
     if (window.location.hash.replace('#/', '').split('?')[0] !== path) {
       window.location.hash = `#/${path}`;
       return;

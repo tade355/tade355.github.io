@@ -183,7 +183,7 @@ function initApp() {
 
   const navLinks = {};
   const groups = [
-    ['Overview', ['dashboard','dailyDashboard','askErp']],
+    ['Overview', ['home','dashboard','dailyDashboard','askErp']],
     ['Field Operations', ['projectWorkspace','projects','operations','dailyDashboard','dailyStatus','dozerIssues']],
     ['Fleet & Resources', ['fleet','resourceManagement']],
     ['Commercial', ['sales','purchasing']],
@@ -265,7 +265,7 @@ async function boot() {
     if (error) throw error;
     if (!session) {
       loadingScreen.classList.remove('open');
-      showLoginForm(() => window.location.reload());
+      showLoginForm(() => {history.replaceState(null,'','#/home');window.location.reload();});
       return;
     }
     // Fetch the requested page's code while the database loads, so its
@@ -277,7 +277,7 @@ async function boot() {
     const employee = await restoreSession({ employeesLoaded: true });
     loadingScreen.classList.remove('open');
     if (!employee) {
-      showLoginForm(() => window.location.reload());
+      showLoginForm(() => {history.replaceState(null,'','#/home');window.location.reload();});
       return;
     }
     initApp();

@@ -1,6 +1,8 @@
 # Daily Project Workspace
 
-Open **Field Operations → Daily Project Workspace**. Supervisors land here after signing in. Admin and Accounts can choose a project; supervisors see their permitted projects. Select the working date at the top. All embedded entry forms use that project and date.
+Open **Field Operations → Daily Project Workspace**, or follow a project action from **My Work Today**. Admin and Accounts can choose a project; supervisors see their permitted projects. Select the working date at the top. All embedded entry forms use that project and date.
+
+Five numbered sections separate the checklist, dozers and reports, diesel statement, next-day preparation and handover. Long remarks remain expandable. Embedded tasks hide the checklist while being completed; **Back to daily checklist** restores it. Desktop cards use equal columns and phone layouts stack vertically.
 
 ## Review today
 

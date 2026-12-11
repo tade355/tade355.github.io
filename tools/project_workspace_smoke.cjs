@@ -110,6 +110,25 @@ function startServer() {
     await page.click('button[type=submit]');
     await page.waitForSelector('main.view', { timeout: 20000 });
     await page.getByRole('button',{name:'Continue to ERP',exact:true}).click({timeout:1000}).catch(()=>{});
+    if(!page.url().includes('#/home'))throw Error('Fresh sign-in did not land on My Work Today');
+    await page.getByRole('heading',{name:'My Work Today',exact:true}).waitFor();
+    for(const [id,accessTier,role,expected] of [['EMP-26','Admin','Chief Operations Officer','COO'],['EMP-28','Admin','Chief Executive Officer','CEO'],['ACCT','Accounts','Accountant','Accounts'],['SUP','Supervisor','Site manager','Site supervision'],['EMP-27','Staff','HR','HR'],['EMP-8','Staff','Maintenance manager','Maintenance'],['OPERATOR','Staff','Operator','Operator'],['OTHER','Staff','Staff','Staff']]){
+      await page.evaluate(async({id,accessTier,role})=>{
+        const {store}=await import('/erp/js/store.js');const session=await import('/erp/js/session.js');
+        if(!store.find('employees',id))store.get('employees').push({id,name:'Test '+id,status:'Active',accessTier,role,assignedProject:'REX Forestry Project - Kangidi'});
+        session.setCurrentEmployeeId(id);const {renderHome}=await import('/erp/js/views/home.js');renderHome(document.querySelector('main.view'));
+      },{id,accessTier,role});
+      await page.getByRole('button',{name:'Refresh my work',exact:true}).waitFor();await page.waitForTimeout(120);
+      if(!(await page.locator('.role-home').innerText()).includes(expected))throw Error('Missing role '+expected);
+      if(['OPERATOR','OTHER','EMP-8','SUP','EMP-27'].includes(id)&&await page.locator('.role-home a[href*="queue=payments"]').count())throw Error('Finance shortcut leaked to '+id);
+      const over=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);if(over>8)throw Error('Home overflow '+id+' '+width+': '+over);
+      if(id==='EMP-26')await page.screenshot({path:'home-COO-'+width+'.png',fullPage:true});
+      await page.evaluate(()=>document.documentElement.setAttribute('data-theme','dark'));
+      if(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)>8)throw Error('Dark home overflow '+id);
+      if(id==='EMP-26')await page.screenshot({path:'home-COO-dark-'+width+'.png',fullPage:true});
+      await page.evaluate(()=>document.documentElement.setAttribute('data-theme','light'));
+    }
+    await page.evaluate(async(id)=>{const {setCurrentEmployeeId}=await import('/erp/js/session.js');setCurrentEmployeeId(id);},process.env.ACTOR==='Supervisor'?'EMP-1':'EMP-26');
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
     for (const route of routes) {
       const before = errors.length;
@@ -120,6 +139,7 @@ function startServer() {
       await page.waitForTimeout(1500);
       await page.getByRole('button',{name:'Continue to ERP',exact:true}).click({timeout:1500}).catch(()=>{});
       await page.getByRole('heading',{name:'Daily Project Workspace',exact:true}).waitFor();
+      if(await page.locator('.workspace-section').count()!==5)throw Error('Missing numbered workspace sections');
       const actor=process.env.ACTOR||'Admin';
       if(actor==='Supervisor'&&await page.locator('[aria-label="Workspace project"] option').count()!==1)throw Error('Supervisor project scope failed');
       if(!await page.getByText('Clear diesel statement',{exact:true}).count())throw Error('Statement missing');
@@ -134,11 +154,13 @@ function startServer() {
       if(await page.locator('#modalRoot select[name=siteName]').inputValue()!=='REX Forestry Project - Kangidi')throw Error('Report project not seeded');
       await page.evaluate(async()=>{(await import('/erp/js/ui.js')).closeModal();});
       await page.getByRole('button',{name:'Open machine status',exact:true}).click();
+      if(await page.locator('.workspace-section').first().isVisible())throw Error('Workspace summary crowds active form');
       if(!await page.getByRole('heading',{name:'Edit Report',exact:true}).count())throw Error('Existing daily status not reused');
       if((await page.locator('.machine-status-history').textContent()).includes('Blue Sky Project'))throw Error('Embedded history escaped project scope');
       if(await page.locator('[aria-label="Machine report date"]').inputValue()!==today)throw Error('Handover date not seeded');
       if(await page.locator('[aria-label="Machine report project"]').inputValue()!=='REX Forestry Project - Kangidi')throw Error('Handover project not seeded');
       await page.getByRole('button',{name:'Back to daily checklist',exact:true}).click();
+      if(!await page.locator('.workspace-section').first().isVisible())throw Error('Back failed to restore sections');
       await page.getByRole('button',{name:'Open diesel confirmation',exact:true}).click();
       if(await page.locator('[aria-label="Site confirmed litres for EMG-004"]').inputValue()!=='200')throw Error('Saved confirmation not shown');
       await page.getByRole('button',{name:'Back to daily checklist',exact:true}).click();
