@@ -1,5 +1,5 @@
 export function canRequestOperatorAllowance(user) {
-  return !!user && user.status==='Active' && (['EMP-26','EMP-27'].includes(user.id)||user.accessTier==='Supervisor');
+  return !!user && user.status==='Active' && (['EMP-26','EMP-27'].includes(user.id)||user.accessTier==='Supervisor'||(user.id==='EMP-35'&&['Admin','Accounts'].includes(user.accessTier)));
 }
 
 // Access is assigned on the employee record. Names and descriptive job titles

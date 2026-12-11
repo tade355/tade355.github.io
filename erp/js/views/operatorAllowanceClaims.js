@@ -52,11 +52,13 @@ export async function renderMyAllowanceCycles(container,employee,{requestFor=fal
       const name=el('input',{required:true,minlength:3,maxlength:120,value:beneficiary?.name||employee.name||'',autocomplete:'name'});
       const account=el('input',{required:true,pattern:'[0-9]{10}',inputmode:'numeric',maxlength:10,value:beneficiary?.number||'',autocomplete:'off'});
       const bank=el('input',{required:true,minlength:2,maxlength:120,value:beneficiary?.bank||'',autocomplete:'off'});
+      const reviewed=el('input',{type:'checkbox',required:true,'aria-label':'I have cross-checked this allowance request'});
       const confirm=el('button',{type:'submit',class:'btn btn-primary'},'Submit '+formatCurrency(state.claimable)+' request');
       const cancel=el('button',{type:'button',class:'btn btn-ghost',onClick:()=>{preview.replaceChildren();request.disabled=false;}},'Cancel');
       const message=el('p',{role:'status'});
       form.append(el('strong',{},'Review operator payment details'),el('p',{},'The amount and period are calculated automatically. Confirm the operator’s bank details; Accounts will verify them before payment.'),
         el('label',{class:'field'},['Account name',name]),el('label',{class:'field'},['10-digit account number',account]),el('label',{class:'field'},['Bank',bank]),
+        el('label',{class:'allowance-review-confirm'},[reviewed,el('span',{},'I have cross-checked the work hours, earnings, recorded payments and outstanding balance for this period. Earlier requested amounts are excluded.')]),
         el('div',{class:'filter-bar'},[confirm,cancel]),message);
       preview.replaceChildren(form);name.focus();
       let busy=false;
@@ -71,7 +73,7 @@ export async function renderMyAllowanceCycles(container,employee,{requestFor=fal
         await load(null,saved.data.requestId+' submitted for '+formatCurrency(saved.data.amount)+'. Your next cycle has started; this unpaid claim is carried forward.');
       });
     });
-    }else{host.appendChild(el('p',{class:'section-subtitle'},'View only. Your supervisor, HR or Olumide can submit an allowance request for you.'));}
+    }else{host.appendChild(el('p',{class:'section-subtitle'},'View only. Your supervisor, HR, Olumide or Gladness can submit an allowance request for you.'));}
     const claims=el('div');host.append(el('h3',{},requestFor?'Requests for '+employee.name:'Allowance requests for me'),claims);
     renderTable(claims,{columns:[{key:'requestId',label:'Request'},{key:'from',label:'From',render:r=>formatDate(r.from)},
       {key:'to',label:'Through',render:r=>formatDate(r.to)},{key:'amount',label:'Requested',render:r=>formatCurrency(r.amount)},
@@ -127,7 +129,7 @@ export async function renderAllowanceClaimReview(container){
 
 export async function renderOperatorAllowanceRequests(container){
   container.replaceChildren(sectionHeader('Operator Allowances','Review an operator’s balance and submit the unrequested allowance. Earlier unpaid claims remain B/F.'));
-  if(!canRequestOperatorAllowance(getCurrentUser())){container.appendChild(el('p',{role:'alert'},'Only supervisors, HR and Olumide can request operator allowances.'));return;}
+  if(!canRequestOperatorAllowance(getCurrentUser())){container.appendChild(el('p',{role:'alert'},'Only supervisors, HR, Olumide and the designated Gladness account can request operator allowances.'));return;}
   const status=el('p',{role:'status'},'Loading operators…');container.appendChild(status);
   const result=await rpc('erp_allowance_request_operators');
   if(result.error){status.textContent='Allowance requests need the updated database setup. Contact your administrator.';return;}

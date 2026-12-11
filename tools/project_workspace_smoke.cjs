@@ -72,6 +72,7 @@ function startServer() {
   const routes = ['projectWorkspace'];
 
   for (const width of (process.env.WIDTHS||'1400,400').split(',').map(Number)) {
+    let allowanceClaimed=false,allowanceSubmissions=0;
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
     await ctx.route('**/*.supabase.co/**', async (route) => {
       const req = route.request();
@@ -82,6 +83,12 @@ function startServer() {
       if (url.pathname.startsWith('/auth/v1/')) return json(200, {});
       if (url.pathname.startsWith('/rest/v1/rpc/')) {
         const name = url.pathname.split('/').pop();
+        if(name==='erp_allowance_request_operators')return json(200,[{id:'EMP-11',name:'Test operator',project:'REX Forestry Project - Kangidi'}]);
+        if(name==='erp_operator_allowance_request_preview')return json(200,{employeeId:'EMP-11',canRequest:true,through:T(today,-1),latestCompletedDate:T(today,-1),cycleStart:allowanceClaimed?today:today.slice(0,7)+'-01',cycleEarned:allowanceClaimed?0:80000,cyclePaid:0,broughtForward:allowanceClaimed?100000:20000,outstanding:100000,claimable:allowanceClaimed?0:80000,version:allowanceClaimed?'claimed':'reviewed',claims:allowanceClaimed?[{requestId:'FR-CLAIM',from:today.slice(0,7)+'-01',to:T(today,-1),amount:80000,paid:0,status:'Pending'}]:[],rows:[],beneficiary:{name:'Test Operator',number:'0000000000',bank:'Test Bank'}});
+        if(name==='submit_operator_allowance_claim'){
+          const p=req.postDataJSON();if(allowanceClaimed||p.p_version!=='reviewed'||p.p_employee!=='EMP-11'||p.p_end!==T(today,-1))return json(409,{message:'Period already requested or records changed'});
+          allowanceClaimed=true;allowanceSubmissions++;return json(200,{requestId:'FR-CLAIM',amount:80000});
+        }
         if(name==='diesel_safeguards_version')return json(200,1); if(name==='fund_request_signature_states')return json(200,[{request_id:'FR-1',b_status:'Recommended',a_status:'Pending',signed_hash:'v1',current_hash:'v1',authorized_amount:100000}]);
         if(name==='record_signed_fund_request_payment'){const p=req.postDataJSON();writes.push(p);data.fund_requests[0].status='Paid';data.fund_requests[0].paid_amount=p.p_amount;data.fund_request_payments=[{id:'FRP-'+p.p_token,request_id:p.p_id,date:p.p_date,reference:p.p_reference,amount:p.p_amount}];return json(200,{});}
         if (name === 'erp_field_reference_data') return json(200, null);
@@ -145,6 +152,20 @@ function startServer() {
     if(await page.getByRole('button',{name:/Log Daily Report|Submit.*request|Request outstanding allowance|Add Expense/}).count())throw Error('Read-only review exposes write action');
     if(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)>8)throw Error('Review overflow '+width);
     await page.screenshot({path:'operator-review-'+width+'.png',fullPage:true});
+    await page.getByRole('link',{name:'Request checked allowance',exact:true}).click();
+    await page.getByLabel('Operator',{exact:true}).selectOption('EMP-11');
+    await page.getByRole('button',{name:'Request outstanding allowance',exact:true}).click();
+    const checked=page.getByLabel('I have cross-checked this allowance request',{exact:true});
+    if(!await checked.evaluate(e=>e.required&&!e.checked))throw Error('Cross-check confirmation is not required');
+    if(await page.locator('form').last().evaluate(e=>e.checkValidity()))throw Error('Unreviewed request can submit');
+    await checked.check();
+    await page.screenshot({path:'gladness-claim-review-'+width+'.png',fullPage:true});
+    await page.getByRole('button',{name:'Submit ₦80,000 request',exact:true}).click();
+    await page.getByText(/FR-CLAIM submitted for/).waitFor();
+    if(allowanceSubmissions!==1)throw Error('Claim submitted more than once');
+    if(!await page.getByRole('button',{name:'Request outstanding allowance',exact:true}).isDisabled())throw Error('Already-requested period can be claimed again');
+    if(!(await page.locator('main.view').innerText()).includes('₦100,000'))throw Error('Unpaid earlier claims lost from B/F');
+    if(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)>8)throw Error('Claim page overflow '+width);
     await page.evaluate(async(id)=>{const {setCurrentEmployeeId}=await import('/erp/js/session.js');setCurrentEmployeeId(id);},process.env.ACTOR==='Supervisor'?'EMP-1':'EMP-26');
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
     for (const route of routes) {

@@ -2,7 +2,7 @@ import {store} from '../store.js';
 import {el,formatDate} from '../utils.js';
 import {sectionHeader,renderTable} from '../ui.js';
 import {getCurrentUser} from '../session.js';
-import {hasFinanceAccess} from '../roleAccess.js';
+import {hasFinanceAccess,canRequestOperatorAllowance} from '../roleAccess.js';
 import {projectDayToday} from '../projectDayWorkspace.js';
 import {isOperatorAllowanceWork} from '../rules.js';
 import {renderOperatorAllowanceStatements} from './operatorAllowanceStatement.js';
@@ -12,7 +12,7 @@ export function renderOperatorReview(container){
   if(!hasFinanceAccess(getCurrentUser())){container.append(el('p',{role:'alert'},'Accounts review access is required.'));return;}
   store.assertComplete();
   const root=el('div',{class:'operator-review'}),body=el('div'),tabs=el('div',{class:'tab-bar'});container.append(root);
-  root.append(sectionHeader('Operator allowance cross-check','Review saved work, earnings, payments and outstanding balances. This page does not submit claims or change records.'),tabs,body);
+  root.append(sectionHeader('Operator allowance cross-check','Review saved work, earnings, payments and outstanding balances. This page does not change records.',canRequestOperatorAllowance(getCurrentUser())?el('a',{class:'btn btn-primary',href:'#/operatorAllowances'},'Request checked allowance'):null),tabs,body);
   const buttons=new Map();
   for(const name of ['Allowances','Work records']){const b=el('button',{type:'button',class:'tab-btn',onClick:()=>show(name)},name);buttons.set(name,b);tabs.append(b);}
   function show(name){

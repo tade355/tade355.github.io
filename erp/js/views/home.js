@@ -53,8 +53,8 @@ export function renderHome(container){
     if(model.allowanceReview)content.append(el('section',{class:'home-section'},[
       el('h3',{},'Operator allowance cross-check'),
       el('p',{},'Check dated work hours against allowance earnings, recorded payments and outstanding balances before preparing a request.'),
-      el('div',{class:'home-shortcuts'},[link('Operator allowances & balances','#/operatorReview?tab=Allowances',true),link('Operator work records','#/operatorReview?tab=Work+records')]),
-      el('p',{class:'section-subtitle'},'Review only. Supervisors, HR and Olumide retain allowance-claim submission responsibility.'),
+      el('div',{class:'home-shortcuts'},[link('Operator allowances & balances','#/operatorReview?tab=Allowances',true),link('Operator work records','#/operatorReview?tab=Work+records'),link('Request checked allowance','#/operatorAllowances')]),
+      el('p',{class:'section-subtitle'},'Use Request checked allowance after reviewing the records. Previously requested periods remain reserved; unpaid earlier claims stay as B/F.'),
     ]));
     const own=el('section',{class:'home-section','aria-labelledby':'home-assigned-title'},[
       el('div',{class:'home-section-heading'},[el('h3',{id:'home-assigned-title'},'Assigned to me'),statusPill(model.tasksAvailable?`${model.tasks.length} pending`:'Unavailable')]),

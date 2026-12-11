@@ -51,7 +51,7 @@ test('maintenance excludes resolved cases, keeps project scope and prioritizes s
  const m=buildRoleHome(ctx(user('EMP-8'),{projects:[{name:'A'}],issueState:'ready',issues:[{id:'normal',project:'A',status:'Open'},{id:'risk',project:'A',status:'Open',safety_risk:true},{id:'resolved',project:'A',status:'Resolved'},{id:'other',project:'B',status:'Open'}]}));
  assert.deepEqual(q(m,'repairs').rows.map(r=>r.id),['risk','normal']);
 });
-test('Gladness gets review shortcuts only with finance access, without claim authority',()=>{
+test('Gladness gets review shortcuts only with finance access',()=>{
  assert.equal(buildRoleHome(ctx(user('EMP-35','Accounts'))).allowanceReview,true);
  assert.equal(buildRoleHome(ctx(user('EMP-35','Staff'))).allowanceReview,false);
  assert.equal(buildRoleHome(ctx(user('other','Accounts'))).allowanceReview,false);
