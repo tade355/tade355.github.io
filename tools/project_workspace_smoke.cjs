@@ -128,6 +128,23 @@ function startServer() {
       if(id==='EMP-26')await page.screenshot({path:'home-COO-dark-'+width+'.png',fullPage:true});
       await page.evaluate(()=>document.documentElement.setAttribute('data-theme','light'));
     }
+    await page.evaluate(async()=>{
+      const {store}=await import('/erp/js/store.js');store.get('employees').push({id:'EMP-35',name:'Test Gladness',status:'Active',accessTier:'Accounts'});
+      (await import('/erp/js/session.js')).setCurrentEmployeeId('EMP-35');(await import('/erp/js/views/home.js')).renderHome(document.querySelector('main.view'));
+    });
+    await page.getByRole('heading',{name:'Operator allowance cross-check',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Continue to ERP',exact:true}).click({timeout:1500}).catch(()=>{});
+    await page.screenshot({path:'home-Gladness-'+width+'.png',fullPage:true});
+    await page.getByRole('link',{name:'Operator allowances & balances',exact:true}).click();
+    await page.getByRole('heading',{name:'Period allowance statement',exact:true}).waitFor();
+    await page.getByLabel('Allowance statement operator').selectOption('EMP-11');
+    if(!/running balance/i.test(await page.locator('main.view').innerText()))throw Error('Allowance detail missing: '+await page.locator('main.view').innerText());
+    await page.getByRole('tab',{name:'Work records',exact:true}).click();
+    await page.getByLabel('Work-record operator').selectOption('EMP-11');
+    if(!(await page.locator('main.view').innerText()).includes('8'))throw Error('Saved work hours missing');
+    if(await page.getByRole('button',{name:/Log Daily Report|Submit.*request|Request outstanding allowance|Add Expense/}).count())throw Error('Read-only review exposes write action');
+    if(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)>8)throw Error('Review overflow '+width);
+    await page.screenshot({path:'operator-review-'+width+'.png',fullPage:true});
     await page.evaluate(async(id)=>{const {setCurrentEmployeeId}=await import('/erp/js/session.js');setCurrentEmployeeId(id);},process.env.ACTOR==='Supervisor'?'EMP-1':'EMP-26');
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
     for (const route of routes) {

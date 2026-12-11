@@ -13,7 +13,7 @@ export function routeAllowedFor(user, route) {
   if(route.path==='operatorAllowances')return canRequestOperatorAllowance(user);
   if (['dataImport', 'pasteEntry', 'backup', 'staffActivity'].includes(route.path)) return user.id === 'EMP-26';
   if (route.path === 'hr') return user.accessTier === 'Admin' || user.id === 'EMP-27';
-  if (['dashboard', 'askErp', 'projects', 'sales', 'purchasing', 'accounting', 'fleet'].includes(route.path)) return hasFinanceAccess(user);
+  if (['dashboard', 'askErp', 'projects', 'sales', 'purchasing', 'accounting', 'fleet','operatorReview'].includes(route.path)) return hasFinanceAccess(user);
   if (user.accessTier === 'Admin' || user.accessTier === 'Accounts') return true;
   // Machine management is an operational responsibility, never finance access.
   if (user.id === 'EMP-8' && ['dailyStatus', 'dozerIssues', 'operations'].includes(route.path)) return true;

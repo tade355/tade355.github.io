@@ -50,6 +50,12 @@ export function renderHome(container){
     notice.textContent=loading?'Checking your work queues…':model.unavailable?'Some queues could not be checked. Their counts are unavailable; refresh or open the linked section.':'Counts come from saved records. Pending reporting entries are not automatically overdue.';
     const quick=el('nav',{class:'home-shortcuts','aria-label':'Role shortcuts'},model.shortcuts.map(([label,href])=>link(label,href)));
     content.append(quick);
+    if(model.allowanceReview)content.append(el('section',{class:'home-section'},[
+      el('h3',{},'Operator allowance cross-check'),
+      el('p',{},'Check dated work hours against allowance earnings, recorded payments and outstanding balances before preparing a request.'),
+      el('div',{class:'home-shortcuts'},[link('Operator allowances & balances','#/operatorReview?tab=Allowances',true),link('Operator work records','#/operatorReview?tab=Work+records')]),
+      el('p',{class:'section-subtitle'},'Review only. Supervisors, HR and Olumide retain allowance-claim submission responsibility.'),
+    ]));
     const own=el('section',{class:'home-section','aria-labelledby':'home-assigned-title'},[
       el('div',{class:'home-section-heading'},[el('h3',{id:'home-assigned-title'},'Assigned to me'),statusPill(model.tasksAvailable?`${model.tasks.length} pending`:'Unavailable')]),
       el('p',{class:'section-subtitle'},'Your assigned actions, with overdue items first.'),

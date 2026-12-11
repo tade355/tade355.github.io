@@ -177,11 +177,11 @@ export function renderOperatorAllowanceStatements(container) {
   card.appendChild(el('h3', { class: 'subsection-title' }, 'Period allowance statement'));
   card.appendChild(el('p', { class: 'section-subtitle' },
     'Select an operator and period to see the opening balance, dated earnings, Accounts payments and running balance. Trekking and maintenance hours do not earn allowance. Print and choose Save as PDF.'));
-  const selector = el('select');
+  const selector = el('select',{'aria-label':'Allowance statement operator'});
   selector.appendChild(el('option', { value: 'all' }, 'All operators'));
   operatorIds().forEach((id) => selector.appendChild(el('option', { value: id }, operatorName(id))));
-  const from = el('input', { type: 'date' });
-  const to = el('input', { type: 'date' });
+  const from = el('input', { type: 'date','aria-label':'Allowance statement from' });
+  const to = el('input', { type: 'date','aria-label':'Allowance statement to' });
   const today = todayISOString();
   from.value = today.slice(0, 7) + '-01';
   to.value = today;

@@ -25,6 +25,7 @@ export const ROUTES = [
   { path:'messages', label:'Messages', icon:ICONS.chat, load:()=>import('./views/messages.js').then(m=>m.renderMessages), tiers:['Admin','Accounts','Supervisor','Staff'] },
   // Overview
   {path:'home',label:'My Work Today',icon:ICONS.home,load:()=>import('./views/home.js').then(m=>m.renderHome),tiers:['Admin','Accounts','Supervisor','Staff']},
+  {path:'operatorReview',label:'Operator Allowance Review',icon:ICONS.banknote,load:()=>import('./views/operatorReview.js').then(m=>m.renderOperatorReview),tiers:['Admin','Accounts'],hideFromNav:true},
   { path:'projectWorkspace',label:'Daily Project Workspace',icon:ICONS.clipboard,load:()=>import('./views/projectWorkspace.js').then(m=>m.renderProjectWorkspace),tiers:['Admin','Accounts','Supervisor'] },
   { path: 'dashboard', label: 'Dashboard', icon: ICONS.dashboard, load: () => import('./views/dashboardFleet2.js').then((m) => m.renderDashboard), tiers: ['Admin', 'Accounts'] },
   { path: 'dailyDashboard', label: 'Daily Operations Dashboard', icon: ICONS.barChart, load: () => import('./views/dailyDashboard.js').then((m) => m.renderDailyDashboard), tiers: ['Admin', 'Accounts', 'Supervisor', 'Staff'] },

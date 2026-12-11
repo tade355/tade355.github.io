@@ -97,5 +97,5 @@ export function buildRoleHome(ctx) {
   };
   return {role,today,tasks:healthy('staffActionItems')?taskRows:[],tasksAvailable:healthy('staffActionItems'),queues,
     waiting:healthy('fundRequests')?ownRequests.filter(row=>['Pending','Approved','Partially Approved'].includes(row.status)).map(row=>({id:row.id,label:short(row.description),detail:row.status,href:'#/fundRequests?tab=Requests'})):[],waitingAvailable:healthy('fundRequests'),
-    shortcuts:links[role.key]||links.staff,unavailable:queues.some(row=>!row.available)||!healthy('staffActionItems')};
+    shortcuts:links[role.key]||links.staff,allowanceReview:user.id==='EMP-35'&&['Admin','Accounts'].includes(user.accessTier),unavailable:queues.some(row=>!row.available)||!healthy('staffActionItems')};
 }

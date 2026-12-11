@@ -16,3 +16,5 @@ All roles see their own assigned actions, overdue first, and their own request f
 Home does not grant permissions or execute decisions. Links use the existing route guards; financial and personal projections retain existing server access controls. Missing data and unavailable signature/issue services show unavailable counts instead of zero. Project reporting entries are pending checks, not automatically overdue obligations. Counts are per queue and are not summed into a misleading overall total.
 
 No new SQL is required. Existing Action Center, A/B signatures, recruitment and machine-reporting setup still applies. Refresh my work reloads role-relevant records.
+
+Gladness (EMP-35, with Accounts/Admin access) has an Operator allowance cross-check panel. Its two links open a read-only review page: the existing period allowance statement and a filterable table of saved daily work reports. The page adds no pay calculation or write action. Claim submission remains restricted to supervisors, HR and Olumide.

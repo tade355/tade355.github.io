@@ -11,7 +11,7 @@ test('only supervisors, explicit HR and Olumide can initiate operator allowance 
  }
  assert.equal(canRequestOperatorAllowance({id:'EMP-26',accessTier:'Admin',status:'Suspended'}),false);
 });
-const finance = ['dashboard', 'askErp', 'projects', 'sales', 'purchasing', 'accounting', 'fleet'];
+const finance = ['dashboard', 'askErp', 'projects', 'sales', 'purchasing', 'accounting', 'fleet','operatorReview'];
 test('field titles and names cannot impersonate executive or accounts permissions', () => {
   for (const accessTier of ['Supervisor', 'Staff']) for (const role of ["Transporter/CEO's Field Driver", 'Accounts assistant', 'Chief Executive Officer', 'Operator']) {
     const user = { id:'EMP-22', name:'Olumide Victoria Gladness Gideon', status:'Active', accessTier, role, canManageAllProjects:true };
