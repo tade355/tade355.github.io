@@ -51,7 +51,7 @@ export function canAccessRoute(route) {
 
 export function defaultRouteForTier(tier) {
   if (tier === 'Admin' || tier === 'Accounts') return 'dashboard';
-  if (tier === 'Supervisor') return 'operations';
+  if (tier === 'Supervisor') return 'projectWorkspace';
   if (tier === 'Staff') return isOperatorAccount(getCurrentUser()) ? 'mySalary' : 'dailyDashboard';
   return 'leave';
 }

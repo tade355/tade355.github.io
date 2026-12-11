@@ -215,7 +215,7 @@ function siteDieselLedger(from, to) {
   });
 }
 
-function renderSiteDistributionTab(container) {
+export function renderSiteDistributionTab(container, options={}) {
   container.innerHTML = '';
   const actionSlot = el('div');
   container.appendChild(sectionHeader(
@@ -355,6 +355,7 @@ function renderSiteDistributionTab(container) {
     const date = el('input', { type: 'date', required: true, value: initialDate });
     const project = el('select', { required: true }, [el('option', { value: '' }, 'Select project'), ...projectOptions().map(p => el('option', { value: p.value }, p.label))]);
     project.value = initialProject;
+    if(options.confirmOnly){date.disabled=true;project.disabled=true;}
     const by = el('select', {}, employeeOptions().map(p => el('option', { value: p.value }, p.label)));
     const notes = el('textarea', { rows: 2 });
     const list = el('div', { style: 'overflow-x:auto' });
@@ -421,6 +422,7 @@ function renderSiteDistributionTab(container) {
             }
             refresh();
             drawMachines();
+            options.onSaved?.();
           } catch (err) {
             error.textContent = err.message || 'Could not save this site confirmation. Refresh and check the ledger before retrying.';
           } finally { saving = false; save.disabled = false; }
@@ -624,15 +626,18 @@ function renderSiteDistributionTab(container) {
   }
 
   refresh();
+  if(options.confirmOnly){container.replaceChildren(entrySlot);openBatchForm(options.date||todayISOString(),options.project||'');}
 }
 
-function renderDailyReconciliationTab(container) {
+export function renderDailyReconciliationTab(container, options={}) {
   container.innerHTML = '';
   container.appendChild(sectionHeader('Daily Diesel Reconciliation',
     'Check project deliveries against dozer fueling, other site uses, and the physical site-tank count. Dozer closing figures come from daily reports.'));
   const controls = el('div', { class: 'filter-bar' });
   const dateInput = el('input', { type: 'date', value: todayISOString() });
   const projectSelect = el('select', {}, projectOptions().map((p) => el('option', { value: p.value }, p.label)));
+  if(options.date)dateInput.value=options.date;
+  if(options.project && projectOptions().some(p=>p.value===options.project))projectSelect.value=options.project;
   controls.appendChild(el('label', { class: 'filter-field' }, [el('span', {}, 'Date'), dateInput]));
   controls.appendChild(el('label', { class: 'filter-field' }, [el('span', {}, 'Project'), projectSelect]));
   if (['Admin', 'Supervisor'].includes(getCurrentTier())) controls.appendChild(el('button', { class: 'btn btn-primary', type: 'button', onClick: () => openCountForm() }, '+ Record Physical Site Count'));
@@ -708,11 +713,13 @@ function renderDailyReconciliationTab(container) {
         : notes || null;
       await store.add('dieselStockCounts', payload);
       refresh();
+      options.onSaved?.();
     } });
   }
   dateInput.addEventListener('change', refresh);
   projectSelect.addEventListener('change', refresh);
   refresh();
+  if(options.countOnly && ['Admin','Supervisor'].includes(getCurrentTier())){container.replaceChildren();openCountForm();}
 }
 
 // ---------------------------------------------------------------------
@@ -823,11 +830,14 @@ export function renderDieselManagement(container) {
   container.appendChild(tabBar);
 
   const body = el('div');
+  const statementTab=el('button',{class:'tab-btn',type:'button',onClick:()=>setTab('statement')},'Daily Statement');
+  tabBar.appendChild(statementTab);
   container.appendChild(body);
 
   function setTab(next) {
     if (next === 'station' && !canViewFinance) return;
     tab = next;
+    statementTab.classList.toggle('active',tab==='statement');
     workflowTabBtn.classList.toggle('active',tab==='workflow');
     stationTabBtn.classList.toggle('active', tab === 'station');
     siteTabBtn.classList.toggle('active', tab === 'site');
@@ -836,7 +846,11 @@ export function renderDieselManagement(container) {
     trackingTabBtn.classList.toggle('active', tab === 'tracking');
     vouchersTabBtn.classList.toggle('active', tab === 'vouchers');
     plannerTabBtn.classList.toggle('active', tab === 'planner');
-    if (tab==='workflow') renderFuelWorkflow(body);
+    if(tab==='statement') {
+      body.replaceChildren(el('p',{},'Loading diesel statement…'));
+      import('./projectWorkspace.js').then(m=>{if(tab==='statement'&&body.isConnected)m.renderProjectDieselStatement(body);}).catch(error=>{if(tab==='statement')body.replaceChildren(el('p',{},error.message));});
+    }
+    else if (tab==='workflow') renderFuelWorkflow(body);
     else if (tab === 'station') renderStationLedgerTab(body);
     else if (tab === 'site') renderSiteDistributionTab(body);
     else if (tab === 'reconcile') renderDailyReconciliationTab(body);

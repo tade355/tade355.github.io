@@ -37,7 +37,7 @@ function loadExcelJs() {
 const L = (n, dp = 1) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
 const numVal = (input) => { const n = Number(input.value); return Number.isFinite(n) ? n : 0; };
 
-export function renderAgoPlanner(container) {
+export function renderAgoPlanner(container, options={}) {
   container.innerHTML = '';
   container.appendChild(sectionHeader('Planner', 'Plan the diesel to supply for the next working day, download it, and raise the fueling vouchers at the station'));
 
@@ -49,8 +49,11 @@ export function renderAgoPlanner(container) {
   const field = (label, input) => el('label', { class: 'filter-field' }, [el('span', {}, label), input]);
   const siteSel = el('select', {}, projects.map((p) => el('option', { value: p }, p)));
   siteSel.value = projects.find((p) => /kangidi/i.test(p)) || projects[0] || '';
+  if(options.project && projects.includes(options.project))siteSel.value=options.project;
   const closingDate = el('input', { type: 'date', max: today, value: today });
   const planDate = el('input', { type: 'date', value: addDays(today, 1) });
+  if(options.date)closingDate.value=options.date;
+  if(options.planDate)planDate.value=options.planDate;
   const hours = el('input', { type: 'number', min: '1', max: '16', step: '0.5', value: String(DEFAULTS.targetHours) });
   const lph = el('input', { type: 'number', min: '1', step: '1', value: String(DEFAULTS.litresPerHour) });
   const reserve = el('input', { type: 'number', min: '0', step: '5', value: String(DEFAULTS.reserve) });
@@ -291,7 +294,7 @@ export function renderAgoPlanner(container) {
       if(!lines.length)throw Error('No additional supply is required.');
       submitFuelPlan({project:siteSel.value,station:stationSel.value,collector:recipient.value,supplyDate:supplyDate.value,lines,
         closingDate:closingDate.value,onGround:plan.onGround,planningRows:plan.rows,planningNote:notes(plan).join('\n')},
-        ()=>{status.textContent='Fuel plan submitted. Open Fund Requests & Approvals → Fuel & Earlier Costs to review it.';});
+        ()=>{status.textContent='Fuel plan submitted. Approval may still be pending.';options.onSaved?.();});
     }catch(error){status.textContent=error.message;}
   });
   [extraLitres,oilLitres,oilPrice].forEach(input=>input.addEventListener('input',update));

@@ -184,7 +184,7 @@ function initApp() {
   const navLinks = {};
   const groups = [
     ['Overview', ['dashboard','dailyDashboard','askErp']],
-    ['Field Operations', ['projects','operations','dailyDashboard','dailyStatus','dozerIssues']],
+    ['Field Operations', ['projectWorkspace','projects','operations','dailyDashboard','dailyStatus','dozerIssues']],
     ['Fleet & Resources', ['fleet','resourceManagement']],
     ['Commercial', ['sales','purchasing']],
     ['Finance', ['accounting','fundRequests']],

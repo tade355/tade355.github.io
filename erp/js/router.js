@@ -24,6 +24,7 @@ export const ROUTES = [
   { path:'staffActivity', label:'Staff Activity Monitor', icon:ICONS.activity, load:()=>import('./views/staffActivity.js').then(m=>m.renderUsageMonitor), tiers:['Admin'], guard:canViewStaffActivity, hideFromNav:true },
   { path:'messages', label:'Messages', icon:ICONS.chat, load:()=>import('./views/messages.js').then(m=>m.renderMessages), tiers:['Admin','Accounts','Supervisor','Staff'] },
   // Overview
+  { path:'projectWorkspace',label:'Daily Project Workspace',icon:ICONS.activity,load:()=>import('./views/projectWorkspace.js').then(m=>m.renderProjectWorkspace),tiers:['Admin','Accounts','Supervisor'] },
   { path: 'dashboard', label: 'Dashboard', icon: ICONS.dashboard, load: () => import('./views/dashboardFleet2.js').then((m) => m.renderDashboard), tiers: ['Admin', 'Accounts'] },
   { path: 'dailyDashboard', label: 'Daily Operations Dashboard', icon: ICONS.barChart, load: () => import('./views/dailyDashboard.js').then((m) => m.renderDailyDashboard), tiers: ['Admin', 'Accounts', 'Supervisor', 'Staff'] },
   { path: 'askErp', label: 'Ask the ERP', icon: ICONS.chat, load: () => import('./views/askErpPage.js').then((m) => m.renderAskErp), tiers: ['Admin', 'Accounts'] },

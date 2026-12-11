@@ -21,7 +21,7 @@ function taskTitle(task) {
   return task.title || 'Untitled action';
 }
 
-function openTaskForm(task, onSaved) {
+function openTaskForm(task, onSaved, defaults={}) {
   const manager = MANAGERS.includes(getCurrentTier());
   if (!manager) return;
   const staff = activeStaff();
@@ -41,7 +41,7 @@ function openTaskForm(task, onSaved) {
 
   openModal({
     title: task ? 'Edit Action' : 'Assign Action', fields,
-    initial: task || { assigneeId: staff[0]?.id || '', dueDate: '', priority: 'Normal', status: 'Open' },
+    initial: task || { assigneeId: getCurrentUserId() || staff[0]?.id || '', dueDate: '', priority: 'Normal', status: 'Open', ...defaults },
     submitLabel: task ? 'Save Changes' : 'Assign Action',
     onSubmit: async (data) => {
       const now = new Date().toISOString();
@@ -50,7 +50,7 @@ function openTaskForm(task, onSaved) {
         title: data.title.trim(), description: data.description || '', assigneeId: data.assigneeId,
         dueDate: data.dueDate || '', priority: data.priority || 'Normal', status,
         createdBy: task?.createdBy || getCurrentUserId(), sourceNoticeId: task?.sourceNoticeId || '',
-        sourceTitle: task?.sourceTitle || '', viewedAt: task && task.assigneeId === data.assigneeId ? task.viewedAt || '' : '',
+        sourceTitle: task?.sourceTitle || defaults.sourceTitle || '', viewedAt: task && task.assigneeId === data.assigneeId ? task.viewedAt || '' : '',
         completedAt: status === 'Completed' ? task?.completedAt || now : '',
       };
       if (task) await store.update('staffActionItems', task.id, payload);
@@ -234,6 +234,11 @@ function openMinutesExtractor(refresh) {
     } }, 'Assign selected actions');
     body.append(parseButton, status, candidateList, el('div', { class: 'modal-actions' }, [saveButton]));
   } });
+}
+
+export function openProjectPreparationAction(defaults,onSaved=()=>{}) {
+  const existing=store.get('staffActionItems').find(row=>row.sourceTitle===defaults.sourceTitle&&row.title===defaults.title&&row.status!=='Cancelled');
+  return openTaskForm(existing||null,onSaved,defaults);
 }
 
 export function renderActionCenter(container) {

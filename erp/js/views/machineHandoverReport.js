@@ -8,7 +8,7 @@ import { buildMachineHandover } from '../machineHandover.js';
 import { machineHandoverHTML, machineHandoverImages, downloadHandoverBlob } from '../machineHandoverExport.js';
 
 const safeName = value => String(value).replace(/[^a-z0-9-]+/gi,'_').slice(0,100);
-export function renderMachineHandoverReport(container) {
+export function renderMachineHandoverReport(container, options={}) {
   const user = getCurrentUser();
   const projects = machineProjectRows(store.get('projects'),user).map(p=>p.name);
   const broad = ['Admin','Accounts'].includes(getCurrentTier()) || user?.id==='EMP-8' || user?.canManageAllProjects;
@@ -18,6 +18,8 @@ export function renderMachineHandoverReport(container) {
     ...projects.map(p=>el('option',{value:p},p)),
   ]);
   if(projects.includes(user?.assignedProject)) project.value=user.assignedProject;
+  if(options.project && projects.includes(options.project))project.value=options.project;
+  if(options.date)date.value=options.date;
   const versions = el('select',{'aria-label':'Report version'},[el('option',{value:''},'Live preview')]);
   for(const control of [date,project,versions])control.style.maxWidth='100%';
   const message = el('p',{role:'status','aria-live':'polite'});

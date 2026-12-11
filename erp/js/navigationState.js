@@ -23,7 +23,8 @@ export function enhanceViewNavigation(view, route) {
   function syncURL(push = false) {
     const current = labels();
     writePreference('tabs', route, current);
-    const params = new URLSearchParams();
+    const params = route==='projectWorkspace' ? new URLSearchParams(location.hash.split('?')[1]||'') : new URLSearchParams();
+    params.delete('tab');
     current.forEach(label => params.append('tab', label));
     const next = `#/${route}${current.length ? '?' + params : ''}`;
     if (location.hash !== next) history[push ? 'pushState' : 'replaceState'](null, '', next);
@@ -76,7 +77,7 @@ export function enhanceViewNavigation(view, route) {
     });
     // Store filters only, never editable record forms, passwords or modal data.
     view.querySelectorAll('.filter-bar input, .filter-bar select, .search-bar input, .search-bar select, .filter-field input, .filter-field select').forEach((field,index) => {
-      if (fields.has(field) || field.closest('form, .modal-dialog') || !['search','text','date','month','select-one'].includes(field.type)) return;
+      if (fields.has(field) || field.closest('form, .modal-dialog, [data-project-context]') || !['search','text','date','month','select-one'].includes(field.type)) return;
       fields.add(field);
       const key = `${route}:${labels().join('/')} :${field.name || field.id || index}`;
       const saved = readPreference('filter',key);

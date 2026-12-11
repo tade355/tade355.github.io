@@ -42,7 +42,7 @@ export const lateLabel = (mins) => {
 const sum = (arr, fn) => arr.reduce((s, x) => s + (fn(x) || 0), 0);
 const expectedHa = (hours) => (hours / 8) * EXPECTED_HA_PER_8HRS;
 const pct = (actual, expected) => (expected > 0 ? (actual / expected) * 100 : null);
-const KNOWN_PROJECT_REDEPLOYMENTS = {
+export const KNOWN_PROJECT_REDEPLOYMENTS = {
   'EMG-004': { project: 'Blue Sky Project - Ajue-Ore', since: '2026-11-20' },
   'EMG-007': { project: 'Blue Sky Project - Ajue-Ore', since: '2026-11-12' },
   'EMG-008': { project: 'Blue Sky Project - Ajue-Ore', since: '2026-11-12' },
@@ -259,7 +259,8 @@ export function buildDailyDashboard(ctx) {
     // then dated Active, Idle and maintenance states; unknown status stays last.
     const activityRank = hasActivity ? 0 : reportedState === 'Active' ? 1
       : reportedState === 'Idle' ? 2 : reportedState === 'Under Maintenance' ? 3 : 4;
-    return { equipment: name, opening, distributed, used, closing, calculatedClosing, efficiency: ha > 0 ? used / ha : null, status, reportedClosing, worked: rows.length > 0, activityHours, activityRank };
+    return { equipment: name, opening, distributed, used, closing, calculatedClosing, efficiency: ha > 0 ? used / ha : null, status, reportedClosing, worked: rows.length > 0, activityHours, activityRank,
+      statementBasis: { carryover:closingBefore, carryoverSource:lastReading?{id:lastReading.id,date:lastReading.date,closing:Number(lastReading.closingDiesel),project:lastReading.siteName}:null, openingSource:firstCanonical?.id||null } };
   }).filter((r) => r.opening || r.distributed || r.used || r.closing || r.worked)
     .sort((a, b) => a.activityRank - b.activityRank || b.activityHours - a.activityHours || a.equipment.localeCompare(b.equipment));
 

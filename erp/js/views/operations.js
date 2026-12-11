@@ -12,7 +12,7 @@ import { todayISOString } from '../dateUtils.js';
 import { formatDate, el, ico } from '../utils.js';
 import { renderTable, actionButtons, statusPill, sectionHeader, openCustomModal, closeModal, confirmDelete, statCard } from '../ui.js';
 import { OPERATION_TYPES, unitForOperationType, isHaOperationType, dieselUsedFor, DEFAULT_DIESEL_RATES } from '../constants.js';
-import { filterByProject, getAssignedProject, getCurrentUserId } from '../session.js';
+import { filterByProject, getAssignedProject, getCurrentUserId, getCurrentTier } from '../session.js';
 import { createAttachmentPicker } from '../attachments.js';
 import { formatClock, clockToStorage } from '../clockFormat.js';
 
@@ -116,7 +116,7 @@ function defaultSupervisorId() {
   return store.get('employees').some((e) => e.id === id) ? id : '';
 }
 
-async function openForm(record, refresh) {
+async function openForm(record, refresh, defaults={}) {
   let safeguards = false;
   try { safeguards = await store.dieselSafeguardsAvailable(); }
   catch (error) { window.alert(error.message); return; }
@@ -131,11 +131,11 @@ async function openForm(record, refresh) {
     build: (container) => {
       const today = todayISOString();
       const isNew = !record;
-      const seedSite = record?.siteName ?? getAssignedProject();
+      const seedSite = record?.siteName ?? defaults.project ?? getAssignedProject();
 
-      const dateField = textField('date', 'Date', 'date', record?.date || today, true);
+      const dateField = textField('date', 'Date', 'date', record?.date || defaults.date || today, true);
       const siteField = selectField('siteName', 'Site / Project Name', projectOptions(), seedSite);
-      const equipmentField = selectField('equipment', 'Equipment Used', equipmentOptions(), record?.equipment);
+      const equipmentField = selectField('equipment', 'Equipment Used', equipmentOptions(), record?.equipment||defaults.equipment);
       const operatorField = selectField('operatorId', 'Operator', employeeOptions(), record?.operatorId);
       const supervisorField = selectField('supervisorId', 'Supervisor', employeeOptions(), isNew ? defaultSupervisorId() : record?.supervisorId);
       const blockNumberField = textField('blockNumber', 'Block / Plot No. (optional)', 'text', record?.blockNumber);
@@ -561,6 +561,14 @@ async function openForm(record, refresh) {
       container.appendChild(actions);
     },
   });
+}
+
+export function openProjectOperationReport({project,date,equipment,reportId},onSaved=()=>{}) {
+  if(!['Admin','Supervisor'].includes(getCurrentTier()))throw new Error('Daily report editing access is required.');
+  if(!filterByProject(store.get('projects'),'name').some(row=>row.name===project))throw new Error('Choose an assigned project.');
+  const record=reportId?store.find('operations',reportId):null;
+  if(reportId&&(!record||record.siteName!==project||record.date!==date))throw new Error('Refresh and select the report for this project/date.');
+  return openForm(record,onSaved,{project,date,equipment});
 }
 
 export function renderOperations(container) {

@@ -41,7 +41,7 @@ function selectEl(options, selectedValue) {
   }));
 }
 
-export function renderMachineStatusReport(container) {
+export function renderMachineStatusReport(container, options={}) {
   container.innerHTML = '';
   const page = el('div',{class:'machine-status-page'});
   container.appendChild(page);container=page;
@@ -72,17 +72,17 @@ export function renderMachineStatusReport(container) {
 
   const formContainer = el('div',{class:'card machine-status-form'});
   container.appendChild(formContainer);
-  const refreshReport = renderMachineHandoverReport(container);
+  const refreshReport = renderMachineHandoverReport(container, options);
 
   const history = el('details',{class:'card machine-status-history'},[el('summary',{},'Previous reports')]);
   container.appendChild(history);
   const historyContainer = el('div');
   history.appendChild(historyContainer);
 
-  let editingId = null;
+  let editingId = options.project&&options.date ? store.get('machineStatusReports').filter(r=>r.project===options.project&&r.date===options.date).slice().sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')))[0]?.id||null : null;
 
   function reports() {
-    return store.get('machineStatusReports').slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+    return store.get('machineStatusReports').filter(row=>(!options.project||row.project===options.project)&&(!options.date||row.date===options.date)).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
   }
 
   function renderForm() {
@@ -90,8 +90,10 @@ export function renderMachineStatusReport(container) {
     const record = editingId ? store.get('machineStatusReports').find((r) => r.id === editingId) : null;
 
     const dateInput = el('input', { type: 'date' });
-    dateInput.value = record?.date || todayISOString();
+    dateInput.value = record?.date || options.date || todayISOString();
     const projectSelect = selectEl(projectOptions(), record?.project);
+    if(!record && options.project && projectOptions().some(p=>p.value===options.project))projectSelect.value=options.project;
+    if(options.project&&options.date){dateInput.disabled=true;projectSelect.disabled=true;}
     const supervisor = getCurrentTier() === 'Supervisor' || getCurrentUser()?.id==='EMP-8';
     const submittedBySelect = selectEl(supervisor ? employeeOptions().filter((e) => e.value === getCurrentUser()?.id) : [{ value: '', label: '— Select —' }, ...employeeOptions()], supervisor ? getCurrentUser()?.id : (record?.submittedBy || getCurrentUser()?.id || ''));
     submittedBySelect.disabled = supervisor;
@@ -267,9 +269,10 @@ export function renderMachineStatusReport(container) {
         else await store.add('machineStatusReports', payload);
         saved = true;
         refreshReport();
-        editingId = null;
+        editingId = options.project&&options.date ? store.get('machineStatusReports').filter(r=>r.project===options.project&&r.date===options.date).slice().sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')))[0]?.id||null : null;
         renderForm();
         refreshHistory();
+        options.onSaved?.();
       } catch (err) {
         saveMessage.textContent = saved ? 'Report saved. Refresh the page; do not submit it again.' : (err.message || 'Could not save this report. Your entries are still here.');
         if (saved) refreshHistory();

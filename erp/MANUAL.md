@@ -1,5 +1,7 @@
 # Emagrims ERP — User Manual
 
+For the project/day checklist, embedded entry forms, diesel sources and next-day preparation, see [Daily Project Workspace](PROJECT_WORKSPACE.md).
+
 This is the complete guide to the Emagrims Ltd Operations ERP — the internal system used to run daily land-clearing operations, the dozer fleet, sales, purchasing, accounting, HR/payroll, and company documents. It's written so a new user can learn the whole system from this document alone, with no other training required.
 
 Use **Ctrl+F** (or your browser's "Find" feature) to jump to a section by name — the table of contents below links to every module and tab.

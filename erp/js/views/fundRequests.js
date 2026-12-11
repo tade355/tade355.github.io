@@ -135,7 +135,7 @@ export async function editFundRequestForApproval(id, onSaved = () => {}) {
   openRequestForm(record, onSaved);
 }
 
-function openRequestForm(record, onSaved) {
+function openRequestForm(record, onSaved, defaults={}) {
   if (!employeeOptions().length) {
     window.alert('Add employees first before submitting a fund request.');
     return;
@@ -146,11 +146,11 @@ function openRequestForm(record, onSaved) {
     wide: true,
     build: (container) => {
       const today = todayISOString();
-      const dateField = textField('date', 'Date', 'date', record?.date || today, true);
+      const dateField = textField('date', 'Date', 'date', record?.date || defaults.date || today, true);
       const projectField = selectField('project', 'Project', [
         { value: '', label: '— Not specified —' },
         ...projectOptions(),
-      ], record?.project);
+      ], record?.project||defaults.project);
       const submittedByField = selectField('submittedBy', 'Submitted By', employeeOptions(), record?.submittedBy || getCurrentUserId());
       if (!['Admin', 'Accounts'].includes(getCurrentTier())) submittedByField.querySelector('select').disabled = true;
       const selectedStaff = new Set(record?.concernedStaff || []);
@@ -430,6 +430,11 @@ function openRequestForm(record, onSaved) {
       container.appendChild(actions);
     },
   });
+}
+
+export function openProjectFundRequest({project,date},onSaved=()=>{}) {
+  if(!filterByProject(store.get('projects'),'name').some(row=>row.name===project))throw new Error('Choose an assigned project.');
+  return openRequestForm(null,onSaved,{project,date});
 }
 
 export function renderFundRequests(container) {
