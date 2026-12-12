@@ -2066,3 +2066,10 @@ a.btn { text-decoration: none; }
 @media print{.table-phone-sort,.table-phone-view,.table-phone-details{display:none!important}.table-long-text>div{display:block!important}}
 
 @media screen and (max-width:720px){.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td{overflow-x:auto}.table-responsive-list:not(.table-phone-comparison) .row-actions>.btn{max-width:100%;white-space:normal}}
+
+/* One dozer report, compact activity cards; no horizontal form scrolling. */
+.activity-report-list {display:grid;gap:12px;min-width:0;}
+.activity-report-card {border:1px solid var(--border,#d8e1dc);border-radius:12px;padding:12px;min-width:0;}
+.activity-report-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;}
+.activity-report-card input,.activity-report-card select {max-width:100%;min-width:0;}
+@media(max-width:600px){.activity-report-card .form-grid-2 {grid-template-columns:1fr;} .activity-report-list>.btn {min-height:44px;} }
