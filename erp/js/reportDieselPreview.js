@@ -46,3 +46,9 @@ export function reportDieselPreview({ reports = [], distributions = [], draft, r
     confirmedClosing:confirmedOpening-Number(used || 0),
     variance:hasReading(measuredClosing) ? Number(measuredClosing)-expectedClosing : null };
 }
+
+// Display-only carry-forward for the previous day; earlier reports from today
+// must not be labelled as yesterday's closing.
+export function previousDayDieselClosing(reports, draft, distributions = []) {
+  return previousDieselClosing(reports.filter(row => row.date < draft.date), draft, distributions);
+}

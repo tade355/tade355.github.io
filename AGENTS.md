@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-12 (Codex): redesigned Log Daily Report into five compact sections. Diesel shows editable manager supply/tank reading first, then read-only ERP previous-day carry-forward and expected closing. Previous-day display excludes earlier same-day reports.
+  Waiting on the owner: nothing; no SQL or record changes.
+  Next agent: keep the display-only carry-forward helper separate from existing diesel calculations; safeguard and multi-activity smoke tests verify confirmed/provisional separation and save behaviour.
+
 - 2026-12-12 (Codex): combined daily AGO/PMS supply into one card with AGO first, PMS below and station breakdown rows; matched the downloaded HTML. Station rows use the same scoped collections and sold-diesel exclusions as existing totals.
   Waiting on the owner: nothing; no SQL or record changes.
   Next agent: preserve collection scope; dailyDashboardData.test.js verifies per-station totals, sale exclusion and HTML escaping.

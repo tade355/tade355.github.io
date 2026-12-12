@@ -24,7 +24,7 @@ const {chromium}=require('playwright-core');const ROOT=path.resolve(__dirname,'.
    (await import('/erp/js/views/operations.js')).renderOperations(document.querySelector('#root'));
   },tier);
   await page.getByRole('button',{name:'+ Log Daily Report',exact:true}).click();
-  await page.getByLabel('Actual tank reading (litres)').waitFor();
+  await page.getByLabel('Closing tank reading (L)').waitFor();
 
   await page.locator('input[name="date"]').fill('2026-12-12');
   await page.locator('input[name="hoursWorked"]').fill('8');

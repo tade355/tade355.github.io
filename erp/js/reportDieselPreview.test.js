@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportDieselPreview } from './reportDieselPreview.js';
+import { reportDieselPreview, previousDayDieselClosing } from './reportDieselPreview.js';
 const draft={date:'2026-12-11',siteName:'Site A',equipment:'A',timeResumed:'08:00'};
 const previous={id:'prior',date:'2026-12-10',siteName:'Site A',equipment:'A',closingDiesel:80,dieselSafeguardVersion:1};
 const base={draft,reports:[previous],reportedSupply:240,used:200};
@@ -44,4 +44,12 @@ test('later same-day fueling is retained once after an earlier physical reading'
  const confirmed=reportDieselPreview({draft:next,reports:[previous,{...first,dieselSupplied:340,closingDiesel:370}],distributions:[confirm(340)],reportedSupply:100,used:25});
  assert.equal(confirmed.expectedClosing,335);
  assert.equal(confirmed.pendingTotal,0);
+});
+
+test('previous-day comparison excludes earlier reports today and preserves missing versus zero',()=>{
+ const reports=[previous,{...previous,id:'today',date:draft.date,timeResumed:'06:00',closingDiesel:900}];
+ assert.equal(previousDayDieselClosing(reports,draft),80);
+ assert.equal(previousDayDieselClosing([{...previous,closingDiesel:0}],draft),0);
+ assert.equal(previousDayDieselClosing([],draft),null);
+ assert.equal(previousDayDieselClosing(reports,{...draft,date:'2026-12-12'}),900);
 });

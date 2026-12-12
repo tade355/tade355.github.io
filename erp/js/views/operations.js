@@ -1,5 +1,5 @@
 import {activityFuel, validateActivities, splitActivityReport, groupActivityReports} from '../multiActivityReport.js';
-import { reportDieselPreview } from '../reportDieselPreview.js';
+import { reportDieselPreview, previousDayDieselClosing } from '../reportDieselPreview.js';
 import { recentReportRemarks } from '../reportRemarks.js';
 import { DIESEL_READING_VARIANCE_LITRES } from '../rules.js';
 import { dozerRatesAsOf } from '../rateHistory.js';
@@ -135,21 +135,22 @@ async function openForm(record, refresh, defaults={}) {
     title: record ? 'Edit Daily Report' : 'Log Daily Report',
     wide: true,
     build: (container) => {
+      container.classList.add('daily-report-form');
       const today = todayISOString();
       const isNew = !record;
       const seedSite = record?.siteName ?? defaults.project ?? getAssignedProject();
 
       const dateField = textField('date', 'Date', 'date', record?.date || defaults.date || today, true);
-      const siteField = selectField('siteName', 'Site / Project Name', projectOptions(), seedSite);
-      const equipmentField = selectField('equipment', 'Equipment Used', equipmentOptions(), record?.equipment||defaults.equipment);
+      const siteField = selectField('siteName', 'Project / site', projectOptions(), seedSite);
+      const equipmentField = selectField('equipment', 'Dozer', equipmentOptions(), record?.equipment||defaults.equipment);
       const operatorField = selectField('operatorId', 'Operator', employeeOptions(), record?.operatorId);
       const supervisorField = selectField('supervisorId', 'Supervisor', employeeOptions(), isNew ? defaultSupervisorId() : record?.supervisorId);
       const blockNumberField = textField('blockNumber', 'Block / Plot No. (optional)', 'text', record?.blockNumber);
       const customerField = selectField('customerId', 'Client (optional)', customerOptions(), isNew ? lastCustomerFor(seedSite) : record?.customerId);
 
-      const timeResumedField = textField('timeResumed', 'Time In (Resumed)', 'time', record?.timeResumed);
-      const timeClosedField = textField('timeClosed', 'Time Out (Closed)', 'time', record?.timeClosed);
-      const downtimeReasonField = selectField('downtimeReason', 'Downtime Reason (if any)', [
+      const timeResumedField = textField('timeResumed', 'Start time', 'time', record?.timeResumed);
+      const timeClosedField = textField('timeClosed', 'Finish time', 'time', record?.timeClosed);
+      const downtimeReasonField = selectField('downtimeReason', 'Reason for downtime', [
         { value: '', label: '— None —' },
         { value: 'Dozer Breakdown', label: 'Dozer Breakdown' },
         { value: 'Community Disturbance', label: 'Community Disturbance' },
@@ -164,7 +165,7 @@ async function openForm(record, refresh, defaults={}) {
         ? ((Number(record.downtimeHours) || 0) * 60 + (Number(record.downtimeMinutes) || 0)) || null
         : null;
       const downtimeField = textField('downtimeTotalMinutes', 'Downtime (minutes)', 'number', recordDowntimeMinutes);
-      const hoursField = textField('hoursWorked', 'Hours Worked — fills in from Time In/Out minus Downtime', 'number', record?.hoursWorked, true);
+      const hoursField = textField('hoursWorked', 'Hours worked', 'number', record?.hoursWorked, true);
 
       let activityRows = [];
       const readActivities = () => activityRows.length ? activityRows.map(row => ({
@@ -173,19 +174,19 @@ async function openForm(record, refresh, defaults={}) {
         hoursWorked:activityRows.length === 1 ? Number(hoursField.querySelector('input').value) : Number(row.hours.querySelector('input').value),
         quantity:isCorrectionOperationType(row.type.querySelector('select').value)?0:Number(row.quantity.querySelector('input').value),
       })) : [{operationType:operationTypeField.querySelector('select').value,hoursWorked:Number(hoursField.querySelector('input').value),quantity:Number(quantityField.querySelector('input').value)}];
-      const operationTypeField = selectField('operationType', 'Operation Type', OPERATION_TYPES.map((t) => ({ value: t.value, label: `${t.value} (${t.unit})` })), isNew ? lastOperationTypeFor('', seedSite) : record?.operationType);
+      const operationTypeField = selectField('operationType', 'Activity', OPERATION_TYPES.map((t) => ({ value: t.value, label: `${t.value} (${t.unit})` })), isNew ? lastOperationTypeFor('', seedSite) : record?.operationType);
       const quantityField = textField('quantity', 'Quantity (unit shown next to the selected Operation Type)', 'number', record?.quantity, true);
-      const statusField = selectField('status', 'Status', [
+      const statusField = selectField('status', 'Work status', [
         { value: 'Completed', label: 'Completed' },
         { value: 'Ongoing', label: 'Ongoing' },
         { value: 'Halted', label: 'Halted' },
       ], record?.status || 'Completed');
 
-      const dieselSuppliedField = textField('dieselSupplied', 'Manager-reported supply (litres)', 'number', record?.managerDieselSupplied ?? record?.dieselSupplied);
+      const dieselSuppliedField = textField('dieselSupplied', 'Supplied today (L)', 'number', record?.managerDieselSupplied ?? record?.dieselSupplied);
       dieselSuppliedField.querySelector('input').min = '0';
-      const openingDieselField = textField('openingDiesel', 'Opening Diesel (litres)', 'number', record?.openingDiesel);
-      const fuelField = textField('fuelUsed', 'Fuel/Diesel Used (litres)', 'number', record?.fuelUsed, true);
-      const closingDieselField = textField('closingDiesel', 'Closing Diesel (litres)', 'number', record?.closingDiesel);
+      const openingDieselField = textField('openingDiesel', 'Opening incl. confirmed supply (L)', 'number', record?.openingDiesel);
+      const fuelField = textField('fuelUsed', 'Diesel used (L)', 'number', record?.fuelUsed, true);
+      const closingDieselField = textField('closingDiesel', 'Calculated closing (L)', 'number', record?.closingDiesel);
       // Correction mode is local to this form and belongs only to Olumide.
       // Other accounts retain the existing calculated diesel fields.
       let dieselCorrectionMode = false;
@@ -194,13 +195,20 @@ async function openForm(record, refresh, defaults={}) {
       const overrideReasonField = textField('dieselOverrideReason', 'Reason for correction (required)', 'text', record?.dieselOverrideReason);
       overrideReasonField.hidden = true;
       overrideReasonField.style.display = 'none';
-      const measuredClosingField = textField('measuredClosingDiesel', 'Actual tank reading (litres)', 'number', record?.measuredClosingDiesel, isNew);
+      const measuredClosingField = textField('measuredClosingDiesel', 'Closing tank reading (L)', 'number', record?.measuredClosingDiesel, isNew);
       measuredClosingField.querySelector('input').min = '0';
       const measurementNoteField = textField('dieselMeasurementNote', 'Reason for tank-reading difference', 'text', record?.dieselMeasurementNote);
       const expectedClosingText = el('strong', { 'data-testid': 'expected-diesel-closing' });
       const pendingSupplyText = el('span', { 'data-testid': 'pending-diesel-supply' });
-      const dieselPreview = el('div', { role:'status', 'aria-live':'polite', class:'report-diesel-preview' }, [expectedClosingText, pendingSupplyText]);
-      const calculationDetails = el('details', { class:'report-diesel-details' }, [el('summary', {}, 'Calculation details')]);
+      const previousDayText=el('strong',{'data-testid':'previous-day-diesel-closing'});
+      const usedDieselText=el('span',{class:'report-diesel-used'});
+      const dieselPreview = el('div', { role:'status', 'aria-live':'polite', class:'report-diesel-preview' }, [
+        el('dl',{class:'report-erp-figures'},[
+          el('div',{},[el('dt',{},'Previous day’s closing (L)'),el('dd',{},previousDayText)]),
+          el('div',{class:'report-expected-figure'},[el('dt',{},'Today’s expected closing (L)'),el('dd',{},expectedClosingText)])
+        ]),usedDieselText,pendingSupplyText
+      ]);
+      const calculationDetails = el('details', { class:'report-diesel-details' }, [el('summary', {}, 'Detailed calculation')]);
       let currentDieselPreview = null;
       let physicalVariance = null;
       function updateDieselPreview() {
@@ -209,7 +217,10 @@ async function openForm(record, refresh, defaults={}) {
         currentDieselPreview = safeguards && !manual ? reportDieselPreview({reports:reportRows(), distributions:store.get('dieselSiteDistributions'),draft:dieselDraft(),reportedSupply:dieselSuppliedField.querySelector('input').value,used:fuelField.querySelector('input').value,measuredClosing:measured}) : null;
         const expected = currentDieselPreview?.expectedClosing ?? Number(closingDieselField.querySelector('input').value);
         physicalVariance = measured === '' ? null : Number(measured)-expected;
-        expectedClosingText.textContent = `Expected closing: ${expected.toFixed(1)} L`;
+        expectedClosingText.textContent = `${expected.toFixed(1)} L`;
+        const previousDay=previousDayDieselClosing(reportRows(),dieselDraft(),store.get('dieselSiteDistributions'));
+        previousDayText.textContent=previousDay===null?'Not recorded':previousDay.toFixed(1)+' L';
+        usedDieselText.textContent='Diesel used for this report: '+Number(fuelField.querySelector('input').value||0).toFixed(1)+' L';
         const pending = currentDieselPreview?.pendingTotal || 0;
         pendingSupplyText.textContent = pending > 0 ? `Includes ${pending.toFixed(1)} L awaiting confirmation` : manual ? 'Approved correction figures' : 'Using site-confirmed supply';
         if (currentDieselPreview?.previousClosing === null) pendingSupplyText.textContent += ' · No earlier balance recorded; estimate starts at 0 L';
@@ -373,11 +384,11 @@ async function openForm(record, refresh, defaults={}) {
 
       // Grouped so the eye goes to the handful of fields that genuinely
       // need typing, and the computed block reads as "check, don't fill".
-      const whoGrid = el('div', { class: 'form-grid-2' }, [
+      const whoGrid = el('div', { class: 'form-grid-2 report-location-grid' }, [
         dateField, siteField, equipmentField, operatorField, supervisorField, blockNumberField, customerField,
       ]);
 
-      const timeGrid = el('div', { class: 'form-grid-2' }, [
+      const timeGrid = el('div', { class: 'form-grid-2 report-time-grid' }, [
         timeResumedField, timeClosedField, downtimeReasonField, downtimeField, hoursField,
       ]);
 
@@ -389,6 +400,7 @@ async function openForm(record, refresh, defaults={}) {
         activitySummary.textContent = lines.length > 1 ? total.toFixed(2)+' of '+Number(hoursField.querySelector('input').value||0).toFixed(2)+' hours allocated' : 'One activity uses the total hours above.';
         activityRows.forEach((row,index) => {
           row.heading.textContent='Activity '+(index+1);
+          row.card.classList.toggle('has-split-hours',activityRows.length>1);
           row.hours.hidden=activityRows.length===1; row.hours.style.display=row.hours.hidden?'none':'';
           row.remove.hidden=activityRows.length===1;
           const correction=isCorrectionOperationType(row.type.querySelector('select').value);
@@ -428,7 +440,7 @@ async function openForm(record, refresh, defaults={}) {
       });
       hoursField.querySelector('input').addEventListener('input',updateActivities);
       [timeResumedField,timeClosedField,downtimeField].forEach(field=>field.querySelector('input').addEventListener('input',updateActivities));
-      workGrid.append(activityList,addActivityButton,activitySummary,statusField);
+      workGrid.append(activityList,el('div',{class:'report-activity-footer'},[addActivityButton,statusField]),activitySummary);
 
       const dieselGrid = el('div', { class:'form-grid-2' }, [dieselSuppliedField, ...(safeguards ? [measuredClosingField] : [])]);
       calculationDetails.appendChild(el('div', {class:'form-grid-2'}, [openingDieselField,fuelField,closingDieselField]));
@@ -486,11 +498,11 @@ async function openForm(record, refresh, defaults={}) {
       updateActivities();
       const notesInput = el('textarea', { name: 'notes', rows: 2 });
       notesInput.value = record?.notes || '';
-      const notesField = el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Notes'), notesInput]);
+      const notesField = el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Remarks / site observations'), notesInput]);
 
       const attachmentPicker = createAttachmentPicker(record?.attachments || []);
       const attachmentField = el('label', { class: 'field' }, [
-        el('span', { class: 'field-label' }, 'KML Boundary File / Photos (viewable under Projects → Map View / Photo Gallery)'),
+        el('span', { class: 'field-label' }, 'Photos or boundary file'),
         attachmentPicker.element,
       ]);
 
@@ -598,33 +610,26 @@ async function openForm(record, refresh, defaults={}) {
         }
       });
 
-      const heading = (text, sub) => {
-        const wrap = el('div', {}, [el('h3', { class: 'subsection-title' }, text)]);
-        if (sub) wrap.appendChild(el('p', { class: 'section-subtitle' }, sub));
-        return wrap;
-      };
-
-      container.appendChild(heading('Who and where', isNew ? 'Operator, Client and Operation Type fill in from this dozer/site’s last report — change any that differ today.' : null));
-      container.appendChild(whoGrid);
-
-      container.appendChild(heading('Hours', 'Enter Time In and Time Out and Hours Worked calculates itself, minus any downtime.'));
-      container.appendChild(timeGrid);
-
-      container.appendChild(heading('Work done', 'List activities in order. Their hours must add up to the total above.'));
-      container.appendChild(workGrid);
-
-      container.appendChild(heading('Diesel', 'Enter any supply received and the actual tank reading. Expected closing updates with your hours; pending supply remains provisional.'));
-      container.appendChild(dieselGrid);
-      container.appendChild(dieselPreview);
-      if (safeguards) container.appendChild(measurementNoteField);
-      if (dieselEditControl) container.appendChild(dieselEditControl);
-      container.appendChild(overrideReasonField);
-      container.appendChild(calculationDetails);
-
-      container.appendChild(workTypeWrap);
-      container.appendChild(notesField);
-      container.appendChild(attachmentField);
-      container.appendChild(actions);
+      const section=(number,title,hint,children)=>el('section',{class:'daily-report-section'},[
+        el('div',{class:'report-section-heading'},[el('span',{class:'report-section-number','aria-hidden':'true'},number),el('div',{},[el('h3',{},title),hint?el('p',{},hint):null])]),...children
+      ]);
+      const managerPanel=el('section',{class:'report-diesel-panel report-manager-panel'},[
+        el('h4',{},'Manager’s records'),el('p',{class:'report-panel-hint'},'Enter the supply received and the actual tank reading at the end of work.'),dieselGrid,
+        ...(safeguards?[measurementNoteField]:[])
+      ]);
+      const erpPanel=el('section',{class:'report-diesel-panel report-erp-panel'},[
+        el('div',{class:'report-panel-heading'},[el('h4',{},'ERP calculation'),el('span',{},'Calculated automatically')]),
+        dieselPreview,calculationDetails,
+        ...(dieselEditControl?[dieselEditControl]:[]),overrideReasonField
+      ]);
+      container.append(
+        section('1','Report details',isNew?'Check the pre-filled details before continuing.':null,[whoGrid]),
+        section('2','Working time','Hours are calculated from start and finish times, less downtime.',[timeGrid]),
+        section('3','Work completed','Add activities in the order they happened. Split hours must match the total above.',[workGrid,workTypeWrap]),
+        section('4','Diesel','Compare the manager’s tank reading with the ERP estimate.',[managerPanel,erpPanel]),
+        section('5','Remarks & files','Include faults, site challenges and any supporting photos.',[notesField,attachmentField]),
+        actions
+      );
     },
   });
 }

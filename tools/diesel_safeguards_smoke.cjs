@@ -8,11 +8,12 @@ const {chromium}=require('playwright-core');const ROOT=path.resolve(__dirname,'.
   res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/plain');fs.createReadStream(file).pipe(res);
  });await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
- try{for(const tier of ['Admin','Supervisor'])for(const width of [1400,400]){
+ try{for(const tier of ['Admin','Supervisor'])for(const width of [1400,400])for(const theme of ['light','dark']){
   const context=await browser.newContext({viewport:{width,height:1000}});const errors=[];
   await context.route('**/*.supabase.co/**',r=>r.fulfill({status:200,contentType:'application/json',body:'[]'}));
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/test.html`);
+  await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
   await page.evaluate(async tier=>{
    const userId=tier==='Admin'?'EMP-26':'EMP-6';
    const {store}=await import('/erp/js/store.js');const state=store.all();
@@ -24,9 +25,15 @@ const {chromium}=require('playwright-core');const ROOT=path.resolve(__dirname,'.
    (await import('/erp/js/views/operations.js')).renderOperations(document.querySelector('#root'));
   },tier);
   await page.getByRole('button',{name:'+ Log Daily Report',exact:true}).click();
-  await page.getByLabel('Actual tank reading (litres)').waitFor();
+  await page.getByLabel('Closing tank reading (L)').waitFor();
+  assert.equal(await page.locator('.daily-report-section').count(),5);
+  assert.equal(await page.getByRole('button',{name:'Remove activity',exact:true}).count(),0,'single activity cannot be removed');
+  assert.equal(await page.locator('.report-manager-panel input[name=measuredClosingDiesel]').isEnabled(),true);
+  assert.equal(await page.locator('.report-erp-panel input[name=measuredClosingDiesel]').count(),0);
+  await page.locator('.modal-dialog').screenshot({path:path.join(ROOT,'smoke-tmp',`report-top-${tier}-${width}-${theme}.png`)});
   await page.locator('input[name="date"]').fill('2026-12-11');
   await page.locator('select[name="siteName"]').selectOption('REX Forestry Project - Kangidi');
+  assert.equal(await page.getByTestId('previous-day-diesel-closing').innerText(),'80.0 L');
   await page.locator('input[name="hoursWorked"]').fill('8');
   await page.locator('input[name="dieselSupplied"]').fill('240');
   assert.equal(await page.locator('input[name="closingDiesel"]').inputValue(),'-120.0','confirmed balance must exclude unconfirmed proposal');
@@ -60,7 +67,7 @@ const {chromium}=require('playwright-core');const ROOT=path.resolve(__dirname,'.
   assert.equal(await page.locator('input[name="closingDiesel"]').inputValue(),'-120.0');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'horizontal overflow');
   await page.getByTestId('expected-diesel-closing').scrollIntoViewIfNeeded();
-  await page.screenshot({path:path.join(ROOT,'..',`diesel-safeguards-${width}.png`),fullPage:true});
+  await page.screenshot({path:path.join(ROOT,'smoke-tmp',`report-diesel-${tier}-${width}-${theme}.png`),fullPage:true});
   await page.evaluate(async()=>{const {store}=await import('/erp/js/store.js');store.add=async(collection,payload)=>{window.savedReport={collection,payload};return payload;};});
   await page.locator('input[name="quantity"]').fill('1');
   await page.getByRole('button',{name:'Log Report',exact:true}).click();
