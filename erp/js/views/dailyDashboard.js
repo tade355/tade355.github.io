@@ -29,21 +29,20 @@ const tone = (n) => (n >= 0 ? 'text-good' : 'text-critical');
 
 // A small table builder with click-to-sort headers (numeric columns sort by
 // `sortValue`, text columns alphabetically) and an optional row highlight.
-// Every dashboard table shares the compact register style (tight rows, right-aligned
-// figures under right-aligned headings). Tables with a total row keep a plain table on
-// a phone; the rest turn into labelled cards.
-function sortableTable(columns, rows, { rowClass, footer, compact = !footer } = {}) {
-  const table = el('table', { class: 'data-table dd-table compact-record-table' + (compact ? ' table-responsive-list' : '') });
+function sortableTable(columns, rows, { rowClass, footer, compact = !footer, variant = '' } = {}) {
+  const table = el('table', { class: 'data-table dd-table compact-record-table' + (compact ? ' table-responsive-list' : '') + (variant ? ' dd-register-table dd-register-'+variant : '') });
   const tbody = el('tbody');
   let sortKey = null;
   let asc = true;
   const headCells = columns.map((c, idx) => {
-    const th = el('th', { class: [c.sort === false ? '' : 'dd-sortable', c.num ? 'dd-num table-cell-metric' : ''].filter(Boolean).join(' ') || undefined }, c.label);
+    const th = el('th', { class: [c.sort===false?'':'dd-sortable',c.num?'dd-num table-cell-metric':''].filter(Boolean).join(' '),scope:'col','aria-sort':'none' }, variant ? [] : c.label);
+    const target=variant?el('button',{type:'button',class:'dd-register-sort'},c.label):th;
+    if(variant)th.append(target);
     if (c.sort !== false) {
-      th.addEventListener('click', () => {
+      target.addEventListener('click', () => {
         asc = sortKey === idx ? !asc : true;
         sortKey = idx;
-        headCells.forEach((h, i) => { h.dataset.sort = i === idx ? (asc ? 'asc' : 'desc') : ''; });
+        headCells.forEach((h, i) => { h.dataset.sort = i === idx ? (asc ? 'asc' : 'desc') : '';h.setAttribute('aria-sort',i===idx?(asc?'ascending':'descending'):'none'); });
         draw();
       });
     }
@@ -77,7 +76,13 @@ function sortableTable(columns, rows, { rowClass, footer, compact = !footer } = 
     if (footer) tbody.appendChild(footer());
   }
   draw();
-  return el('div', { class: 'table-wrap' }, [table]);
+  const wrap=el('div', { class: 'table-wrap'+(variant?' dd-register-wrap':'') }, [table]);
+  if(!variant)return wrap;
+  const sort=el('select',{'aria-label':variant==='balance'?'Sort diesel balances':'Sort diesel efficiency'},[el('option',{value:''},'Default order'),...columns.flatMap((c,i)=>c.sort===false?[]:[el('option',{value:i+':asc'},c.label+' ↑'),el('option',{value:i+':desc'},c.label+' ↓')])]);
+  sort.addEventListener('change',()=>{if(sort.value){const [key,direction]=sort.value.split(':');sortKey=Number(key);asc=direction==='asc';}else{sortKey=null;asc=true;}headCells.forEach((h,i)=>h.setAttribute('aria-sort',sortKey===i?(asc?'ascending':'descending'):'none'));draw();});
+  const toggle=el('button',{type:'button',class:'btn btn-ghost btn-sm','aria-pressed':'false'},'Table view');
+  toggle.addEventListener('click',()=>{const comparison=table.classList.toggle('table-phone-comparison');toggle.textContent=comparison?'Card view':'Table view';toggle.setAttribute('aria-pressed',String(comparison));});
+  return el('div',{class:'dd-register'},[el('div',{class:'dd-register-phone-controls'},[sort,toggle]),wrap]);
 }
 
 function section(id, number, title, children) {
@@ -296,15 +301,16 @@ function dieselSection(d) {
     { label: 'Closing (L)', num: true, render: (r) => lit(r.reportedClosing ?? r.closing), sortValue: (r) => r.reportedClosing ?? r.closing },
     { label: 'Efficiency (L/ha)', num: true, render: (r) => num(r.efficiency), sortValue: (r) => r.efficiency ?? -1 },
     { label: 'Status', render: (r) => statusPill(r.status === 'Closing restated' ? `Closing restated (reported ${num(r.reportedClosing, 0)}L)` : r.status), text: (r) => r.status },
-  ], x.rows, { compact: true, rowClass: (r) => (r.status === 'Closing restated' ? 'row-warning' : undefined) });
+  ], x.rows, { compact: true, variant:'balance', rowClass: (r) => (r.status === 'Closing restated' ? 'row-warning' : undefined) });
 
   return section('diesel', 2, 'Diesel Management', [
     tiles,
     el('div', { class: 'dd-grid-2' }, [chartBox, fuelBox]),
-    el('p', { class: 'section-subtitle' }, `Sorted by activity: worked today (highest hours first), active with no recorded work, idle, under maintenance, then unreported. Distributed shows tank issues less any litres drilled from that dozer (negative when only drilling occurred). Opening = previous closing + tank issues and transfers; used = standard litres from daily reports. Chain starts ${formatDate(d.diesel.chainSince)}.`),
+    el('div',{class:'dd-register-heading'},[el('h4',{},'Daily diesel balance'),el('span',{},formatDate(d.date)+' · Litres')]),
     table,
-    el('h4', { class: 'subsection-title' }, 'Diesel Against Work'),
-    el('p', { class: 'section-subtitle' }, `${formatDate(d.since)} to ${formatDate(d.date)}. Norm ${num(x.normLitresPerHa, 0)} L per hectare (8 hrs x 25 L for 1.3 ha); flagged above 125% of it. Needs at least 1 ha in the period.`),
+    el('details',{class:'dd-register-help'},[el('summary',{},'How the balance is calculated'),el('p',{},`Sorted by activity: worked today (highest hours first), active with no recorded work, idle, under maintenance, then unreported. Distributed shows tank issues less any litres drilled from that dozer (negative when only drilling occurred). Opening = previous closing + tank issues and transfers; used = standard litres from daily reports. Chain starts ${formatDate(d.diesel.chainSince)}.`)]),
+    el('div',{class:'dd-register-heading'},[el('h4',{},'Diesel against work'),el('span',{},formatDate(d.since)+' – '+formatDate(d.date))]),
+    el('p',{class:'dd-register-note'},`Benchmark: ${num(x.normLitresPerHa,0)} L/ha. Amber rows exceed 125% of the benchmark; comparisons require at least 1 ha.`),
     sortableTable([
       { label: 'Dozer', render: (r) => el('strong', {}, r.equipment), text: (r) => r.equipment },
       { label: 'Hours', num: true, render: (r) => num(r.hours), sortValue: (r) => r.hours },
@@ -312,8 +318,8 @@ function dieselSection(d) {
       { label: 'Diesel used (L)', num: true, render: (r) => lit(r.litres), sortValue: (r) => r.litres },
       { label: 'L per hour', num: true, render: (r) => num(r.litresPerHour), sortValue: (r) => r.litresPerHour ?? -1 },
       { label: 'L per hectare', num: true, render: (r) => num(r.litresPerHa, 0), sortValue: (r) => r.litresPerHa ?? -1 },
-      { label: '% of norm', num: true, render: (r) => pctText(r.vsNorm), sortValue: (r) => r.vsNorm ?? -1 },
-    ], x.efficiency, { compact: true, rowClass: (r) => (r.high ? 'row-warning' : undefined) }),
+      { label: '% of norm', num: true, render: (r) => el('span',{class:'dd-norm-value'+(r.high?' is-high':'')},pctText(r.vsNorm)), sortValue: (r) => r.vsNorm ?? -1 },
+    ], x.efficiency, { compact: true, variant:'efficiency', rowClass: (r) => (r.high ? 'row-warning' : undefined) }),
     el('h4', { class: 'subsection-title' }, 'Diesel Balance at Stations'),
     el('p', { class: 'section-subtitle' }, `Owed to stations (fuel credit) — ${money(x.stationBalance)}`),
   ]);
