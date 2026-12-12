@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-12 (Codex): refined My Work Today with a compact three-part overview, aligned task cards, clearer references and consistent role shortcuts. Existing role queues, access checks and data sources are unchanged; unavailable counts stay unknown.
+  Waiting on the owner: nothing; no SQL or record changes.
+  Next agent: run tools/role_home_layout_smoke.cjs for all role layouts, finance-link restrictions and Gladness allowance shortcuts; overview queue count is categories, not summed records.
+
 - 2026-12-12 (Codex): redesigned Log Daily Report into five compact sections. Diesel shows editable manager supply/tank reading first, then read-only ERP previous-day carry-forward and expected closing. Previous-day display excludes earlier same-day reports.
   Waiting on the owner: nothing; no SQL or record changes.
   Next agent: keep the display-only carry-forward helper separate from existing diesel calculations; safeguard and multi-activity smoke tests verify confirmed/provisional separation and save behaviour.
