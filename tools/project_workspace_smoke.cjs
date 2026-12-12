@@ -190,6 +190,8 @@ function startServer() {
       await page.waitForSelector('#modalRoot input[name=date]');
       if(await page.locator('#modalRoot input[name=date]').inputValue()!==today)throw Error('Report date not seeded');
       if(await page.locator('#modalRoot select[name=siteName]').inputValue()!=='REX Forestry Project - Kangidi')throw Error('Report project not seeded');
+      await page.locator('#modalRoot select[name=operationType]').selectOption('Corrections');
+      if(await page.locator('#modalRoot select[name=operationType]').inputValue()!=='Corrections')throw Error('Corrections activity is unavailable');
       await page.evaluate(async()=>{(await import('/erp/js/ui.js')).closeModal();});
       await page.getByRole('button',{name:'Open machine status',exact:true}).click();
       if(await page.locator('.workspace-section').first().isVisible())throw Error('Workspace summary crowds active form');

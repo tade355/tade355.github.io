@@ -1,10 +1,11 @@
 // Matches the terminology actually used on the field (daily logs, milestone
 // trackers) rather than the placeholder names this app originally shipped
-// with. "Tree Felling", "Direct Clearing", and "Corrections" never appear
+// with. "Tree Felling" and "Direct Clearing" never appear
 // in any real record — see LEGACY_OPERATION_TYPE_UNITS below for why
 // they're still recognized even though they're gone from this list. Phase 1
 // and Phase 2 were retired the same way but have since come back into real
-// use, so they're active types again rather than legacy-only.
+// use, so they're active types again rather than legacy-only. Corrections is
+// also selectable again, keeping the existing database value and Ha unit.
 export const OPERATION_TYPES = [
   { value: 'Felling', unit: 'Ha' },
   { value: 'Stacking', unit: 'Ha' },
@@ -14,6 +15,7 @@ export const OPERATION_TYPES = [
   { value: 'Phase 1', unit: 'Ha' },
   { value: 'Phase 2', unit: 'Ha' },
   { value: 'Cross Cutting', unit: 'Ha' },
+  { value: 'Corrections', unit: 'Ha' },
   { value: 'Road', unit: 'KM' },
   { value: 'Trekking', unit: 'hrs' },
 ];
@@ -25,7 +27,6 @@ export const OPERATION_TYPES = [
 const LEGACY_OPERATION_TYPE_UNITS = {
   'Tree Felling': 'Ha',
   'Direct Clearing': 'Ha',
-  Corrections: 'Ha',
   'Zero Bonding': 'Ha',
 };
 
