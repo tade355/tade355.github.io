@@ -49,13 +49,14 @@ export async function decideSignature(request, signature, action) {
   await store.refreshCollection('fundRequests');
   return true;
 }
-export function signatureActions(request, signature, onRefresh, onEdit = null) {
+export function signatureActions(request, signature, onRefresh, onEdit = null, {compact=false}={}) {
   const actor=getCurrentUserId(), buttons=[];
+  const labels={'B · Recommend for payment':'B · Recommend','A · Approve for payment':'A · Approve','A · Override rejection and approve':'A · Override & approve','A · Hold further payment':'Hold','A · Cancel authorization':'Cancel approval','Return for correction':'Return'};
   const add=(label,action,primary=false)=>buttons.push(el('button',{type:'button',class:primary?'btn btn-primary btn-sm':'btn btn-ghost btn-sm',onClick:async(event)=>{
     const button=event.currentTarget;button.disabled=true;
     try{if(await decideSignature(request,signature,action))await onRefresh();}
     catch(error){window.alert(error.message);}finally{button.disabled=false;}
-  }},label));
+  },...(compact?{'aria-label':label,title:label}:{})},compact?(labels[label]||label):label));
   if(actor==='EMP-26' && awaitingSignature(request,signature,actor))add('B · Recommend for payment','recommend',true);
   if(canRejectFundRequestAsCOO(request,signature,actor))add('Reject','reject_b');
   if(actor==='EMP-28'){
@@ -67,11 +68,11 @@ export function signatureActions(request, signature, onRefresh, onEdit = null) {
     &&(actor==='EMP-28'||signature?.a_status==='Pending')&&request.status!=='Pending')add('Return for correction','reopen');
   if(onEdit && canEditRequestBeforeApproval(request,signature,actor))buttons.push(el('button',{type:'button',class:'btn btn-ghost btn-sm',onClick:onEdit},'Edit'));
   if(canConfirmApproverPayment(request,signature,actor))buttons.push(el('button',{
-    type:'button',class:'btn btn-primary btn-sm',onClick:async(event)=>{
+    type:'button',class:'btn btn-primary btn-sm',...(compact?{'aria-label':'Confirm payment made',title:'Confirm payment made'}:{}),onClick:async(event)=>{
       const button=event.currentTarget;button.disabled=true;
       try{await openSignedPaymentForm(request,onRefresh);}catch(error){window.alert(error.message);}finally{button.disabled=false;}
     },
-  },'Confirm payment made'));
+  },compact?'Confirm paid':'Confirm payment made'));
   const history=el('details',{},[el('summary',{},'Signature history')]);
   history.addEventListener('toggle',async()=>{
     if(!history.open||history.dataset.loaded)return;
@@ -80,7 +81,7 @@ export function signatureActions(request, signature, onRefresh, onEdit = null) {
     history.dataset.loaded='true';
     history.append(...(data?.length?data.map(e=>el('p',{},when(e.acted_at)+' · '+person(e.actor)+' · '+e.action+(e.amount!=null?' · '+formatCurrency(e.amount):'')+(e.note?' · '+e.note:''))):[el('p',{},'No new A/B decisions yet. Earlier approval history is retained separately.')]));
   });
-  return el('div',{},[el('div',{class:'row-actions'},buttons),history]);
+  return el('div',{class:compact?'compact-signature-actions':''},[el('div',{class:'row-actions'},buttons),history]);
 }
 export async function recordSignaturePayment(request, data, token) {
   const {error}=await supabase.rpc('record_signed_fund_request_payment',{

@@ -22,6 +22,9 @@ function shortSummary(value, limit = 90) {
   const text = full.length > limit ? `${full.slice(0, limit - 1).trim()}…` : full;
   return el('span', { class: 'request-summary', title: full }, text);
 }
+function signatureBadge(role,status){
+  const badge=statusPill(status||'Unavailable');badge.textContent=role+' · '+(status||'Unavailable');return badge;
+}
 
 function copyPaymentButton(label, value) {
   const button = el('button', { type: 'button', class: 'btn btn-ghost btn-sm', title: 'Copy ' + label }, label);
@@ -97,7 +100,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
   let signatureError = '';
   let reminders;
   const signatureStatus = el('p', {role:'status'}, 'Loading A/B signatures…');
-  const signatureView = el('select', {'aria-label':'Signature queue'}, [el('option',{value:'mine'},'Awaiting my signature'),el('option',{value:'payments'},'Approved / recommended — record payment'),el('option',{value:'reminders'},'Reminders — existing requests'),el('option',{value:'all'},'All signatures and payment statuses')]);
+  const signatureView = el('select', {class:'approval-queue-select','aria-label':'Signature queue'}, [el('option',{value:'mine'},'Awaiting my signature'),el('option',{value:'payments'},'Approved / recommended — record payment'),el('option',{value:'reminders'},'Reminders — existing requests'),el('option',{value:'all'},'All signatures and payment statuses')]);
   if(new URLSearchParams(location.hash.split('?')[1]||'').get('reminder'))signatureView.value='reminders';
   const requestedQueue=new URLSearchParams(location.hash.split('?')[1]||'').get('queue');
   if(['mine','payments','reminders','all'].includes(requestedQueue))signatureView.value=requestedQueue;
@@ -212,7 +215,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
 
     tableContainer.replaceChildren();
     if(signatureView.value==='reminders')rows.sort((a,b)=>compareReminderQueue(a.record,b.record,signatures,reminders));
-    const search = el('input', { type: 'search', placeholder: 'Search project, requester or request…', 'aria-label': 'Search approvals' });
+    const search = el('input', {class:'approval-search', type: 'search', placeholder: 'Search project, requester or request…', 'aria-label': 'Search approvals' });
     tableContainer.appendChild(search);
     const cards = el('div', { class: 'approval-card-list' });
     tableContainer.appendChild(cards);
@@ -220,29 +223,36 @@ export function renderApprovals(container, onRefresh = () => {}) {
       const query = search.value.trim().toLowerCase();
       const visible = rows.filter(r => [r.summary,r.by,r.record.project,r.record.id].join(' ').toLowerCase().includes(query));
       cards.replaceChildren(...visible.map(r => {
-        const breakdown = el('details', {}, [el('summary', {}, 'View full request and items'),
+        const signature=signatures?.get(r.record.id),fund=r.collection==='fundRequests';
+        const activeReminder=fund?activeRequestReminder(r.record,signature,reminders?.get(r.record.id)):null;
+        const incomplete=fund&&(!(r.record.items||[]).length||(r.record.items||[]).some(i=>!String(i.accountName||'').trim()||!String(i.accountNumber||'').trim()||!String(i.bankName||'').trim()));
+        const breakdown = el('details', {class:'approval-card-details'}, [el('summary', {}, fund?'Full request, items & beneficiary':'View full request'),
           el('p', {}, r.summary),
           ...(r.record.items || []).map(item => el('p', {}, (item.description || 'Item') + ' — ' + (item.quantity ?? 1) + ' × ' + formatCurrency(item.rate ?? item.amount) + ' = ' + formatCurrency(item.amount) + (item.costBasis ? ' · '+(item.costBasis.component || 'Balance')+' · Incurred '+formatDate(item.costBasis.incurredDate)+' · '+item.costBasis.treatment+(item.costBasis.sourceRef?' · Linked to '+item.costBasis.sourceRef:'')+(item.costBasis.note?' · '+item.costBasis.note:'') : ''))),
+          fund?paymentCard(signatures&&!paymentAuthorization(r.record,signature).allowed?{...r.record,status:'Held'}:r.record):null,
+          fund&&signatures?signatureSummary(r.record,signature):null,
+        ]);
+        const followup=el('details',{class:'approval-card-followup'},[el('summary',{},'Reminders & clarification'),
+          fund?requestReminderPanel(r.record,signature,reminders?.get(r.record.id),refresh,!!reminders):null,
+          fund&&r.record.status==='Pending'?el('button',{type:'button',class:'btn btn-ghost btn-sm',onClick:async()=>{
+            const message=window.prompt('What should the requester clarify?'); if(!message?.trim())return;
+            try{const updated=await store.update('fundRequests',r.record.id,{approvalNote:'Clarification requested: '+message.trim()});await notifyFundRequestDecision(updated,employeeName(getCurrentUserId()));refresh();}
+            catch(error){window.alert(error.message||'Could not send clarification.');}
+          }},'Ask for clarification'):null,
         ]);
         return el('article', { class: 'approval-request-card' }, [
-          el('strong', {}, r.type + ' · ' + r.record.id),
-          el('h3', {}, r.amount === null ? r.summary : formatCurrency(r.amount)),
-          el('p', {}, r.by + ' · ' + (r.record.project || 'No project') + ' · Submitted ' + formatRequestSubmission(r.record)),
-          r.collection === 'fundRequests' ? el('p', {}, 'Category: ' + requestCategoryLabel(r.record) + (r.record.equipment ? ' · Dozer: ' + r.record.equipment : '')) : null,
-          shortSummary(r.summary),
-          r.collection === 'fundRequests' && findDuplicateRequests(r.record, store.get('fundRequests').filter(other=>other.id!==r.record.id)).length ? el('p',{},'Possible duplicate — review related requests before deciding.') : null,
-          r.record.approvalNote ? el('p',{},'Latest feedback: '+r.record.approvalNote) : null,
-          r.collection === 'fundRequests' ? requestReminderPanel(r.record,signatures?.get(r.record.id),reminders?.get(r.record.id),refresh,!!reminders) : null,
-          r.collection === 'fundRequests' ? paymentCard(signatures && !paymentAuthorization(r.record,signatures.get(r.record.id)).allowed ? {...r.record,status:'Held'} : r.record) : null,
+          el('header',{class:'approval-card-heading'},[el('strong',{},r.type+' · '+r.record.id),el('h3',{},r.amount===null?'':formatCurrency(r.amount))]),
+          el('div',{class:'approval-card-meta'},[el('strong',{},r.by),el('span',{},r.record.project||'No project'),el('time',{},'Submitted '+formatRequestSubmission(r.record))]),
+          fund?el('p',{class:'approval-card-category'},requestCategoryLabel(r.record)+(r.record.equipment?' · '+r.record.equipment:'')):null,
+          el('div',{class:'approval-card-description'},[shortSummary(r.summary,140)]),
+          fund&&signatures?el('div',{class:'approval-card-status'},[el('div',{class:'approval-signature-badges'},[signatureBadge('B',signature?.b_status),signatureBadge('A',signature?.a_status)]),el('p',{},paymentAuthorization(r.record,signature).reason+(Number(r.record.paidAmount||0)>0?' · Paid '+formatCurrency(r.record.paidAmount):''))]):null,
+          fund&&findDuplicateRequests(r.record,store.get('fundRequests').filter(other=>other.id!==r.record.id)).length?el('p',{class:'approval-card-alert'},'Possible duplicate — review related requests before deciding.'):null,
+          incomplete?el('p',{class:'approval-card-alert'},'Beneficiary details incomplete — review before approval.'):null,
+          activeReminder?el('p',{class:'approval-card-alert'},(activeReminder.kind==='payment'?'Payment':'Approval')+' reminder · existing request'):null,
+          r.record.approvalNote?el('p',{class:'approval-card-feedback'},'Latest feedback: '+r.record.approvalNote):null,
           breakdown,
-          r.collection === 'fundRequests' && r.record.status==='Pending' ? el('button',{type:'button',class:'btn btn-ghost',onClick:async()=>{
-            const message=window.prompt('What should the requester clarify?'); if(!message?.trim())return;
-            try { const updated=await store.update('fundRequests',r.record.id,{approvalNote:'Clarification requested: '+message.trim()});
-              await notifyFundRequestDecision(updated,employeeName(getCurrentUserId()));refresh();
-            } catch(error){window.alert(error.message||'Could not send clarification.');}
-          }},'Ask for clarification') : null,
-          r.collection === 'fundRequests' && signatures ? signatureSummary(r.record,signatures.get(r.record.id)) : null,
-          r.collection === 'fundRequests' && signatures ? signatureActions(r.record,signatures.get(r.record.id),()=>{if(['Approved','Partially Approved'].includes(store.find('fundRequests',r.record.id)?.status))signatureView.value='payments';return refresh();},()=>editRequest(r.record)) : decisionButtons({ onApprove: () => decide(r, 'Approved'), onReject: () => decide(r, 'Rejected'), onEdit:r.collection==='fundRequests' && canDecideFundRequests() ? ()=>editRequest(r.record) : null }),
+          fund?followup:null,
+          el('footer',{class:'approval-card-footer'},[fund&&signatures?signatureActions(r.record,signature,()=>{if(['Approved','Partially Approved'].includes(store.find('fundRequests',r.record.id)?.status))signatureView.value='payments';return refresh();},()=>editRequest(r.record),{compact:true}):decisionButtons({onApprove:()=>decide(r,'Approved'),onReject:()=>decide(r,'Rejected'),onEdit:fund&&canDecideFundRequests()?()=>editRequest(r.record):null})]),
         ]);
       }));
       if (!visible.length) cards.appendChild(el('p', {}, 'No requests awaiting your decision.'));
