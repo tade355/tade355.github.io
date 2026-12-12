@@ -414,3 +414,18 @@ test('transferred dozer leaves current Rex fleet but retains clearly labelled re
  const before=buildDailyDashboard(ctx({...common,date:'2026-11-17',project:old}));
  assert.equal(before.fleet[0].equipment,'EMG-005');
 });
+
+test('one supply box groups AGO/PMS by station without changing collection scope',async()=>{
+ const d=buildDailyDashboard(ctx({fuelCreditCollections:[
+  {project:P,date:'2026-10-12',station:'Midejab Ltd',fuelType:'Diesel',litres:100},
+  {project:P,date:'2026-10-12',station:'Midejab Ltd',fuelType:'PMS',litres:20},
+  {project:P,date:'2026-10-12',station:'Other <station>',fuelType:'Diesel',litres:80},
+  {project:P,date:'2026-10-12',station:'Midejab Ltd',fuelType:'Diesel',litres:500,notes:'Sold to the CEO'},
+  {project:'Different site',date:'2026-10-12',station:'Outside',fuelType:'Diesel',litres:1000},
+  {project:P,date:'2026-10-11',station:'Earlier',fuelType:'PMS',litres:90}
+ ]}));
+ assert.equal(d.diesel.collectedAgo,180);assert.equal(d.diesel.collectedPms,20);
+ assert.deepEqual(d.diesel.stationSupplies,[{station:'Midejab Ltd',ago:100,pms:20},{station:'Other <station>',ago:80,pms:0}]);
+ const {buildDashboardHtml}=await import('./dashboardHtml.js');const html=buildDashboardHtml(d);
+ assert.equal((html.match(/class="label">Supplied today<\/div>/g)||[]).length,1);assert.ok(html.includes('Other &lt;station&gt;'));assert.ok(!html.includes('Supplied today (PMS)'));
+});

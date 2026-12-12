@@ -274,10 +274,14 @@ function operationsSection(d) {
 // -------------------------------------------------------------------- 2 Diesel
 function dieselSection(d) {
   const x = d.diesel;
+  const supplyCard=el('div',{class:'stat-card supplied-today-card'},[
+    el('span',{class:'stat-head'},el('span',{class:'stat-label'},'Supplied today')),
+    el('dl',{class:'supplied-today-totals'},[['AGO',x.collectedAgo],['PMS',x.collectedPms]].map(([fuel,quantity])=>el('div',{},[el('dt',{},fuel),el('dd',{},lit(quantity)+' L')]))),
+    el('div',{class:'supplied-station-lines'},(x.stationSupplies||[]).length?(x.stationSupplies||[]).map(row=>el('div',{class:'supplied-station-line'},[el('span',{},row.station),el('strong',{},[row.ago?'AGO '+lit(row.ago)+' L':'',row.pms?'PMS '+lit(row.pms)+' L':''].filter(Boolean).join(' · ')||'0 L')])):el('span',{class:'supplied-empty'},'No station collections recorded today'))
+  ]);
   const tiles = el('div', { class: 'stats-grid' }, [
-    statCard({ label: 'Supplied today (AGO)', value: `${num(x.collectedAgo, 0)} L`, hint: 'Midejab station, supplied to the farm' }),
+    supplyCard,
     x.soldAgo ? statCard({ label: 'Sold to CEO', value: `${num(x.soldAgo, 0)} L`, hint: 'Not site diesel; left out of the supply' }) : null,
-    statCard({ label: 'Supplied today (PMS)', value: `${num(x.collectedPms, 0)} L` }),
     statCard({ label: 'Distributed to dozers', value: `${num(x.distributedToday, 0)} L` }),
     statCard({ label: 'Other site uses', value: `${num(x.otherUseToday, 0)} L`, hint: 'Repair, vehicles, generators, debris or other approved uses' }),
     statCard({ label: 'Used today', value: `${num(x.usedToday, 0)} L`, hint: `@ ${money(x.dieselRate)}/L = ${money(x.usedCost)}` }),

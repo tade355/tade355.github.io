@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-12 (Codex): combined daily AGO/PMS supply into one card with AGO first, PMS below and station breakdown rows; matched the downloaded HTML. Station rows use the same scoped collections and sold-diesel exclusions as existing totals.
+  Waiting on the owner: nothing; no SQL or record changes.
+  Next agent: preserve collection scope; dailyDashboardData.test.js verifies per-station totals, sale exclusion and HTML escaping.
+
 - 2026-12-12 (Codex): refined the Daily Dashboard diesel tables after visual feedback: dark headers, aligned figures, compact rows, closing emphasis, folded help and phone comparison controls. Preserved the concurrent compact-table and requests-width fixes.
   Waiting on the owner: nothing for this visual release; no SQL or record edits. Owner confirmed the earlier messaging presence functions via query (31).csv.
   Next agent: preserve diesel calculations and default activity ordering; run tools/diesel_register_visual_smoke.cjs for layout checks.

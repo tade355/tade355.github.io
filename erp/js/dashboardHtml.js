@@ -115,6 +115,7 @@ export const DASHBOARD_CSS = String.raw`  :root {
   }
   .tile .label { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); font-weight: 600; }
   .tile .value { font-size: 20px; font-weight: 700; margin-top: 4px; color: var(--text-primary); }
+  .supplied-today-totals{margin:10px 0;display:grid;gap:6px}.supplied-today-totals>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.supplied-today-totals dt{font-size:12px;color:var(--text-muted)}.supplied-today-totals dd{margin:0;font-size:20px;font-weight:700}.supplied-station-lines{border-top:1px solid var(--border);padding-top:7px;display:grid;gap:6px}.supplied-station-line{display:grid;gap:2px;font-size:11px}.supplied-station-line>span{color:var(--text-muted)}.supplied-station-line strong{font-weight:500}
   .tile .value.good { color: var(--good); }
   .tile .value.warn { color: #a97200; }
   .tile .value.crit { color: var(--critical); }
@@ -335,9 +336,9 @@ export function buildDashboardHtml(d, { expectedHaPer8 = 1.3, idealStart = '7:00
   }).join('\n');
   const efficiencyRows = (x.efficiency || []).map((r) => `      <tr${r.high ? ' class="flag"' : ''}><td><strong>${esc(r.equipment)}</strong></td><td class="num">${fmt(r.hours, 1)}</td><td class="num">${fmt(r.ha, 2)}</td><td class="num">${lit(r.litres)}</td><td class="num">${r.litresPerHour === null ? '—' : fmt(r.litresPerHour, 1)}</td><td class="num">${r.litresPerHa === null ? '—' : fmt(r.litresPerHa, 0)}</td><td class="num">${pct(r.vsNorm)}</td></tr>`).join('\n');
   const dieselTiles = [
-    tile('Supplied today (AGO)', `${fmt(x.collectedAgo)} L`, { note: 'Midejab station, supplied to the farm' }),
+    `<div class="tile supplied-today-tile"><div class="label">Supplied today</div><dl class="supplied-today-totals"><div><dt>AGO</dt><dd>${lit(x.collectedAgo)} L</dd></div><div><dt>PMS</dt><dd>${lit(x.collectedPms)} L</dd></div></dl><div class="supplied-station-lines">${(x.stationSupplies||[]).map(row=>`<div class="supplied-station-line"><span>${esc(row.station)}</span><strong>${esc([row.ago?'AGO '+lit(row.ago)+' L':'',row.pms?'PMS '+lit(row.pms)+' L':''].filter(Boolean).join(' · ')||'0 L')}</strong></div>`).join('')||'<span class="note">No station collections recorded today</span>'}</div></div>`,
+
     x.soldAgo ? tile('Sold to CEO', `${fmt(x.soldAgo)} L`, { note: 'Not site diesel; left out of the supply' }) : '',
-    tile('Supplied today (PMS)', `${fmt(x.collectedPms)} L`),
     tile('Distributed to dozers', `${fmt(x.distributedToday)} L`, { note: distNote }),
     tile('Used today (25L/hr)', `${fmt(x.usedToday)} L`, { note: `@${money(x.dieselRate)}/L = ${money(x.usedCost)}` }),
     tile('On ground, undistributed', x.onGround === null ? '—' : `${fmt(x.onGround)} L`, { cls: x.onGround === 0 ? 'crit' : (x.onGround ? 'warn' : ''), note: !x.onGroundDate ? 'No stock count logged' : ((x.onGroundIn || x.onGroundOut) ? `Count of ${onDay(x.onGroundDate)} (${fmt(x.onGroundBase)}L) + ${fmt(x.onGroundIn)}L collected − ${fmt(x.onGroundOut)}L distributed since` : `Stock count of ${onDay(x.onGroundDate)}`) }),

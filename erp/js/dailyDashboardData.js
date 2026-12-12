@@ -154,6 +154,15 @@ export function buildDailyDashboard(ctx) {
   const collectedAgo = sum(dayAgo.filter((c) => !soldNote(c)), (c) => c.litres);
   const soldAgo = sum(dayAgo.filter(soldNote), (c) => c.litres);
   const collectedPms = sum(scopedCollections.filter((c) => c.date === date && c.fuelType === 'PMS'), (c) => c.litres);
+  // A display breakdown of the same scoped collection rows used above.
+  const stationMap = new Map();
+  for (const c of scopedCollections.filter(c=>c.date===date && (c.fuelType==='PMS'||(ago(c)&&!soldNote(c))))) {
+    const station=String(c.station||'Station not recorded').trim().replace(/\s+/g,' ')||'Station not recorded';
+    const key=station.toLocaleLowerCase();
+    if(!stationMap.has(key))stationMap.set(key,{station,ago:0,pms:0});
+    stationMap.get(key)[c.fuelType==='PMS'?'pms':'ago']+=Number(c.litres)||0;
+  }
+  const stationSupplies=[...stationMap.values()].sort((a,b)=>Number(/midejab/i.test(b.station))-Number(/midejab/i.test(a.station))||a.station.localeCompare(b.station));
   const distributedToday = sum(dayDozerIssues, (row) => row.litres);
   const otherUseToday = sum(dayOtherIssues, (row) => row.litres);
   const usedToday = sum(dayOps, (o) => o.fuelUsed);
@@ -471,7 +480,7 @@ export function buildDailyDashboard(ctx) {
   return {
     project, date, since,
     operations: { rows: operations, reporting: operations.filter((o) => o.reported).length, fleetCount: reportingFleetNames.length, todayHa, todayHours, cumulativeHa: cumStats.areaCleared },
-    diesel: { fuelingPlanDate, fuelingRoster: fuelingRoster.rows, fuelingWarnings:fuelingRoster.warnings, chainSince: dieselSince, efficiency, normLitresPerHa: NORM_LITRES_PER_HA, collectedAgo, soldAgo, collectedPms, distributedToday, otherUseToday, usedToday, usedCost, dieselRate, onGround, onGroundDate: latestCount?.date || null, onGroundBase: latestCount ? latestCount.countedLitres : null, onGroundIn: rolledIn, onGroundOut: rolledOut, rows: diesel, fuelingChoices, fuelingRequest, stationBalance, distributionChart: [...distributionByDozer].map(([label, value]) => ({ label, value })) },
+    diesel: { fuelingPlanDate, fuelingRoster: fuelingRoster.rows, fuelingWarnings:fuelingRoster.warnings, chainSince: dieselSince, efficiency, normLitresPerHa: NORM_LITRES_PER_HA, collectedAgo, soldAgo, collectedPms, stationSupplies, distributedToday, otherUseToday, usedToday, usedCost, dieselRate, onGround, onGroundDate: latestCount?.date || null, onGroundBase: latestCount ? latestCount.countedLitres : null, onGroundIn: rolledIn, onGroundOut: rolledOut, rows: diesel, fuelingChoices, fuelingRequest, stationBalance, distributionChart: [...distributionByDozer].map(([label, value]) => ({ label, value })) },
     fleet, vendorAccrual, requests,
     profit: { today: todayStats, cumulative: cumStats, contribution, extraRows },
     staff, flags,
