@@ -1,9 +1,9 @@
-# Compact operational records
+# Compact layout throughout the ERP
 
-Daily Operations and diesel registers show essential figures first. Supporting fields remain in View details on both desktop and phone. Operation rows mark remarks, and the today/yesterday remarks panel remains visible.
+Shared table registers now use compact spacing, aligned numeric headings and figures, and essential columns by default. Wide registers retain supporting fields under View details, including a visible Remarks indicator. Full source columns remain in CSV exports.
 
-Phone records use compact two-column cards. Shared registers retain Table view for comparison, sorting, original actions, and complete CSV exports. Missing readings remain distinct from zero. Planner inputs remain editable with labelled mobile totals.
+Separately built tables receive matching spacing and labelled phone cards through the existing view lifecycle. Editable controls are retained in place. A Table view button allows comparison; tables with merged cells keep their matrix layout and scroll inside their container. Long supporting text can expand without making every row tall. Request History and payment/approval cards retain their dedicated layouts.
 
-This is a presentation change: stored records, permissions and calculation rules are unchanged.
+Status labels wrap at word boundaries. Phone summaries use two columns. Sorting, permissions, saved records and calculation rules are unchanged.
 
-Validation: node --test erp/js/*.test.js; tools/compact_records_smoke.cjs (390/768/1440 pixels, light/dark); tools/project_workspace_smoke.cjs (1400/400 pixels).
+Verification: Node test suite; universal_tables_smoke.cjs at 390/768/1440 px in both themes, including complete CSV exports, modal tables, dynamic rows, merged-cell fallback and preserved editable controls; Request History and payment queue regression checks.

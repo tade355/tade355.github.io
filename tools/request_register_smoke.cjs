@@ -24,7 +24,7 @@ const {chromium}=require('playwright-core');const root=path.resolve(__dirname,'.
  else assert.equal(await page.locator('.request-register-table').evaluate(e=>getComputedStyle(e).display),'table');
  await page.getByRole('button',{name:'View details',exact:true}).click();await page.getByRole('heading',{name:'Fund request · FR-1'}).waitFor();assert.match(await page.locator('.request-record-details').innerText(),/Replacement part/);assert.match(await page.locator('.request-record-details').innerText(),/Approval & payment/);
  await page.getByRole('button',{name:'Close',exact:true}).click();
- await page.screenshot({path:path.resolve(root,'..','request-register-'+width+'-'+theme+'.png'),fullPage:true});
+ await page.screenshot({path:path.resolve(root,'smoke-tmp','request-register-'+width+'-'+theme+'.png'),fullPage:true});
  await page.evaluate(async()=>{const {store}=await import('/erp/js/store.js');store.all().fundRequests.push({id:'FR-3',date:'2026-12-09',status:'Approved',submittedBy:'TEST',description:'Approved transport request with a long explanation. '.repeat(5),project:'Test Project',approvedAmount:10000,paidAmount:2500,items:[{description:'Transport',amount:10000}]},{id:'FR-4',date:'2026-12-08',status:'Rejected',submittedBy:'TEST',description:'Rejected request',project:'Test Project',items:[{description:'Other service',amount:2000}]});});
  await page.getByRole('button',{name:'History',exact:true}).click();
  await page.getByText('Completed request',{exact:true}).waitFor();

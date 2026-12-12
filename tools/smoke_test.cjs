@@ -64,7 +64,7 @@ function startServer() {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   const problems = [];
-  const routes = [...fs.readFileSync(path.join(ROOT, 'erp/js/router.js'), 'utf8').matchAll(/path: '([A-Za-z]+)'/g)].map((m) => m[1]);
+  const routes = process.env.ROUTES ? process.env.ROUTES.split(',') : [...fs.readFileSync(path.join(ROOT, 'erp/js/router.js'), 'utf8').matchAll(/path:\s*'([A-Za-z]+)'/g)].map((m) => m[1]);
 
   for (const width of (process.env.WIDTHS||'1400,400').split(',').map(Number)) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
@@ -97,15 +97,20 @@ function startServer() {
     const errors = [];
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|favicon|net::ERR/.test(m.text())) errors.push('console: ' + m.text()); });
-    await page.goto(`${base}/erp/`, { waitUntil: 'networkidle' });
+    console.log('Loading ERP '+width);
+    await page.goto(`${base}/erp/`, { waitUntil: 'load',timeout:20000 });
     await page.fill('input[name=username]', 'olumide');
     await page.fill('input[name=password]', 'test-password');
     await page.click('button[type=submit]');
     await page.waitForSelector('main.view', { timeout: 20000 });
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
+    await page.getByRole('button',{name:'Continue to ERP',exact:true}).click({timeout:2000}).catch(()=>{});
+    await page.getByRole('heading',{name:'My Work Today',exact:true}).waitFor({timeout:10000});
     for (const route of routes) {
+      console.log('Opening '+route+' at '+width);
       const before = errors.length;
-      await page.goto(`${base}/erp/#/${route}`, { waitUntil: 'load' });
+      await page.evaluate(route=>{location.hash='#/'+route;},route);
+      await page.waitForTimeout(350);
       await page.waitForSelector('main.view', { timeout: 15000 }).catch(() => {});
       await page.waitForFunction(() => (document.querySelector('main.view')?.innerText || '').trim().length > 20, null, { timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(500);
@@ -130,6 +135,7 @@ function startServer() {
         if (errors.length > b) problems.push(`[${width}] ${route} > ${tab}: ${errors.slice(b).join(' | ')}`);
       }
     }
+      console.log('Checked '+routes.length+' routes at '+width+'px');
     await ctx.close();
   }
   await browser.close();

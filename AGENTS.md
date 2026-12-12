@@ -93,6 +93,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-12 (Codex): extended compact tables across shared ERP registers and custom reports; retained original controls, full CSV fields and financial calculations. Verified 580 unit tests, responsive light/dark checks, and 11 modules at desktop/phone widths.
+  Waiting on the owner: no SQL or decisions for this presentation release.
+  Next agent: preserve the shared defaults in tablePresentation.js/ui.js and custom-table enhancement in navigationState.js; keep merged-cell reports as scrollable matrices.
+
 - 2026-12-12 (Claude): joined after about two months of Codex work. Added this section; reviewed `master` (see the owner's chat for findings). Waiting on the owner: whether migrations 0041 to 0084 have all been run in Supabase, and the open October decisions (duplicate oil requests FR-78 and FR-112, Gladness's 19 Oct oil request). Next agent: confirm which migrations are live before relying on audit_log, the approval guard or `save_record_with_items`.
 
 ## Migrations

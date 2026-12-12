@@ -2130,3 +2130,45 @@ a.btn { text-decoration: none; }
  .compact-record-stats .stat-value{font-size:1.25rem;margin-top:6px;white-space:normal;overflow-wrap:anywhere}
  .compact-record-stats .stat-meta:empty{display:none}
 }
+/* Consistent density across all ERP registers, including custom report tables. */
+@media screen{
+ .data-table{font-size:.82rem;font-variant-numeric:tabular-nums}
+ .data-table th{padding:11px 10px;vertical-align:middle;font-size:.7rem;line-height:1.35;letter-spacing:.025em}
+ .data-table td{padding:11px 10px;vertical-align:top;line-height:1.45;overflow-wrap:normal;word-break:normal}
+ .data-table th.table-cell-metric{text-align:right}
+ .data-table .pill{display:inline-flex;max-width:none;white-space:nowrap;word-break:normal;line-height:1.35}
+ .data-table .row-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+ .data-table input,.data-table select{max-width:100%;box-sizing:border-box}
+ .data-table .table-long-text{min-width:0;max-width:25rem}
+ .compact-matrix-table th{min-width:90px}
+ .custom-table-toolbar{display:none}
+ .stats-grid{gap:12px}
+}
+@media screen and (max-width:720px){
+ .table-wrap:has(>.custom-responsive-table:not(.table-phone-comparison)){overflow:visible;border:0;background:transparent;box-shadow:none}
+ .custom-table-toolbar{display:flex;justify-content:flex-end;padding:8px 0}
+ .custom-responsive-table:not(.table-phone-comparison),.custom-responsive-table:not(.table-phone-comparison)>tbody{display:block;width:100%;min-width:0}
+ .custom-responsive-table:not(.table-phone-comparison)>thead{display:none}
+ .custom-responsive-table:not(.table-phone-comparison)>tbody>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;padding:12px;margin-bottom:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-1)}
+ .custom-responsive-table:not(.table-phone-comparison)>tbody>tr>td{display:block;width:auto!important;min-width:0!important;max-width:none!important;padding:0!important;border:0!important;white-space:normal;overflow-wrap:anywhere;text-align:left}
+ .custom-responsive-table:not(.table-phone-comparison)>tbody>tr>td:before{content:attr(data-label);display:block;margin-bottom:4px;font-size:.68rem;font-weight:600;color:var(--text-secondary);letter-spacing:.025em;text-transform:uppercase}
+ .custom-responsive-table:not(.table-phone-comparison)>tbody>tr>td:first-child{grid-column:1/-1;font-weight:600}
+ .custom-responsive-table:not(.table-phone-comparison) input:not([type=checkbox]):not([type=radio]),.custom-responsive-table:not(.table-phone-comparison) select{width:100%;min-height:42px}
+ .custom-responsive-table:not(.table-phone-comparison) .row-actions{flex-wrap:wrap;gap:8px}
+ .custom-responsive-table:not(.table-phone-comparison) button{min-height:42px}
+ .custom-responsive-table:not(.table-phone-comparison)>tfoot{display:block;padding:12px;border:1px solid var(--border);border-radius:10px}
+ .custom-responsive-table:not(.table-phone-comparison)>tfoot tr{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
+ .custom-responsive-table:not(.table-phone-comparison)>tfoot td{white-space:normal}
+ .custom-responsive-table tr.row-warning{border-left:3px solid var(--warning)}
+ .custom-responsive-table tr.row-critical{border-left:3px solid var(--critical)}
+ .data-table .pill{max-width:100%;white-space:normal;overflow-wrap:normal;word-break:normal}
+ .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .stats-grid>.stat-card{padding:12px;min-width:0}
+ .stats-grid .stat-value{font-size:1.25rem;white-space:normal;overflow-wrap:anywhere}
+ .filter-bar,.search-bar{gap:10px;align-items:end}
+ .row-actions{flex-wrap:wrap}
+}
+@media print{.custom-table-toolbar{display:none!important}.compact-record-details>dl{display:grid!important}.compact-record-details>summary{display:none!important}}
+@media screen{.compact-record-table .table-cell-actions{min-width:92px}.compact-record-table .table-cell-actions .row-actions{justify-content:flex-end}}
+@media screen and (max-width:720px){.compact-record-table .table-cell-actions .row-actions{justify-content:flex-start}}
+@media screen and (max-width:720px){.custom-responsive-table:not(.table-phone-comparison)>tbody>tr>td[data-label='Actions']{grid-column:1/-1;border-top:1px solid var(--border)!important;padding-top:9px!important}}

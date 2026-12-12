@@ -1,4 +1,4 @@
-import { prioritizeTableColumns, primaryColumnIndexes, isMetricColumn, compactColumnPlan } from './tablePresentation.js';
+import { prioritizeTableColumns, primaryColumnIndexes, isMetricColumn, compactColumnPlan, defaultCompactColumns } from './tablePresentation.js';
 import { el, ico, statusPillClass } from './utils.js';
 import { ICONS } from './icons.js';
 import { createAttachmentPicker } from './attachments.js';
@@ -242,12 +242,13 @@ export function statusPill(status) {
 // the generic timestamped default where the caller has one to give.
 export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename, tableClass = '', exportColumns = columns, priorityColumns = [], mobileColumns, mobileCards = true, compactColumns }) {
   columns = prioritizeTableColumns(columns, priorityColumns);
+  if (compactColumns === undefined && !tableClass.includes('request-register-table')) compactColumns = defaultCompactColumns(columns, priorityColumns.length ? priorityColumns : mobileColumns);
   if (compactColumns) {
     const plan = compactColumnPlan(columns, compactColumns);
     columns = plan.visible;
     if (plan.details.length) {
       const details = { key: 'recordDetails', label: 'Details', sort: false, render: row => el('details', {class:'compact-record-details'}, [
-        el('summary', {}, 'View details'),
+        el('summary', {}, plan.details.some(c=>/^(notes|remarks)$/i.test(c.key) && String(row[c.key] || '').trim()) ? 'View details · Remarks' : 'View details'),
         el('dl', {}, plan.details.flatMap(c => [el('dt', {}, c.label || c.key), el('dd', {}, (() => { const value = c.render ? c.render(row) : row[c.key]; return value instanceof Node ? value : String(value ?? '—'); })())]))
       ]) };
       const index = columns.findIndex(c => /^(actions|action)$/.test(c.key));
