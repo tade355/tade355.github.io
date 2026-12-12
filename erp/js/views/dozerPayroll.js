@@ -186,7 +186,7 @@ function buildLineRow(line, onChange, getPeriod, getOvertimeRate, getRunContext)
 
   const row = el('div', { class: 'dozer-line-row', 'data-employee-id': line.employeeId }, [
     el('span', {}, employee ? `${employee.name} (${employee.role})` : 'Unknown'),
-    days, rate, otHours, bizSpan, deductions, paid, netSpan, printBtn, removeBtn,
+    ...[['Days',days],['Day rate',rate],['Overtime hours',otHours],['Deals / rented extras',bizSpan],['Deductions',deductions],['Paid',paid],['Net pay',netSpan]].map(([title,node])=>el(node.matches('input')?'label':'div',{class:'dayrate-amount-field'},[el('span',{class:'payroll-amount-label'},title),node])),printBtn, removeBtn,
   ]);
 
   printBtn.addEventListener('click', () => {
@@ -245,6 +245,7 @@ function openRunForm(record, onSaved) {
     title: record ? `Edit Day-Rate Run — ${formatDate(record.periodStart)} to ${formatDate(record.periodEnd)}` : 'New Day-Rate Payroll Run',
     wide: true,
     build: (container) => {
+      container.classList.add('payroll-form','dayrate-payroll-form');
       const startInput = el('input', { type: 'date', name: 'periodStart' });
       startInput.value = record?.periodStart || todayISOString();
       const startField = el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Period Start *'), startInput]);
@@ -436,6 +437,7 @@ function openRunForm(record, onSaved) {
 }
 
 export function renderDozerPayroll(container) {
+  const page=el('section',{class:'payroll-page dayrate-payroll-page'});container.replaceChildren(page);container=page;
   container.innerHTML = '';
 
   const addBtn = el('button', { class: 'btn btn-primary', onClick: () => openRunForm(null, refresh) }, '+ New Day-Rate Run');

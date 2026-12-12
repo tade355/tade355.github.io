@@ -7,7 +7,7 @@ import { employmentCategory } from '../employmentCategory.js';
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatCurrency, formatDate, el } from '../utils.js';
-import { renderTable, actionButtons, statusPill, sectionHeader, openModal, confirmDelete } from '../ui.js';
+import { renderTable, actionButtons, statusPill, sectionHeader, openModal as openBaseModal, confirmDelete } from '../ui.js';
 import { ACCESS_TIERS, ACCESS_TIER_LABELS } from '../constants.js';
 import { printStaffMemo } from '../print.js';
 import { getCurrentUserId } from '../session.js';
@@ -16,6 +16,18 @@ import { renderPayroll } from './payroll.js';
 import { renderDozerPayroll } from './dozerPayroll.js';
 import { renderTrainingPrograms } from './trainingPrograms.js';
 import { renderPersonHistory } from './personHistory.js';
+
+// Presentation wrapper: keep the shared form's validation, draft and save handlers.
+function openModal(config) {
+  openBaseModal(config);
+  const form=document.querySelector('#modalRoot .modal-form');
+  if(!form)return;
+  form.classList.add('hr-record-form');
+  if(!config.fields.some(field=>field.name==='accessTier'))return;
+  const groups=[['Staff details',['name','role','department','phone','email']],['Pay & employment',['salary','dayRate','dateHired','leaveEntitlement']],['Assignments & training',['assignedProject','assignedDozer','trainingProgramId']],['Status & access',['status','accessTier']]];
+  const actions=form.querySelector('.modal-actions');
+  for(const [title,names]of groups){const section=el('fieldset',{class:'hr-form-section'},[el('legend',{},title)]);for(const name of names){const input=form.querySelector('[name="'+name+'"]');if(input)section.append(input.closest('.field'));}form.insertBefore(section,actions);}
+}
 
 const MEMO_TYPES = ['Memo', 'Notice', 'Warning Letter', 'Query Letter', 'Commendation Letter', 'Confirmation Letter', 'Other'];
 
@@ -138,7 +150,7 @@ function assetFields() {
 }
 
 export function renderHR(container) {
-  container.innerHTML = '';
+  const page=el('section',{class:'hr-workspace'});container.replaceChildren(page);container=page;
 
   let tab = 'employees';
   const tabBar = el('div', { class: 'tab-bar' });
@@ -159,7 +171,7 @@ export function renderHR(container) {
   tabBar.appendChild(assetsTabBtn);
   tabBar.appendChild(trainingProgramsTabBtn);
 
-  const actionSlot = el('div');
+  const actionSlot = el('div',{class:'hr-page-actions'});
   container.appendChild(sectionHeader('HR & Employees', 'Staff records, roles, employment categories, payroll preparation, operator allowance, training programs, and person history', actionSlot));
   container.appendChild(tabBar);
 

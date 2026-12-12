@@ -11,7 +11,7 @@ import { buildPersonalPayEntries } from '../personalPayLedger.js';
 import { printPersonalPay } from '../payStatementPrint.js';
 
 export async function renderMySalary(container) {
-  container.innerHTML='';
+  const page=el('section',{class:'payroll-page personal-pay-page'});container.replaceChildren(page);container=page;
   container.appendChild(sectionHeader('My Pay & Allowances','Your earnings, allowance payments and outstanding balance'));
   const employee=getCurrentUser();
   if (!employee) {container.appendChild(el('p',{},'No employee record is linked to this login.'));return;}

@@ -103,7 +103,7 @@ function makePayrollLine(line, onChange, canEdit, onRemove) {
   const employee = store.get('employees').find((entry) => entry.id === line.employeeId);
   const name = line.employeeName || (employee ? `${employee.name} (${employee.role})` : 'One-off staff');
   const row = el('div', { class: 'payroll-line-row', 'data-employee-id': line.employeeId }, [
-    el('span', {}, name),
+    el('span', {class:'payroll-staff-name'}, name),
   ]);
   const fields = [
     ['baseSalary', 'Base salary', 'li-base'],
@@ -115,13 +115,13 @@ function makePayrollLine(line, onChange, canEdit, onRemove) {
       const input = el('input', { type: 'number', class: className, min: 0, step: '1', 'aria-label': label });
       input.value = line[key] ?? 0;
       input.addEventListener('input', onChange);
-      row.appendChild(input);
+      row.appendChild(el('label',{class:'payroll-amount-field'},[el('span',{class:'payroll-amount-label'},label),input]));
     } else {
-      row.appendChild(el('span', { class: 'payroll-readonly-value' }, formatCurrency(Number(line[key] || 0))));
+      row.appendChild(el('div',{class:'payroll-amount-field'},[el('span',{class:'payroll-amount-label'},label),el('span', { class: 'payroll-readonly-value' }, formatCurrency(Number(line[key] || 0)))]));
     }
   });
   const total = el('strong', { class: 'payroll-line-net' }, formatCurrency(netPay(line)));
-  row.appendChild(total);
+  row.appendChild(el('div',{class:'payroll-amount-field payroll-net-field'},[el('span',{class:'payroll-amount-label'},'Net pay'),total]));
   if (canEdit) {
     const remove = el('button', { type: 'button', class: 'icon-btn icon-btn-danger', title: 'Remove employee', onClick: () => { row.remove(); onRemove?.(); onChange(); } }, '✕');
     row.appendChild(remove);
@@ -146,6 +146,7 @@ function openReadOnlyRun(record, onSaved) {
     title: `Payroll — ${formatMonthLong(record.month)}`,
     wide: true,
     build: (container) => {
+      container.classList.add('payroll-form','payroll-view-form');
       container.appendChild(el('div', { class: 'notice notice-info' }, `Status: ${payrollStatusLabel(record.status)}`));
       if (record.comments) container.appendChild(el('p', { class: 'section-subtitle' }, `Comments: ${record.comments}`));
       const rows = el('div', { class: 'payroll-lines-readonly' });
@@ -190,9 +191,10 @@ function openRunForm(record, onSaved, { review = false } = {}) {
   if (record && !canEdit) { openReadOnlyRun(record, onSaved); return; }
 
   openCustomModal({
-    title: record ? `${review ? 'Review' : (record.status === 'Returned' ? 'Correct' : 'View')} Payroll — ${formatMonthLong(record.month)}` : 'New Payroll Run',
+    title: record ? `${review ? 'Review' : (record.status === 'Returned' ? 'Correct' : 'Edit')} Payroll — ${formatMonthLong(record.month)}` : 'New Payroll Run',
     wide: true,
     build: (container) => {
+      container.classList.add('payroll-form','payroll-edit-form');
       const monthInput = el('input', { type: 'month', name: 'month', disabled: !!record });
       monthInput.value = record?.month || currentMonthKey();
       const monthField = el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Pay period'), monthInput]);
@@ -330,6 +332,7 @@ function openPaymentForm(run, employeeId, onSaved) {
   const setSuggestedAmount = () => { const line = lines.find((item) => item.employeeId === select.value); amount.max = String(runOutstanding(run,line)); amount.value = String(runOutstanding(run,line)); };
   select.addEventListener('change', setSuggestedAmount); setSuggestedAmount();
   openCustomModal({ title: `Record payroll payment — ${formatMonthLong(run.month)}`, wide: true, build: (container) => {
+    container.classList.add('payroll-form','payroll-payment-form');
     const field = (label,node) => el('label',{class:'field'},[el('span',{class:'field-label'},label),node]);
     container.appendChild(el('div',{class:'notice notice-info'},'Enter the amount actually transferred. You can record another instalment later.'));
     container.appendChild(field('Staff member',select));
@@ -355,7 +358,7 @@ function openPaymentForm(run, employeeId, onSaved) {
 }
 
 export function renderPayroll(container, { mode = 'preparation' } = {}) {
-  container.innerHTML = '';
+  const page=el('section',{class:'payroll-page'});container.replaceChildren(page);container=page;
   const current = getCurrentUser() || {};
   const tier = current.accessTier || 'Staff';
   const isAccountsQueue = mode === 'accounts';
@@ -367,7 +370,7 @@ export function renderPayroll(container, { mode = 'preparation' } = {}) {
     isAccountsQueue ? 'Approved payroll appears here. Record the amount actually paid to each staff member; the ERP tracks instalments and outstanding balances.' :
       'HR prepares the monthly payroll and submits it. After submission it is view-only for HR until the CEO returns or approves it.', addBtn));
 
-  const summary = el('div'); container.appendChild(summary);
+  const summary = el('div',{class:'payroll-overview'}); container.appendChild(summary);
   if (isAccountsQueue) {
     const table = el('div'); container.appendChild(table);
     function refresh() {
@@ -381,12 +384,12 @@ export function renderPayroll(container, { mode = 'preparation' } = {}) {
         statCard({label:'Outstanding',value:formatCurrency(outstanding),tone:outstanding?'warning':'good'}),
       ]));
       const rows=runs.flatMap((run)=>run.lines.map((line)=>({run,line})));
-      renderTable(table,{columns:[
+      renderTable(table,{tableClass:'payroll-register-table',columns:[
         {key:'month',label:'Pay period',render:(row)=>formatMonthLong(row.run.month)},
         {key:'employee',label:'Staff',render:(row)=>employeeLabel(row.line.employeeId)},
-        {key:'approved',label:'Approved',render:(row)=>formatCurrency(netPay(row.line))},
+        {key:'approved',numeric:true,label:'Approved',render:(row)=>formatCurrency(netPay(row.line))},
         {key:'paid',label:'Paid',render:(row)=>formatCurrency(row.line.amountPaid||0)},
-        {key:'percent',label:'Paid',render:(row)=>`${netPay(row.line)?Math.min(100,Math.round((Number(row.line.amountPaid||0)/netPay(row.line))*100)):0}%`},
+        {key:'percent',numeric:true,label:'Paid %',render:(row)=>`${netPay(row.line)?Math.min(100,Math.round((Number(row.line.amountPaid||0)/netPay(row.line))*100)):0}%`},
         {key:'balance',label:'Outstanding',render:(row)=>formatCurrency(runOutstanding(row.run,row.line))},
         {key:'history',label:'Payment history',render:(row)=>paymentHistoryView(row.run.id,row.line.employeeId)},
         {key:'action',label:'',render:(row)=>canPay&&runOutstanding(row.run,row.line)>0?el('button',{type:'button',class:'btn btn-primary btn-sm',onClick:()=>openPaymentForm(row.run,row.line.employeeId,refresh)},'Record payment'):el('button',{type:'button',class:'btn btn-ghost btn-sm',onClick:()=>openReadOnlyRun(row.run,refresh)},'View')},
@@ -414,7 +417,7 @@ export function renderPayroll(container, { mode = 'preparation' } = {}) {
     ]));
     renderTable(table,{columns:[
       {key:'month',label:'Pay period',render:(run)=>formatMonthLong(run.month)},
-      {key:'employees',label:'Staff',render:(run)=>String(run.lines.length)},
+      {key:'employees',numeric:true,label:'Staff',render:(run)=>String(run.lines.length)},
       {key:'total',label:'Net payroll',render:(run)=>formatCurrency(runTotal(run))},
       {key:'status',label:'Status',render:(run)=>statusPill(payrollStatusLabel(run.status))},
       {key:'actions',label:'',render:(run)=>{
@@ -433,11 +436,11 @@ export function renderPayroll(container, { mode = 'preparation' } = {}) {
       const paidAmount=approvedRuns.flatMap((run)=>run.lines).filter((line)=>line.employeeId===employeeId).reduce((sum,line)=>sum+Number(line.amountPaid||0),0);
       return{id:employeeId,earned,paid:paidAmount,balance:earned-paidAmount,percent:earned?Math.min(100,Math.round(paidAmount/earned*100)):0};
     }).filter((row)=>row.earned>0);
-    renderTable(balances,{columns:[
+    renderTable(balances,{tableClass:'payroll-balances-table',columns:[
       {key:'staff',label:'Staff',render:(row)=>employeeLabel(row.id)},
       {key:'earned',label:'Approved',render:(row)=>formatCurrency(row.earned)},
       {key:'paid',label:'Paid',render:(row)=>formatCurrency(row.paid)},
-      {key:'percent',label:'Paid',render:(row)=>`${row.percent}%`},
+      {key:'percent',numeric:true,label:'Paid %',render:(row)=>`${row.percent}%`},
       {key:'balance',label:'Outstanding',render:(row)=>el('strong',{class:row.balance?'text-critical':'text-good'},formatCurrency(row.balance))},
       {key:'action',label:'',render:(row)=>el('button',{type:'button',class:'icon-btn',title:'Print salary statement',onClick:()=>printSalaryStatement(employeeNameOnly(row.id),salaryStatementRows(row.id))},[ico('printer')])},
     ],rows:balanceRows,emptyText:'No approved salary balances yet.'});

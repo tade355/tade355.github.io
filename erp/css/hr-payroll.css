@@ -1,0 +1,50 @@
+/* HR presentation only. Existing permissions, pay and posting rules stay in JS. */
+.hr-workspace,.payroll-page{max-width:1320px;margin:auto;min-width:0}
+.hr-workspace>.section-header,.payroll-page>.section-header{padding:16px 18px;border:1px solid var(--border);border-radius:12px;background:var(--surface-1);gap:14px;align-items:center;margin-bottom:14px}
+.hr-workspace .section-header h2,.payroll-page .section-header h2{font-size:1.2rem;line-height:1.4;margin:0}
+.hr-workspace .section-subtitle,.payroll-page .section-subtitle{font-size:.8rem;line-height:1.6;margin:7px 0 12px}
+.hr-page-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.hr-workspace>.tab-bar{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1)}
+.hr-workspace>.tab-bar .tab-btn{font-size:.8rem;min-height:38px;padding:8px 12px;border-radius:7px;white-space:normal}
+.hr-workspace .filter-bar,.payroll-page .filter-bar{gap:10px 12px;align-items:end;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1);margin:12px 0}
+.hr-workspace .field,.payroll-page .field{min-width:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.hr-workspace .field-label,.payroll-page .field-label{font-size:.76rem;line-height:1.5;font-weight:600}
+.hr-workspace .filter-bar select,.hr-workspace .filter-bar input,.payroll-page .filter-bar select,.payroll-page .filter-bar input{min-width:0;max-width:100%;min-height:40px;font-size:.86rem}
+.hr-workspace .filter-bar>.field,.payroll-page .filter-bar>.field{flex:1;min-width:160px}
+.hr-workspace [role=status],.payroll-page [role=status]{font-size:.78rem;line-height:1.5}
+.hr-workspace .stats-grid,.payroll-page .stats-grid{grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin:14px 0}
+.hr-workspace .stat-card,.payroll-page .stat-card{padding:12px 14px;border-radius:10px;min-width:0}
+.hr-workspace .stat-label,.payroll-page .stat-label{font-size:.72rem;line-height:1.5}.hr-workspace .stat-value,.payroll-page .stat-value{font-size:1.25rem;overflow-wrap:anywhere}
+.hr-workspace .subsection-title,.payroll-page .subsection-title{font-size:1rem;margin:20px 0 12px;padding-top:14px;border-top:1px solid var(--border)}
+.hr-workspace .table-wrap,.payroll-page .table-wrap{margin:10px 0 18px}.hr-workspace td,.payroll-page td{font-size:.82rem;line-height:1.5}
+.payroll-payment-history summary{font-size:.78rem;cursor:pointer}.payroll-payment-entry{display:grid;grid-template-columns:1fr auto;gap:5px 12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:.8rem;overflow-wrap:anywhere}.payroll-payment-entry>span:nth-child(n+3){grid-column:1/-1}
+.personal-pay-page .filter-bar>label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:.78rem}
+.modal-dialog:has(.hr-record-form){width:calc(100vw - 32px);max-width:860px}.modal-dialog:has(.payroll-form){width:calc(100vw - 32px);max-width:1050px}
+.modal-dialog:has(.hr-record-form)>.modal-header,.modal-dialog:has(.payroll-form)>.modal-header{position:sticky;top:0;background:var(--surface-1);z-index:3;padding:14px 18px;border-bottom:1px solid var(--border)}
+.hr-record-form,.payroll-form{padding:16px 18px!important;display:grid;gap:14px;background:var(--page-plane);min-width:0}
+.hr-record-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hr-record-form>.field:has(textarea),.hr-record-form>.field:has([name=subject]),.hr-record-form>.modal-actions,.hr-record-form>.hr-form-section{grid-column:1/-1}
+.hr-form-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;border:1px solid var(--border);border-radius:10px;padding:14px;background:var(--surface-1)}
+.hr-form-section legend{font-size:.85rem;font-weight:700;padding:0 6px}.hr-form-section .field:has([name=trainingProgramId]){grid-column:1/-1}
+.hr-record-form .field,.payroll-form .field{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0}
+.hr-record-form .field-label,.payroll-form .field-label{font-size:.77rem;line-height:1.5;font-weight:600}
+.hr-record-form input,.hr-record-form select,.hr-record-form textarea,.payroll-form input,.payroll-form select,.payroll-form textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;font-size:.86rem;min-height:40px;padding:9px 10px}
+.hr-record-form textarea,.payroll-form textarea{min-height:75px;resize:vertical}
+.hr-record-form [hidden],.payroll-form [hidden]{display:none!important}
+.hr-record-form .modal-actions,.payroll-form .modal-actions{position:sticky;bottom:-16px;z-index:2;padding:12px 18px;margin:0 -18px -16px;border-top:1px solid var(--border);background:var(--surface-1);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.payroll-form .payroll-line-header,.payroll-form .dozer-line-header{display:none}
+.payroll-form .line-items-container{display:grid;gap:10px;margin:0;min-width:0}
+.payroll-form .payroll-line-row{display:grid;grid-template-columns:minmax(170px,2fr) repeat(4,minmax(100px,1fr)) 32px;gap:12px;align-items:end;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1);margin:0;min-width:0}
+.payroll-staff-name{font-size:.84rem;font-weight:600;align-self:center;line-height:1.5;overflow-wrap:anywhere}
+.payroll-amount-field,.dayrate-amount-field{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0;font-size:.85rem}
+.payroll-amount-label{font-size:.72rem;color:var(--text-secondary);line-height:1.4}.payroll-net-field{align-self:center}.payroll-line-net,.dl-net{font-size:1rem;font-variant-numeric:tabular-nums}
+.payroll-form .dozer-line-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1);margin:0;min-width:0;align-items:end}
+.payroll-form .dozer-line-row>span:first-child{grid-column:1/-1;font-size:.9rem;font-weight:600;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.payroll-form .dozer-line-row>.icon-btn{justify-self:end;min-height:36px;min-width:36px}.dayrate-amount-field>span:not(.payroll-amount-label),.dayrate-amount-field>strong{min-height:40px;display:flex;align-items:center}
+.payroll-form .line-items-total{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0;padding:12px 14px;background:var(--surface-1);border:1px solid var(--border);border-radius:9px;font-size:.88rem}
+.payroll-form .form-grid-2{gap:12px;margin:0;min-width:0}.payroll-edit-form>.form-grid-2:has(select):not(:has([name=month])){padding:12px;border:1px solid var(--border);border-radius:10px}
+.payroll-form .payroll-lines-readonly{display:grid;gap:12px}.payroll-form .payroll-line-view{grid-template-columns:repeat(3,minmax(0,1fr));font-size:.82rem;line-height:1.6;align-items:start}.payroll-form .payroll-line-view>strong:first-child{grid-column:1/-1;font-size:.9rem}.payroll-form .payroll-line-view>.payroll-payment-history{grid-column:1/-1}
+.payroll-payment-form{grid-template-columns:repeat(2,minmax(0,1fr))}.payroll-payment-form>.notice,.payroll-payment-form>.field:has(select),.payroll-payment-form>.field:has(textarea),.payroll-payment-form>.modal-actions{grid-column:1/-1}
+@media(max-width:900px){.payroll-form .payroll-line-row{grid-template-columns:repeat(4,minmax(0,1fr))}.payroll-form .payroll-staff-name{grid-column:1/-1}.payroll-form .payroll-line-row>.icon-btn{grid-column:4;justify-self:end}.hr-workspace>.section-header,.payroll-page>.section-header{align-items:flex-start;flex-direction:column}.hr-page-actions{justify-content:flex-start}}
+@media(max-width:600px){.hr-workspace>.tab-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:6px}.hr-workspace>.tab-bar .tab-btn{min-height:44px;padding:8px}.hr-workspace .stats-grid,.payroll-page .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hr-page-actions{width:100%}.hr-page-actions .btn{flex:1;min-height:44px}.hr-workspace .filter-bar,.payroll-page .filter-bar{display:grid;grid-template-columns:1fr}.hr-workspace .filter-bar>.field,.payroll-page .filter-bar>.field{min-width:0}.hr-workspace .filter-bar input,.hr-workspace .filter-bar select,.payroll-page .filter-bar input,.payroll-page .filter-bar select{font-size:16px;min-height:44px}.hr-workspace .filter-bar .btn,.payroll-page .filter-bar .btn{min-height:44px}
+.hr-record-form,.hr-form-section,.payroll-payment-form{grid-template-columns:1fr}.hr-record-form input,.hr-record-form select,.hr-record-form textarea,.payroll-form input,.payroll-form select,.payroll-form textarea{font-size:16px;min-height:44px}.hr-record-form,.payroll-form{padding:12px!important}.hr-record-form .modal-actions,.payroll-form .modal-actions{bottom:-12px;padding:10px 12px;margin:0 -12px -12px}.hr-record-form .modal-actions>.btn,.payroll-form .modal-actions>.btn{flex:1;min-height:44px}.payroll-form .payroll-line-row,.payroll-form .dozer-line-row,.payroll-form .payroll-line-view{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}.payroll-form .payroll-line-row>.icon-btn{grid-column:2}.payroll-form .dozer-line-row>span:first-child{grid-column:1/-1}.payroll-form .form-grid-2{grid-template-columns:1fr}.payroll-form .payroll-line-view>*{min-width:0;overflow-wrap:anywhere}.modal-dialog:has(.hr-record-form),.modal-dialog:has(.payroll-form){width:calc(100vw - 16px)}.hr-record-form input[type=checkbox],.payroll-form input[type=checkbox]{min-height:18px;width:18px;height:18px}}

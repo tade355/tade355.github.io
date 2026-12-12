@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-12 (Codex): compact HR workspace and monthly/day-rate payroll, grouped employee forms, labelled pay fields, responsive summaries/registers and personal pay page. Existing approval, payment, draft and calculation handlers retained.
+  Waiting on the owner: nothing; no SQL or financial record changes.
+  Next agent: run tools/hr_payroll_layout_smoke.cjs for employee FormData, HR tabs, net-pay updates, CEO controls, payment limit and phone/desktop light/dark layouts.
+
 - 2026-12-12 (Codex): compact allowance review, request cycles and personal work pages; aligned filters, earnings/payment/balance summaries and responsive record tables. Preserved allowance calculations, personal server projection, claims reservation and permission checks.
   Waiting on the owner: nothing; no SQL or financial record changes.
   Next agent: run tools/allowance_records_layout_smoke.cjs for dated amounts, excluded work, invalid ranges, duplicate-cycle blocking, view-only operators and phone/desktop light/dark layout.
