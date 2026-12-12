@@ -1,3 +1,4 @@
+import { LITRES_PER_HOUR, LITRES_PER_HOUR_AFTER_HOURS } from './rules.js';
 // Matches the terminology actually used on the field (daily logs, milestone
 // trackers) rather than the placeholder names this app originally shipped
 // with. "Tree Felling" and "Direct Clearing" never appear
@@ -95,10 +96,11 @@ export const FUEL_TYPES = ['Diesel', 'PMS'];
 // the machine is walking between sites, not pushing earth.
 // If a future machine burns differently, set the three Diesel Consumption
 // fields on its Fleet Roster record and those win over these defaults.
+// The numbers come from rules.js so there is one place to change them.
 export const DEFAULT_DIESEL_RATES = {
-  first8h: 25,
-  after8h: 20,
-  trekking: 20,
+  first8h: LITRES_PER_HOUR,
+  after8h: LITRES_PER_HOUR_AFTER_HOURS,
+  trekking: LITRES_PER_HOUR_AFTER_HOURS,
 };
 
 // Litres this asset burns per hour, tiered around the first 8 hrs in a day

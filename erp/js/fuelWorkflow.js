@@ -1,9 +1,10 @@
+import { TARGET_HOURS, LITRES_PER_HOUR, LITRES_PER_HOUR_AFTER_HOURS, DIESEL_RESERVE_LITRES } from './rules.js';
 // Pure calculations shared by the planner, workflow and profitability.
 export const FUEL_PURPOSES = ['Production', 'Trekking', 'Repairs', 'Maintenance', 'Burning debris', 'Vehicles / bikes', 'Generator'];
-export function fuelRequirement({ hours = 8, litresPerHour = 25, afterHoursRate = 20, reserve = 50, closing = 0 }) {
+export function fuelRequirement({ hours = TARGET_HOURS, litresPerHour = LITRES_PER_HOUR, afterHoursRate = LITRES_PER_HOUR_AFTER_HOURS, reserve = DIESEL_RESERVE_LITRES, closing = 0 }) {
   const n = [hours, litresPerHour, reserve, closing, afterHoursRate].map(Number);
   if (n.some(x => !Number.isFinite(x) || x < 0) || n[0] > 24) throw new Error('Enter valid hours, consumption, reserve and closing fuel.');
-  return Math.max(0, Math.round((Math.min(n[0],8) * n[1] + Math.max(0,n[0]-8)*n[4] + n[2] - n[3]) * 10) / 10);
+  return Math.max(0, Math.round((Math.min(n[0],TARGET_HOURS) * n[1] + Math.max(0,n[0]-TARGET_HOURS)*n[4] + n[2] - n[3]) * 10) / 10);
 }
 export function lineBalance(record, lineId) {
   const events = record.events || [];

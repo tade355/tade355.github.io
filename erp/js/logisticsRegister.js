@@ -2,7 +2,7 @@ import { isVehicleLogisticsCost } from './additionalOperatingCosts.js';
 // One profitability register, derived from the original costs. Payments never
 // create new cost rows. Matching is by project, incurred day and component.
 import { isLowbedCost } from './projectLogistics.js';
-import { dieselLogisticsCost } from './rules.js';
+import { dieselLogisticsCost, DASHBOARD_BASIS_FROM } from './rules.js';
 
 export const LOGISTICS_COMPONENTS = ['Diesel transport', 'Staff transport', 'Bike fuel', 'Vehicle repairs / servicing', 'Hotel / accommodation', 'Other logistics'];
 export const COST_TREATMENTS = ['Incurred', 'Additional', 'Linked', 'Settlement', 'Estimate'];
@@ -161,7 +161,7 @@ export function buildLogisticsRegister(ctx, project, from, to) {
   const ownership=new Map((ctx.inventory||[]).map(i=>[i.name,i.ownership]));
   const estimates=new Map();
   for(const d of ctx.distributions||ctx.dieselSiteDistributions||[]) {
-    if(d.project!==project||!inRange(d.date)||d.date<'2026-10-10'||(d.purpose||'Dozer')!=='Dozer'
+    if(d.project!==project||!inRange(d.date)||d.date<DASHBOARD_BASIS_FROM||(d.purpose||'Dozer')!=='Dozer'
       ||/maintenance diesel|not tank fuel/i.test(d.notes||'')||ownership.get(d.equipment)==='Partnership'||!(d.litres>0)) continue;
     estimates.set(d.date,(estimates.get(d.date)||0)+dieselLogisticsCost(d.litres,project,d.date));
   }

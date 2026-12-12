@@ -1,3 +1,4 @@
+import { DOZER_OVERTIME_RATE_DEFAULT } from './rules.js';
 // Shared internal entitlement policy. These figures never accrue to machine owners.
 export const RENTAL_DAY_HOURS = 8;
 export function officialDailyRental(dailyRate, hourlyRate = 0) {
@@ -14,7 +15,7 @@ export function businessDealEntitlement(equipment, hours, dailyRate, hourlyRate 
 }
 export function operatorExtraHourRate(ownership, equipment, dailyRate, hourlyRate = 0) {
   return ownership === 'Rented' ? businessDealDayRate(equipment, dailyRate, hourlyRate) / RENTAL_DAY_HOURS
-    : ownership === 'Company' || ownership === 'Partnership' ? 10000 : 0;
+    : ownership === 'Company' || ownership === 'Partnership' ? DOZER_OVERTIME_RATE_DEFAULT : 0;
 }
 export function ownedExtraHourRentalRate(dailyRate, hourlyRate = 0) {
   return officialDailyRental(dailyRate, hourlyRate) / 2 / RENTAL_DAY_HOURS;

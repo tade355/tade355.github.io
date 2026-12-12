@@ -2,6 +2,8 @@
 
 Run a new migration once in the Supabase SQL editor, in number order. `schema.sql` is the first full schema; the numbered files change it afterwards. The ERP keeps working if the newest migration has not been run yet (check the note against the file), but the feature it adds will be off.
 
+**Run order and re-run warnings: see `RUN_ORDER.md`.** The list below describes each file; do not rely on it for ordering, because numbered and dated files interleave and INDEX omits many of them.
+
 | File | What it does |
 |---|---|
 | `schema.sql` | Emagrims ERP — Supabase schema |

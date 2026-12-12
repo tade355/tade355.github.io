@@ -9,7 +9,7 @@ This repository is a static website (GitHub Pages) plus the Emagrims Ltd ERP in 
 | Live ERP | https://tade355.github.io/erp/ |
 | Repo | `tade355/tade355.github.io`, GitHub Pages is served from `master` (pushing to `master` deploys in about a minute) |
 | Working branch | `claude/emagrims-erp-build-v7cfod`; it is merged or pushed to `master` after every change |
-| Tests | `npm test` (`node --test erp/js/*.test.js`, about 220 tests, no dependencies); `node tools/smoke_test.cjs` opens every page offline at desktop and phone width |
+| Tests | `npm test` (`node --test erp/js/*.test.js`, about 580 tests, no dependencies); `node tools/smoke_test.cjs` opens every page offline at desktop and phone width |
 | Database | Supabase project URL and anon key are in `erp/js/supabaseClient.js`; row level security allows signed-in users only |
 | ERP login used for scripts | user `olumide` (email `olumide@emagrims-erp.app`), password from the `ERP_PW` environment variable |
 | Manual | `erp/MANUAL.md` |
@@ -30,7 +30,7 @@ Always verify after a push: wait for the deploy (`curl -s https://tade355.github
 - `ui.js` (`renderTable`, `statCard`, buttons), `utils.js` (`el()`, formatters, `ico()`), `icons.js` (line icons, no emojis), `css/style.css` (design system: filter bars, `.stat-*` cards, `.dd-*` dashboard classes, `.table-wrap`).
 - `rules.js` holds every number the business counts by (basis date, 25 L per hour, 250 L target, expected output, overtime, Sunday rates and bonus tiers, alert limits). Change a rule there, not in the module that uses it.
 - Both dashboards read the same builder: `reportContext.js: dailyDashboardFor(project, date)` feeds the Daily Operations Dashboard, the downloadable HTML and the main Dashboard's alert centre; `attention.js` is the shared list of what needs attention (requests waiting, duplicates, vouchers, old stock count, missing reports, backup).
-- `store.js` loads every table in pages of 1,000 (`storeHelpers.js`), saves a record with its line items through the database function `save_record_with_items` (migration 0041; falls back to the old two-step save until it is run) and refuses an update when the row changed after it was loaded (`updated_at`).
+- `store.js` loads every table in pages of 1,000 (`storeHelpers.js`), saves a record with its line items through the database function `save_record_with_items` (migrations 0041 and 0042; there is NO fallback: `store.js` throws "migration 0042 is required" and saves are blocked until 0042 is run) and refuses an update when the row changed after it was loaded (`updated_at`).
 - `whatsappParse.js` + `views/pasteEntry.js` (Paste Entry page): paste a WhatsApp message, preview rows, confirm to save. `personHistory.js` is the HR > Person History tab. `auditLog.js` reads the audit trail shown in Backup & Data.
 - Libraries are served from `erp/vendor/` (no CDN). Rebuild steps are in `erp/vendor/README.md`.
 - Logic that needs tests is kept pure (no store or DOM imports; a `ctx` object is passed in): `rules.js`, `attention.js`, `requestDuplicates.js`, `whatsappParse.js`, `personHistory.js`, `auditLog.js`, `storeHelpers.js`, `dailyDashboardData.js`, `dashboardBasis.js`, `opEconomics.js`, `agoPlanData.js`, `importPlan.js`, `dieselSupply.js`, `askErp.js` and `askErpFacts.js`, `rexInvoice.js`, `workOrderParse.js`, `searchCatalogue.js`. `reportContext.js` builds the `ctx` from the live store.
@@ -55,8 +55,11 @@ Dashboard basis starts **10 Oct 2026** (`DASHBOARD_BASIS_FROM`). Dates before it
 - A closing reported by the site (`operations.closing_diesel`) is the physical tank level. The dashboard flags a difference ("Closing restated") and builds the next fueling request from the reported closing.
 - Fueling request for tomorrow: 250 L target (8 hrs x 25 L + 50 L reserve) less closing, for the dozers working tomorrow, less diesel on ground.
 - Diesel on ground = latest stock count + diesel collected since (excluding collections whose notes say sold) - diesel distributed since.
-- Diesel moved from one machine to another (drilled out of one tank into another): book it in `diesel_site_distributions` as a positive row for the receiving machine and a negative row (litres below zero) for the donor, both with a note. The site total then shows only what came from site stock.
-- Station collections: a collection whose notes start "Sold to the CEO" is not site diesel. When part of a collection is sold, split it into two rows (supplied and sold).
+- Diesel moved from one machine to another (drilled out of one tank into another): book it with `purpose` = `Tank Transfer` (or `Tank Drill`) and a `recipient` (`fuelLedger.js`); `siteFuelIssues` leaves these out so the site total shows only what came from site stock. Older data uses a positive row for the receiver and a negative row (litres below zero) for the donor; both still work. Tank loss, `[MAINTENANCE FUEL]` and drilled recovery returned to site stock are also handled in `fuelLedger.js`.
+- Site issues: a confirmed row in `diesel_site_distributions` overrides the manager's reported supply; an unconfirmed report counts provisionally (`pendingSiteFuelIssues`); a guarded report (`dieselSafeguardVersion` 1) is kept out of stock. Multi-activity reports tier fuel across activities in the same report and across earlier reports that day.
+- Diesel rates: the 25 L and 20 L per hour live in `rules.js`; `constants.js` (`DEFAULT_DIESEL_RATES`), `fuelWorkflow.js` and `dozerRentalPolicy.js` now read them from there and `rules.test.js` fails if a copy drifts. Do not type 25, 20 or 10,000 into another file.
+- Known open point (12 Dec 2026): for non-REX projects the chain starts at the dashboard's "Cumulative since" date (`dailyDashboardData.js:65`), not always at 10 Oct 2026. Waiting on the owner to decide which is right.
+- Station collections: a collection whose notes say "sold to" (matched anywhere in the note, `isSoldOn` in `dieselSupply.js`) is not site diesel; the usual wording is "Sold to the CEO". When part of a collection is sold, split it into two rows (supplied and sold).
 - Station price history is in `rateHistory.js`; the Midejab station is `Midejab Ltd`.
 - Station ledger and tracker: collections minus payments; the Excel tracker must agree with the ERP station balance.
 
@@ -93,11 +96,11 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
-- 2026-12-12 (Claude): joined after about two months of Codex work. Added this section; reviewed `master` (see the owner's chat for findings). Waiting on the owner: whether migrations 0041 to 0084 have all been run in Supabase, and the open October decisions (duplicate oil requests FR-78 and FR-112, Gladness's 19 Oct oil request). Next agent: confirm which migrations are live before relying on audit_log, the approval guard or `save_record_with_items`.
+- 2026-12-12 (Claude): joined after about two months of Codex work. Added this section; reviewed `master` (see the owner's chat for findings). Changed: one source for diesel and overtime rates, removed the two unused dashboard files (`views/dashboard.js`, `views/dashboardFleet.js`; the live Dashboard is `dashboardFleet2.js`), added `erp/supabase/RUN_ORDER.md`, corrected this file. Waiting on the owner: which migrations 0041 to 0084 and the dated files are live (fill in the table at the bottom of RUN_ORDER.md), the diesel chain start-date decision above, and the open October decisions (duplicate oil requests FR-78 and FR-112, Gladness's 19 Oct oil request). Next agent: confirm which migrations are live before relying on audit_log, the approval guard or `save_record_with_items`; the review found privacy gaps that depend on them (payroll run headers readable by Staff, `remote_sync_queue` open to all signed-in users, `fuel_workflows` data readable by any employee on the project, anon can call `next_record_id`) and no tests for `computeProjectStats` in `views/profitability.js`.
 
 ## Migrations
 
-SQL files in `erp/supabase/` (index in `INDEX.md`) are run by hand in the Supabase SQL editor. Shipping a migration file is not running it: after adding one, tell the owner to run it, and write the app code so it still works until then. `0041_data_safety.sql` (atomic save, audit log, approval guard, owner flag) is waiting to be run unless the owner says otherwise.
+SQL files in `erp/supabase/` (what each does: `INDEX.md`; the order to run them and the ones that must never be re-run: `RUN_ORDER.md`) are run by hand in the Supabase SQL editor. Shipping a migration file is not running it: after adding one, tell the owner to run it, and write the app code so it still works until then. Numbered and dated files interleave, so never sort alphabetically. Which ones are live is unknown until the owner fills in the table in `RUN_ORDER.md`.
 
 ## Daily runbook
 

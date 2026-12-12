@@ -32,3 +32,14 @@ test('the Sunday bonus policy follows the tier table', () => {
   assert.equal(sundayBonusFor(3, 2), 0);
   assert.equal(sundayBonusFor(0, 5), 0);
 });
+
+test('every copy of the diesel and overtime numbers follows rules.js', async () => {
+  const { DEFAULT_DIESEL_RATES, dieselUsedFor } = await import('./constants.js');
+  const { fuelRequirement } = await import('./fuelWorkflow.js');
+  const { operatorExtraHourRate } = await import('./dozerRentalPolicy.js');
+  assert.deepEqual(DEFAULT_DIESEL_RATES, { first8h: R.LITRES_PER_HOUR, after8h: R.LITRES_PER_HOUR_AFTER_HOURS, trekking: R.LITRES_PER_HOUR_AFTER_HOURS });
+  assert.equal(dieselUsedFor(null, 'Dozing', 10), 8 * R.LITRES_PER_HOUR + 2 * R.LITRES_PER_HOUR_AFTER_HOURS);
+  assert.equal(fuelRequirement({}), R.DIESEL_FILL_LITRES); // default 8 hrs, no closing
+  assert.equal(operatorExtraHourRate('Company', 'D8K', 0), R.DOZER_OVERTIME_RATE_DEFAULT);
+  assert.equal(operatorExtraHourRate('Partnership', 'D8K', 0), R.DOZER_OVERTIME_RATE_DEFAULT);
+});
