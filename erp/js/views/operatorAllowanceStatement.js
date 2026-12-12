@@ -1,3 +1,4 @@
+import { renderTable } from '../ui.js';
 import { operatorClaimPayments, isClaimLinkedExpense } from '../allowanceClaims.js';
 import { allowanceOpening } from '../allowanceOpening.js';
 import { addDays } from '../dateUtils.js';
@@ -105,46 +106,23 @@ export function buildOperatorAllowanceStatement(employeeId, from, to) {
   };
 }
 
-function appendCell(row, value, tag) {
-  row.appendChild(el(tag || 'td', {}, value));
-}
-
 function previewStatement(container, statement) {
-  const hasAdjustments = statement.rows.some(row => row.adjustment !== 0);
-  container.innerHTML = '';
-  container.appendChild(el('h4', {}, statement.name + ' — ' + formatDate(statement.from) + ' to ' + formatDate(statement.to)));
-  container.appendChild(el('p', { class: 'section-subtitle' },
-    'Opening ' + formatCurrency(statement.opening) + ' + earned ' + formatCurrency(statement.earned)
-    + (hasAdjustments ? ' + adjustments ' + formatCurrency(statement.adjustments) : '') + ' − paid ' + formatCurrency(statement.paid)
-    + ' = closing ' + formatCurrency(statement.closing)));
-  const table = el('table', { class: 'data-table' });
-  const head = el('thead');
-  const header = el('tr');
-  ['Date', 'Hours', 'Allowance earned', 'Payment made', ...(hasAdjustments ? ['Adjustment'] : []), 'Running balance', 'Details']
-    .forEach((label) => appendCell(header, label, 'th'));
-  head.appendChild(header);
-  table.appendChild(head);
-  const body = el('tbody');
-  const openingRow = el('tr');
-  appendCell(openingRow, 'Balance B/F');
-  appendCell(openingRow, '—');
-  appendCell(openingRow, '—');
-  appendCell(openingRow, '—');
-  if (hasAdjustments) appendCell(openingRow, '—');
-  appendCell(openingRow, formatCurrency(statement.opening));
-  appendCell(openingRow, 'Before selected period');
-  body.appendChild(openingRow);
-  statement.rows.forEach((item) => {
-    const row = el('tr');
-    [formatDate(item.date), item.hours ? String(Math.round(item.hours * 100) / 100) : '—',
-      item.earned ? formatCurrency(item.earned) : '—',
-      item.paid ? formatCurrency(item.paid) : '—',
-      ...(hasAdjustments ? [item.adjustment ? formatCurrency(item.adjustment) : '—'] : []),
-      formatCurrency(item.balance), item.notes.join('; ')].forEach((value) => appendCell(row, value));
-    body.appendChild(row);
-  });
-  table.appendChild(body);
-  container.appendChild(el('div', { class: 'table-wrap' }, table));
+  const hasAdjustments=statement.rows.some(row=>row.adjustment!==0);
+  container.replaceChildren();
+  container.append(el('h4',{class:'allowance-statement-title'},statement.name+' — '+formatDate(statement.from)+' to '+formatDate(statement.to)));
+  const metrics=[['Opening balance',statement.opening],['Earned in period',statement.earned],['Paid in period',statement.paid],...(hasAdjustments?[['Adjustments',statement.adjustments]]:[]),['Closing balance',statement.closing]];
+  container.append(el('div',{class:'allowance-summary'},metrics.map(([label,value])=>el('div',{class:'allowance-summary-item'},[el('span',{},label),el('strong',{},formatCurrency(value))]))));
+  container.append(el('p',{class:'section-subtitle'},'Balance = opening + earnings'+(hasAdjustments?' + adjustments':'')+' − recorded payments.'));
+  const table=el('div');container.append(table);
+  renderTable(table,{tableClass:'allowance-statement-table',compactColumns:null,mobileColumns:['date','earned','paid','balance'],columns:[
+    {key:'date',label:'Date',render:r=>r.opening?'Balance B/F':formatDate(r.date)},
+    {key:'hours',label:'Hours',numeric:true,render:r=>r.hours?String(Math.round(r.hours*100)/100):'—'},
+    {key:'earned',label:'Allowance earned',render:r=>r.earned?formatCurrency(r.earned):'—'},
+    {key:'paid',label:'Payment made',render:r=>r.paid?formatCurrency(r.paid):'—'},
+    ...(hasAdjustments?[{key:'adjustment',label:'Adjustment',render:r=>r.adjustment?formatCurrency(r.adjustment):'—'}]:[]),
+    {key:'balance',label:'Running balance',render:r=>formatCurrency(r.balance)},
+    {key:'notes',label:'Details',wrap:true,render:r=>r.notes.join('; ')}
+  ],rows:[{opening:true,hours:0,earned:0,paid:0,adjustment:0,balance:statement.opening,notes:['Before selected period']},...statement.rows]});
 }
 
 function statementHtml(statement) {
@@ -173,7 +151,7 @@ function statementHtml(statement) {
 }
 
 export function renderOperatorAllowanceStatements(container) {
-  const card = el('div', { class: 'dd-tool dd-static' });
+  const card = el('div', { class: 'dd-tool dd-static allowance-statements' });
   card.appendChild(el('h3', { class: 'subsection-title' }, 'Period allowance statement'));
   card.appendChild(el('p', { class: 'section-subtitle' },
     'Select an operator and period to see the opening balance, dated earnings, Accounts payments and running balance. Trekking and maintenance hours do not earn allowance. Print and choose Save as PDF.'));
@@ -186,10 +164,11 @@ export function renderOperatorAllowanceStatements(container) {
   from.value = today.slice(0, 7) + '-01';
   to.value = today;
   const printButton = el('button', { type: 'button', class: 'btn btn-primary' }, 'Print / Save PDF');
-  const status = el('p', { class: 'section-subtitle' }, '');
-  const preview = el('div');
-  const controls = el('div', { class: 'imp-row' });
-  [selector, from, to, printButton].forEach((item) => controls.appendChild(item));
+  const status = el('p', { class: 'section-subtitle',role:'status' }, '');
+  const preview = el('div',{class:'allowance-preview'});
+  const controls = el('div', { class: 'allowance-filter-grid' });
+  const field=(label,input)=>el('label',{class:'field'},[el('span',{class:'field-label'},label),input]);
+  controls.append(field('Operator',selector),field('From',from),field('To',to),printButton);
   card.appendChild(controls);
   card.appendChild(status);
   card.appendChild(preview);
@@ -206,10 +185,12 @@ export function renderOperatorAllowanceStatements(container) {
       preview.innerHTML = '';
       if (statements.length === 1) previewStatement(preview, statements[0]);
       else {
-        const list = el('ul');
-        statements.forEach((item) => list.appendChild(el('li', {},
-          item.name + ': ' + formatCurrency(item.opening) + ' opening → ' + formatCurrency(item.closing) + ' closing')));
-        preview.appendChild(list);
+        renderTable(preview,{tableClass:'allowance-operators-table',compactColumns:null,mobileColumns:['name','earned','paid','closing','actions'],columns:[
+          {key:'name',label:'Operator',wrap:true},{key:'opening',label:'Opening balance',numeric:true,render:r=>formatCurrency(r.opening)},
+          {key:'earned',label:'Earned',render:r=>formatCurrency(r.earned)},{key:'paid',label:'Paid',render:r=>formatCurrency(r.paid)},
+          {key:'closing',label:'Closing balance',numeric:true,render:r=>formatCurrency(r.closing)},
+          {key:'actions',label:'',render:r=>el('button',{type:'button',class:'btn btn-ghost','aria-label':'View statement for '+r.name,onClick:()=>{selector.value=r.employeeId;refresh();}},'View statement')}
+        ],rows:statements,emptyText:'No operators with allowance records in this data.'});
       }
       printButton.disabled = !statements.length;
     } catch (error) {

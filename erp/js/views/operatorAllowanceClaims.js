@@ -9,7 +9,7 @@ import { allowanceClaimBlock, allowanceClaimStatus, allowanceLedgerRows } from '
 const cardStyle='padding:20px;margin:16px 0;border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere';
 async function rpc(name,args){try{return await supabase.rpc(name,args);}catch(error){return {data:null,error};}}
 export async function renderMyAllowanceCycles(container,employee,{requestFor=false}={}) {
-  const host=el('section',{'aria-label':requestFor?'Operator allowance request':'My operator allowance'});container.appendChild(host);
+  const host=el('section',{class:'allowance-cycles','aria-label':requestFor?'Operator allowance request':'My operator allowance'});container.appendChild(host);
   let current=null,sequence=0,token=crypto.randomUUID();
   let beneficiary=null;
   async function load(end=null,notice='') {
@@ -32,7 +32,7 @@ export async function renderMyAllowanceCycles(container,employee,{requestFor=fal
     endInput.addEventListener('change',()=>load(endInput.value));
     host.appendChild(el('div',{class:'filter-bar'},[el('label',{class:'field'},[el('span',{},'Earnings through (completed day)'),endInput]),refresh]));
     host.appendChild(el('p',{},'Current cycle starts '+formatDate(state.cycleStart)+'. Payments are updated through today.'));
-    host.appendChild(el('div',{class:'stats-grid'},[
+    host.appendChild(el('div',{class:'stats-grid allowance-cycle-summary'},[
       statCard({label:'Earlier claims unpaid · B/F',value:formatCurrency(state.broughtForward)}),
       statCard({label:'Earned this cycle',value:formatCurrency(state.cycleEarned)}),
       statCard({label:'Payments this cycle',value:formatCurrency(state.cyclePaid)}),
@@ -44,11 +44,11 @@ export async function renderMyAllowanceCycles(container,employee,{requestFor=fal
     const request=el('button',{type:'button',class:'btn btn-primary'},'Request outstanding allowance');request.disabled=!!block;
     const preview=el('div');
     request.style.opacity=block?'0.55':'1';
-    host.appendChild(el('div',{class:'card',style:cardStyle},[el('h3',{},state.cycleStart>state.through?'Next allowance cycle':'Request '+formatCurrency(state.claimable)),
+    host.appendChild(el('div',{class:'card allowance-request-card'},[el('h3',{},state.cycleStart>state.through?'Next allowance cycle':'Request '+formatCurrency(state.claimable)),
       el('p',{},state.cycleStart>state.through?'Starts '+formatDate(state.cycleStart):formatDate(state.cycleStart)+' – '+formatDate(state.through)),block?el('p',{role:'status'},block):null,request,preview]));
     request.addEventListener('click',()=>{
       request.disabled=true;
-      const form=el('form',{style:'display:grid;gap:12px;max-width:540px;margin-top:16px'});
+      const form=el('form',{class:'allowance-beneficiary-form'});
       const name=el('input',{required:true,minlength:3,maxlength:120,value:beneficiary?.name||employee.name||'',autocomplete:'name'});
       const account=el('input',{required:true,pattern:'[0-9]{10}',inputmode:'numeric',maxlength:10,value:beneficiary?.number||'',autocomplete:'off'});
       const bank=el('input',{required:true,minlength:2,maxlength:120,value:beneficiary?.bank||'',autocomplete:'off'});
@@ -75,14 +75,14 @@ export async function renderMyAllowanceCycles(container,employee,{requestFor=fal
     });
     }else{host.appendChild(el('p',{class:'section-subtitle'},'View only. Your supervisor, HR, Olumide or Gladness can submit an allowance request for you.'));}
     const claims=el('div');host.append(el('h3',{},requestFor?'Requests for '+employee.name:'Allowance requests for me'),claims);
-    renderTable(claims,{columns:[{key:'requestId',label:'Request'},{key:'from',label:'From',render:r=>formatDate(r.from)},
+    renderTable(claims,{tableClass:'allowance-claims-table',mobileColumns:['requestId','amount','paid','status'],columns:[{key:'requestId',label:'Request'},{key:'from',label:'From',render:r=>formatDate(r.from)},
       {key:'to',label:'Through',render:r=>formatDate(r.to)},{key:'amount',label:'Requested',render:r=>formatCurrency(r.amount)},
       {key:'paid',label:'Paid',render:r=>formatCurrency(r.paid)},{key:'status',label:'Status',wrap:true,render:allowanceClaimStatus}],
       rows:state.claims,emptyText:'No allowance claims have been submitted.'});
     const ledger=el('div');const rows=allowanceLedgerRows(state.rows);
     const print=el('button',{type:'button',class:'btn btn-ghost',onClick:()=>printAllowance(employee.name,rows,state)},'Print / Save PDF');
-    host.appendChild(el('details',{},[el('summary',{},'Allowance statement and payments'),print,ledger]));
-    renderTable(ledger,{columns:[{key:'date',label:'Date',render:r=>formatDate(r.date)},{key:'kind',label:'Entry',wrap:true},
+    host.appendChild(el('details',{class:'allowance-ledger-panel'},[el('summary',{},'Allowance statement and payments'),print,ledger]));
+    renderTable(ledger,{tableClass:'allowance-ledger-table',mobileColumns:['date','earned','paid','balance'],columns:[{key:'date',label:'Date',render:r=>formatDate(r.date)},{key:'kind',label:'Entry',wrap:true},
       {key:'opening',label:'Opening B/F',render:r=>Number(r.opening)?formatCurrency(r.opening):'—'},
       {key:'earned',label:'Earned',render:r=>formatCurrency(r.earned)},{key:'paid',label:'Paid',render:r=>formatCurrency(r.paid)},
       {key:'balance',label:'Running balance',render:r=>formatCurrency(r.balance)}],rows});
@@ -128,6 +128,7 @@ export async function renderAllowanceClaimReview(container){
 
 
 export async function renderOperatorAllowanceRequests(container){
+  const page=el('section',{class:'allowance-requests-page'});container.replaceChildren(page);container=page;
   container.replaceChildren(sectionHeader('Operator Allowances','Review an operator’s balance and submit the unrequested allowance. Earlier unpaid claims remain B/F.'));
   if(!canRequestOperatorAllowance(getCurrentUser())){container.appendChild(el('p',{role:'alert'},'Only supervisors, HR, Olumide and the designated Gladness account can request operator allowances.'));return;}
   const status=el('p',{role:'status'},'Loading operators…');container.appendChild(status);

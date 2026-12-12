@@ -18,7 +18,7 @@ export function renderOperatorReview(container){
   for(const name of ['Allowances','Work records']){const b=el('button',{type:'button',class:'tab-btn',onClick:()=>show(name)},name);buttons.set(name,b);tabs.append(b);}
   function show(name){
     for(const [label,b]of buttons)b.classList.toggle('active',name===label);
-    body.replaceChildren();
+    body.replaceChildren();body.classList.remove('operator-work-records');
     if(name==='Allowances')renderOperatorAllowanceStatements(body);else workRecords(body);
   }
   show(new URLSearchParams(location.hash.split('?')[1]||'').get('tab')==='Work records'?'Work records':'Allowances');
@@ -29,14 +29,18 @@ function workRecords(body){
   const operator=el('select',{'aria-label':'Work-record operator'},[el('option',{value:''},'All operators'),...ids.map(id=>el('option',{value:id},store.find('employees',id)?.name||id))]);
   const from=el('input',{type:'date',value:today.slice(0,7)+'-01','aria-label':'Work records from'}),to=el('input',{type:'date',value:today,'aria-label':'Work records to'});
   const field=(title,input)=>el('label',{class:'field'},[el('span',{class:'field-label'},title),input]);
-  const status=el('p',{role:'status'}),table=el('div');
+  body.classList.add('operator-work-records');
+  const summary=el('div',{class:'allowance-summary work-record-summary'});
+  const status=el('p',{role:'status',class:'section-subtitle'}),table=el('div');
   body.append(el('div',{class:'filter-bar operator-review-filters'},[field('Operator',operator),field('From',from),field('To',to)]),
-    el('p',{class:'section-subtitle'},'These are saved daily work reports. Recorded hours are shown as submitted; the allowance eligibility column identifies excluded work. Use the allowance statement for payable earnings and balances.'),status,table);
+    el('p',{class:'section-subtitle'},'These are saved daily work reports. Recorded hours are shown as submitted; the allowance eligibility column identifies excluded work. Use the allowance statement for payable earnings and balances.'),summary,status,table);
   function refresh(){
-    if(!from.value||!to.value||from.value>to.value){status.textContent='Choose a valid From and To date.';table.replaceChildren();return;}
+    if(!from.value||!to.value||from.value>to.value){status.textContent='Choose a valid From and To date.';table.replaceChildren();summary.replaceChildren();return;}
     const rows=operations.filter(r=>(!operator.value||r.operatorId===operator.value)&&r.date>=from.value&&r.date<=to.value).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(a.id).localeCompare(String(b.id)));
+    const recordedHours=rows.reduce((sum,r)=>sum+(Number(r.hoursWorked)||0),0);
+    summary.replaceChildren(...[['Saved reports',rows.length],['Recorded hours',Math.round(recordedHours*100)/100+' hrs'],['Reports with excluded work',rows.filter(r=>!isOperatorAllowanceWork(r)).length]].map(([label,value])=>el('div',{class:'allowance-summary-item'},[el('span',{},label),el('strong',{},String(value))])));
     status.textContent=rows.length+' saved work report(s).';
-    renderTable(table,{columns:[{key:'date',label:'Date',render:r=>formatDate(r.date)},{key:'operatorId',label:'Operator',render:r=>store.find('employees',r.operatorId)?.name||r.operatorId||'Not recorded'},
+    renderTable(table,{tableClass:'operator-work-table',mobileColumns:['date','operatorId','equipment','hoursWorked','allowance'],compactColumns:['date','operatorId','equipment','operationType','hoursWorked','allowance'],columns:[{key:'date',label:'Date',render:r=>formatDate(r.date)},{key:'operatorId',label:'Operator',render:r=>store.find('employees',r.operatorId)?.name||r.operatorId||'Not recorded'},
       {key:'equipment',label:'Dozer'},{key:'siteName',label:'Project',wrap:true},{key:'operationType',label:'Operation',wrap:true},{key:'hoursWorked',label:'Reported hours'},
       {key:'allowance',label:'Work eligible for allowance',render:r=>isOperatorAllowanceWork(r)?'Eligible work — see statement':'Excluded work'},
       {key:'quantity',label:'Result',render:r=>isCorrectionOperationType(r.operationType)?'No new area':r.quantity},{key:'notes',label:'Remarks',wrap:true}],rows,emptyText:'No saved work reports match these filters.'});

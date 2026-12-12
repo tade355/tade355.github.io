@@ -11,6 +11,7 @@ const number = value => Number(value || 0).toLocaleString(undefined, { maximumFr
 // Every displayed field comes from the server's explicit personal projection.
 // Never substitute a full store collection if this call fails.
 export async function renderOperatorDashboard(container, { issuesOnly = false } = {}) {
+  const page=el('section',{class:'operator-personal-records'});container.replaceChildren(page);container=page;
   container.replaceChildren(sectionHeader(issuesOnly ? 'My Dozer Issues' : 'My Work & Dozer', 'Your assigned machine and your own reported work.'));
   const body = el('div', { role: 'status' }, 'Loading your records…');
   container.appendChild(body);
@@ -48,7 +49,7 @@ export async function renderOperatorDashboard(container, { issuesOnly = false } 
         summary.replaceChildren(statCard({ label: 'My reported hours', value: `${number(period.hours)} hrs` }),
           statCard({ label: 'Days reported', value: String(period.days) }),
           ...period.stages.map(stage => statCard({ label: stage.name, value: `${number(stage.quantity)} ${stage.unit}` })));
-        renderTable(reports, { columns: [
+        renderTable(reports, { tableClass:'operator-personal-work-table',mobileColumns:['date','milestone','hours','quantity'],columns: [
           { key: 'date', label: 'Date', render: row => formatDate(row.date) },
           { key: 'milestone', label: 'Milestone' },
           { key: 'hours', label: 'My hours', render: row => number(row.hours) },

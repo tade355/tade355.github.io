@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-12 (Codex): compact allowance review, request cycles and personal work pages; aligned filters, earnings/payment/balance summaries and responsive record tables. Preserved allowance calculations, personal server projection, claims reservation and permission checks.
+  Waiting on the owner: nothing; no SQL or financial record changes.
+  Next agent: run tools/allowance_records_layout_smoke.cjs for dated amounts, excluded work, invalid ranges, duplicate-cycle blocking, view-only operators and phone/desktop light/dark layout.
+
 - 2026-12-12 (Codex): compact Fund Request form, numbered sections, aligned allocations/items and sticky live total; maintenance cases distinguish original fault, latest response and folded response/history controls. Job and repair forms adapt to phone/desktop. Existing calculation, save and access rules retained.
   Waiting on the owner: nothing; no SQL or financial record changes.
   Next agent: run tools/workflow_layout_smoke.cjs for responsive light/dark forms, request totals, fault visibility, resolution guard and original optimistic-lock RPC.
