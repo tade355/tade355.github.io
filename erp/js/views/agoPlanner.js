@@ -70,7 +70,7 @@ export function renderAgoPlanner(container, options={}) {
   // ----------------------------------------------------------------- dozers
   const tableBody = el('tbody');
   const totalRow = el('tfoot');
-  container.appendChild(el('div', { class: 'table-wrap' }, [el('table', { class: 'data-table' }, [
+  container.appendChild(el('div', { class: 'table-wrap' }, [el('table', { class: 'data-table compact-record-table table-responsive-list diesel-planner-table' }, [
     el('thead', {}, [el('tr', {}, ['Include', 'Dozer / status', 'Distributed on closing day (L)', 'Closing diesel (L)', 'Target hours', 'Balance needed (L)'].map((h, i) => el('th', { class: i > 1 ? 'dd-num' : undefined }, h)))]),
     tableBody, totalRow,
   ])]));
@@ -84,7 +84,7 @@ export function renderAgoPlanner(container, options={}) {
   const onGround = el('input', { type: 'number', min: '0', step: '1', class: 'dd-small-input' });
   const onGroundNote = el('span', { class: 'dd-muted' }, '');
   const pmsLitres = el('input', { type: 'number', min: '0', step: '1', class: 'dd-small-input', value: '0' });
-  const summary = el('div', { class: 'stats-grid' });
+  const summary = el('div', { class: 'stats-grid compact-record-stats' });
   container.appendChild(el('div', { class: 'dd-tool dd-static' }, [
     el('h3', { class: 'dd-static-title' }, 'Supply needed'),
     el('div', { class: 'dd-kv' }, [
@@ -171,6 +171,7 @@ export function renderAgoPlanner(container, options={}) {
       needInput.addEventListener('change', () => update());
       needAuto.addEventListener('click', () => { ref.needOverride = null; status.textContent = `Calculated balance restored for ${d.name}.`; update(); });
       box.addEventListener('change', update); closing.addEventListener('input', update);
+      ['Include','Dozer / status','Distributed (L)','Closing diesel (L)','Target hours','Balance needed (L)'].forEach((label,i)=>tr.children[i].setAttribute('data-label',label));
       tableBody.appendChild(tr);
       return ref;
     });
@@ -222,6 +223,7 @@ export function renderAgoPlanner(container, options={}) {
     });
     totalRow.innerHTML = '';
     totalRow.appendChild(el('tr', {}, [el('td'), el('td', {}, el('strong', {}, 'Total')), el('td', { class: 'dd-num' }, el('strong', {}, L(plan.totalDistributed))), el('td', { class: 'dd-num' }, el('strong', {}, L(plan.totalClosing))), el('td'), el('td', { class: 'dd-num' }, el('strong', {}, L(plan.totalNeed)))]));
+    ['','','Distributed (L)','Closing diesel (L)','','Balance needed (L)'].forEach((label,i)=>totalRow.querySelector('tr').children[i].setAttribute('data-label',label));
     summary.innerHTML = '';
     [
       statCard({ icon: 'fuelCan', label: 'Total for selected dozers', value: `${L(plan.totalNeed)} L`, hint: `${plan.activeCount} dozer(s) to ${L(plan.target)} L` }),

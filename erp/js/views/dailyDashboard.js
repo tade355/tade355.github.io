@@ -29,8 +29,8 @@ const tone = (n) => (n >= 0 ? 'text-good' : 'text-critical');
 
 // A small table builder with click-to-sort headers (numeric columns sort by
 // `sortValue`, text columns alphabetically) and an optional row highlight.
-function sortableTable(columns, rows, { rowClass, footer } = {}) {
-  const table = el('table', { class: 'data-table dd-table' });
+function sortableTable(columns, rows, { rowClass, footer, compact = false } = {}) {
+  const table = el('table', { class: 'data-table dd-table' + (compact ? ' compact-record-table table-responsive-list' : '') });
   const tbody = el('tbody');
   let sortKey = null;
   let asc = true;
@@ -65,7 +65,7 @@ function sortableTable(columns, rows, { rowClass, footer } = {}) {
     }
     list.forEach((r) => {
       tbody.appendChild(el('tr', { class: rowClass ? rowClass(r) : undefined }, columns.map((c) => {
-        const td = el('td', { class: c.num ? 'dd-num' : undefined });
+        const td = el('td', { class: c.num ? 'dd-num table-cell-metric' : undefined, 'data-label': c.label });
         const content = c.render(r);
         if (content instanceof Node) td.appendChild(content); else td.textContent = content ?? '—';
         return td;
@@ -256,7 +256,7 @@ function operationsSection(d) {
     { label: 'Expected Ha', num: true, render: (r) => (r.reported ? num(r.expected, 2) : '—'), sortValue: (r) => r.expected },
     { label: '% of Expected', num: true, render: (r) => pctText(r.pctExpected), sortValue: (r) => r.pctExpected ?? -1 },
     { label: 'Cumulative Ha', num: true, render: (r) => num(r.cumulativeHa), sortValue: (r) => r.cumulativeHa },
-  ], o.rows, { rowClass: (r) => (!r.reported ? 'dd-missing' : (r.pctExpected !== null && r.pctExpected < 71.9 ? 'row-warning' : undefined)) });
+  ], o.rows, { compact: true, rowClass: (r) => (!r.reported ? 'dd-missing' : (r.pctExpected !== null && r.pctExpected < 71.9 ? 'row-warning' : undefined)) });
   return section('operations', 1, 'Operation Reports — Hours Worked & Hectares Cleared', [
     el('p', { class: 'section-subtitle' }, `Expected: ${EXPECTED_HA_PER_8HRS} ha per 8 hrs. Cumulative Ha = each dozer's total since ${formatDate(d.since)}, including transferred, demobilised and archived machines. The reporting count uses the roster for the viewed day.`),
     tiles, table,
@@ -293,7 +293,7 @@ function dieselSection(d) {
     { label: 'Closing (L)', num: true, render: (r) => lit(r.reportedClosing ?? r.closing), sortValue: (r) => r.reportedClosing ?? r.closing },
     { label: 'Efficiency (L/ha)', num: true, render: (r) => num(r.efficiency), sortValue: (r) => r.efficiency ?? -1 },
     { label: 'Status', render: (r) => statusPill(r.status === 'Closing restated' ? `Closing restated (reported ${num(r.reportedClosing, 0)}L)` : r.status), text: (r) => r.status },
-  ], x.rows, { rowClass: (r) => (r.status === 'Closing restated' ? 'row-warning' : undefined) });
+  ], x.rows, { compact: true, rowClass: (r) => (r.status === 'Closing restated' ? 'row-warning' : undefined) });
 
   return section('diesel', 2, 'Diesel Management', [
     tiles,
@@ -310,7 +310,7 @@ function dieselSection(d) {
       { label: 'L per hour', num: true, render: (r) => num(r.litresPerHour), sortValue: (r) => r.litresPerHour ?? -1 },
       { label: 'L per hectare', num: true, render: (r) => num(r.litresPerHa, 0), sortValue: (r) => r.litresPerHa ?? -1 },
       { label: '% of norm', num: true, render: (r) => pctText(r.vsNorm), sortValue: (r) => r.vsNorm ?? -1 },
-    ], x.efficiency, { rowClass: (r) => (r.high ? 'row-warning' : undefined) }),
+    ], x.efficiency, { compact: true, rowClass: (r) => (r.high ? 'row-warning' : undefined) }),
     el('h4', { class: 'subsection-title' }, 'Diesel Balance at Stations'),
     el('p', { class: 'section-subtitle' }, `Owed to stations (fuel credit) — ${money(x.stationBalance)}`),
   ]);

@@ -3,6 +3,12 @@ export function prioritizeTableColumns(columns, keys = []) {
     ...columns.filter(column => !keys.includes(column.key))];
 }
 
+// Presentation only: CSV exports continue to use the original complete columns.
+export function compactColumnPlan(columns, keys) {
+  const selected = new Set(keys);
+  return { visible: [...selected].map(key => columns.find(c => c.key === key)).filter(Boolean), details: columns.filter(c => !selected.has(c.key)) };
+}
+
 export function isMetricColumn(column) {
   return /amount|total|balance|outstanding|cost|price|rate|hours|litres|quantity|principal|repaid|earned|paid|fuelused|closingdiesel/i.test(column.key || '')
     && !/date|at$|status|name|note|method|basis|type/i.test(column.key || '');

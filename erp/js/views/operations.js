@@ -656,7 +656,7 @@ export function renderOperations(container) {
   const field = (label, input) => el('label', { class: 'field' }, [el('span', { class: 'field-label' }, label), input]);
   container.appendChild(el('div', { class: 'filter-bar' }, [field('Project', projectFilter), field('Milestone', milestoneFilter), field('From', fromDate), field('To', toDate)]));
   [projectFilter, milestoneFilter, fromDate, toDate].forEach((input) => input.addEventListener('change', refresh));
-  const summaryGrid = el('div', { class: 'stats-grid' });
+  const summaryGrid = el('div', { class: 'stats-grid compact-record-stats' });
   container.appendChild(summaryGrid);
 
   const milestoneSummary = el('div');
@@ -732,6 +732,7 @@ export function renderOperations(container) {
     });
 
     renderTable(tableContainer, {
+      compactColumns: ["date","equipment","operationType","hoursWorked","quantity","fuelUsed","closingDiesel","dieselState","actions"],
       priorityColumns: ["date","equipment","operator","hoursWorked","quantity","status","actions"],
       mobileColumns: ["date","equipment","hoursWorked","quantity","status","actions"],
       columns: [
@@ -739,11 +740,11 @@ export function renderOperations(container) {
         { key: 'siteName', label: 'Site' },
         { key: 'blockNumber', label: 'Block/Plot', render: (r) => r.blockNumber || '—' },
         { key: 'customer', label: 'Client', render: (r) => customers.find((c) => c.id === r.customerId)?.name || '—' },
-        { key: 'equipment', label: 'Equipment' },
+        { key: 'equipment', label: 'Equipment', displayRender: r => el('div', {class:'record-identity'}, [el('strong', {}, r.equipment), el('small', {}, employees.find(e=>e.id===r.operatorId)?.name || 'Unknown'), String(r.notes || '').trim() ? el('span', {class:'record-remarks-flag'}, 'Remarks · see details') : null]) },
         { key: 'notes', label: 'Remarks', wrap: true, render: (r) => {
           if (!String(r.notes || '').trim()) return '—';
           const text = el('span', {}, r.notes);
-          text.style.cssText = 'display:block;min-width:240px;max-width:440px;white-space:pre-wrap;overflow-wrap:anywhere;';
+          text.style.cssText = 'display:block;white-space:pre-wrap;overflow-wrap:anywhere;';
           return text;
         } },
         { key: 'operator', label: 'Operator', render: (r) => employees.find((e) => e.id === r.operatorId)?.name || 'Unknown' },
@@ -761,8 +762,8 @@ export function renderOperations(container) {
         } },
         { key: 'operationType', label: 'Activities', wrap:true, render:r=>r._activities ? r._activities.map(line=>line.operationType+' · '+line.hoursWorked+' h').join(' / ') : r.operationType },
         { key: 'quantity', label: 'Quantity', render: (r) => r._activities ? r._activities.map(line=>line.operationType+': '+(isCorrectionOperationType(line.operationType)?'No new area':line.quantity+' '+unitForOperationType(line.operationType))).join(' / ') : isCorrectionOperationType(r.operationType)?'No new area':`${r.quantity} ${unitForOperationType(r.operationType)}` },
-        { key: 'fuelUsed', label: 'Fuel', render: (r) => `${r.fuelUsed} L` },
-        { key: 'closingDiesel', label: 'C. Diesel', render: (r) => (r.closingDiesel === null || r.closingDiesel === undefined ? '—' : `${r.closingDiesel} L`) },
+        { key: 'fuelUsed', label: 'Diesel used', render: (r) => `${r.fuelUsed} L` },
+        { key: 'closingDiesel', label: 'Closing diesel', render: (r) => (r.closingDiesel === null || r.closingDiesel === undefined ? '—' : `${r.closingDiesel} L`) },
         { key: 'dieselState', label: 'Diesel check', render: (r) => r.dieselState ? statusPill(r.dieselState) : 'Legacy report' },
         { key: 'measuredClosingDiesel', label: 'Measured tank', render: (r) => r.measuredClosingDiesel == null ? '—' : `${r.measuredClosingDiesel} L` },
         { key: 'workType', label: 'Work Type', render: (r) => (r.workType ? statusPill(r.workType) : '—') },

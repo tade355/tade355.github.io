@@ -94,6 +94,7 @@ export function renderFuelingVouchers(container) {
     ]));
 
     renderTable(body, {
+      compactColumns: ["date","station","project","equipment","litresRequested","estimatedCost","status","actions"],
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
         { key: 'station', label: 'Station' },

@@ -88,7 +88,7 @@ function renderStationLedgerTab(container) {
     const outstandingCount = balances.filter((b) => b.status !== 'Fully Settled').length;
 
     summarySlot.innerHTML = '';
-    summarySlot.appendChild(el('div', { class: 'stats-grid' }, [
+    summarySlot.appendChild(el('div', { class: 'stats-grid compact-record-stats' }, [
       statCard({ label: 'Diesel Owed by Stations', value: `${totalDieselOwed.toLocaleString()} L`, tone: totalDieselOwed ? 'warning' : 'good' }),
       statCard({ label: 'Funds Value Still Owed', value: formatCurrency(totalFundsOwed), tone: totalFundsOwed ? 'warning' : 'good' }),
       statCard({ label: 'We Owe Stations (on credit)', value: formatCurrency(totalCreditOwed), tone: totalCreditOwed ? 'critical' : 'good', hint: 'From Fuel Credit (Purchasing)' }),
@@ -255,6 +255,7 @@ export function renderSiteDistributionTab(container, options={}) {
   function refresh() {
     const ledgerRows = siteDieselLedger(fromInput.value, toInput.value);
     renderTable(ledgerContainer, {
+      compactColumns: ["name","opening","newInRange","distributedInRange","closing"],
       columns: [
         { key: 'name', label: 'Site / Project' },
         { key: 'opening', label: 'Opening', render: (r) => `${r.opening.toLocaleString()} L` },
@@ -268,6 +269,7 @@ export function renderSiteDistributionTab(container, options={}) {
 
     const supplies = filterByProject(allDieselReceipts(), 'project').filter(r => dateInRange(r.date, fromInput.value, toInput.value)).sort((a, b) => b.date.localeCompare(a.date));
     renderTable(suppliesContainer, {
+      compactColumns: ["date","station","litres","project","action"],
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
         { key: 'station', label: 'Station' },
@@ -283,6 +285,7 @@ export function renderSiteDistributionTab(container, options={}) {
     const comparisons = filterByProject(siteFuelComparisons(store.get('dieselSiteDistributions'), store.get('operations')), 'project')
       .filter(r => dateInRange(r.date, fromInput.value, toInput.value)).sort((a, b) => b.date.localeCompare(a.date) || a.equipment.localeCompare(b.equipment));
     renderTable(pendingContainer, {
+      compactColumns: ["date","project","equipment","reported","confirmed","difference","status","action"],
       columns: [
         { key: 'date', label: 'Date', render: r => formatDate(r.date) },
         { key: 'project', label: 'Project' },
@@ -297,6 +300,7 @@ export function renderSiteDistributionTab(container, options={}) {
     const rows = filterByProject(store.get('dieselSiteDistributions'), 'project').filter(r => dateInRange(r.date, fromInput.value, toInput.value))
       .filter(r => !(Number(r.litres) === 0 && /^\[Superseded:/i.test(String(r.notes || '')))).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
     renderTable(distributionsContainer, {
+      compactColumns: ["date","equipment","purpose","litres","project","actions"],
       priorityColumns: ["date","equipment","litres","project","actions"],
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
@@ -657,7 +661,7 @@ export function renderDailyReconciliationTab(container, options={}) {
     result.appendChild(el('p', { class: 'section-subtitle' }, site.verified
       ? `Opening is based on the last physical site count (${formatDate(site.lastCountDate)}), plus later movements.`
       : 'No earlier project stock count is available. Opening is provisional from recorded movements.'));
-    const cards = el('div', { class: 'stats-grid' }, [
+    const cards = el('div', { class: 'stats-grid compact-record-stats' }, [
       statCard({ label: 'Opening on site', value: `${site.opening.toLocaleString()} L` }),
       statCard({ label: 'Added to site stock today', value: `${site.supplied.toLocaleString()} L`, hint: site.recovered ? `${site.recovered.toLocaleString()} L recovered by drilling` : undefined }),
       statCard({ label: 'To dozers', value: `${site.dozerIssued.toLocaleString()} L` }),
@@ -673,7 +677,8 @@ export function renderDailyReconciliationTab(container, options={}) {
     result.appendChild(el('h3', { class: 'subsection-title' }, 'Dozer accountability'));
     result.appendChild(el('p', { class: 'section-subtitle' }, 'Reported closing can be auto-calculated in Daily Operations. Verify unusual figures with an actual tank reading and the work report. Site-count tolerance: 5 L or 2%, whichever is higher. Mark non-tank repair issues with “maintenance diesel” in the distribution notes and keep a supporting maintenance record.'));
     const table = el('div'); result.appendChild(table);
-    renderTable(table, { columns: [
+    renderTable(table, {
+      compactColumns: ["equipment","opening","issued","tankLoss","used","expected","reported","status"], columns: [
       { key: 'equipment', label: 'Dozer' },
       { key: 'opening', label: 'Opening in tank', render: (r) => r.opening === null ? '—' : `${r.opening.toLocaleString()} L` },
       { key: 'issued', label: 'Distribution log', render: (r) => `${r.issued.toLocaleString()} L` },
@@ -777,6 +782,7 @@ function renderDiscrepancyReportTab(container) {
   function refresh() {
     const rows = dozerDiscrepancies(fromInput.value, toInput.value, equipmentSelect.value);
     renderTable(tableContainer, {
+      compactColumns: ["name","distributed","used","closingExpected","closingReported","discrepancy","status"],
       columns: [
         { key: 'name', label: 'Dozer' },
         { key: 'reportsLogged', label: 'Reports Logged' },

@@ -2085,3 +2085,48 @@ a.btn { text-decoration: none; }
 .activity-report-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;}
 .activity-report-card input,.activity-report-card select {max-width:100%;min-width:0;}
 @media(max-width:600px){.activity-report-card .form-grid-2 {grid-template-columns:1fr;} .activity-report-list>.btn {min-height:44px;} }
+/* Compact operational registers; full supporting fields and CSV exports are retained. */
+.compact-record-table{font-size:.82rem;min-width:0;width:100%;font-variant-numeric:tabular-nums}
+.compact-record-table th{font-size:.7rem;letter-spacing:.025em;min-width:0;padding:11px 10px}
+.compact-record-table td{padding:11px 10px;vertical-align:top;line-height:1.45}
+.compact-record-table .table-cell-metric{text-align:right;white-space:nowrap}
+.compact-record-table .record-equipment,.compact-record-table .record-name{min-width:110px;font-weight:600}
+.compact-record-table .record-date{min-width:96px;white-space:nowrap}
+.compact-record-table .record-operationType,.compact-record-table .record-quantity{max-width:200px}
+.compact-record-table .record-status,.compact-record-table .record-dieselState{max-width:200px}
+.record-identity{display:grid;gap:3px}.record-identity small{font-weight:400;color:var(--text-secondary)}
+.record-remarks-flag{font-size:.69rem;color:var(--text-secondary);font-weight:600}
+.compact-record-details{min-width:96px;font-size:.78rem;text-align:left}
+.compact-record-details>summary{cursor:pointer;font-weight:600;padding:3px 0}
+.compact-record-details[open]{min-width:230px;max-width:360px}
+.compact-record-details dl{display:grid;grid-template-columns:minmax(70px,1fr) minmax(0,2fr);gap:7px 12px;margin:12px 0 0;white-space:normal}
+.compact-record-details dt{color:var(--text-secondary);font-weight:500}.compact-record-details dd{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:400}
+.compact-record-table .row-actions{gap:5px;flex-wrap:wrap}
+@media screen and (max-width:720px){
+ .compact-record-table.table-responsive-list:not(.table-phone-comparison)>tbody>tr{gap:10px 16px;padding:12px;margin-bottom:10px;box-shadow:none}
+ .compact-record-table.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td{overflow:visible}
+ .compact-record-table.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td:first-child{grid-column:auto}
+ .compact-record-table.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td.record-equipment,.compact-record-table.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td.record-name{grid-column:1/-1;padding-bottom:9px!important;border-bottom:1px solid var(--border)!important}
+ .compact-record-table.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td.record-recordDetails,.compact-record-table.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td.record-status,.compact-record-table.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td.record-dieselState{grid-column:1/-1}
+ .compact-record-table.table-responsive-list:not(.table-phone-comparison) .compact-record-details{min-width:0;max-width:none;width:100%}
+ .compact-record-table.table-responsive-list:not(.table-phone-comparison) .compact-record-details>summary{min-height:36px;display:flex;align-items:center}
+ .compact-record-table.table-responsive-list:not(.table-phone-comparison)>tbody>tr>td.table-cell-actions{border-top:1px solid var(--border)!important;padding-top:9px!important}
+}
+@media screen and (max-width:720px){
+ .diesel-planner-table:not(.table-phone-comparison)>tbody>tr>td:nth-child(2){grid-column:1/-1;font-weight:600}
+ .diesel-planner-table:not(.table-phone-comparison) input[type=number]{width:100%;max-width:150px;min-height:42px}
+ .diesel-planner-table:not(.table-phone-comparison) tfoot{display:block;padding:10px;border:1px solid var(--border);border-radius:8px}
+ .diesel-planner-table:not(.table-phone-comparison) tfoot tr{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+ .diesel-planner-table:not(.table-phone-comparison) tfoot td:empty{display:none}
+}
+.compact-record-table th.table-cell-metric{text-align:right}
+.compact-record-table th.table-cell-metric .table-sort{justify-content:flex-end}
+@media screen and (max-width:720px){.diesel-planner-table tfoot td[data-label]:not([data-label='']):before{content:attr(data-label);display:block;color:var(--text-secondary);font-size:.68rem;font-weight:500}}
+@media screen and (max-width:720px){
+ .compact-record-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
+ .compact-record-stats .stat-card{padding:12px;min-width:0}
+ .compact-record-stats .stat-head{min-height:28px}
+ .compact-record-stats .stat-label{font-size:.65rem;letter-spacing:.02em}
+ .compact-record-stats .stat-value{font-size:1.25rem;margin-top:6px;white-space:normal;overflow-wrap:anywhere}
+ .compact-record-stats .stat-meta:empty{display:none}
+}

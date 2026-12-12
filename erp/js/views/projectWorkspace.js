@@ -122,7 +122,7 @@ export function renderProjectWorkspace(container,{statementOnly=false}={}) {
       }})),
     ]));
     const table=el('div');section.append(table);
-    renderTable(table,{columns:[{key:'equipment',label:'Dozer / statement',render:r=>el('button',{type:'button',class:'btn btn-ghost btn-sm','aria-label':'Open statement for '+r.equipment,onClick:()=>showStatement(r)},r.equipment)},
+    renderTable(table,{compactColumns:['equipment','carryover','confirmed','otherMovement','used','recordedClosing','status'],columns:[{key:'equipment',label:'Dozer / statement',render:r=>el('button',{type:'button',class:'btn btn-ghost btn-sm','aria-label':'Open statement for '+r.equipment,onClick:()=>showStatement(r)},r.equipment)},
       {key:'carryover',label:'Carried forward',render:r=>litres(r.carryover)},
       {key:'confirmed',label:'Confirmed supply',render:r=>litres(r.confirmed)+(r.provisional?` · ${litres(r.provisional)} provisional`:'' )},
       {key:'otherMovement',label:'Other tank movements',render:r=>litres(r.otherMovement)},

@@ -1,4 +1,4 @@
-import { prioritizeTableColumns, primaryColumnIndexes, isMetricColumn } from './tablePresentation.js';
+import { prioritizeTableColumns, primaryColumnIndexes, isMetricColumn, compactColumnPlan } from './tablePresentation.js';
 import { el, ico, statusPillClass } from './utils.js';
 import { ICONS } from './icons.js';
 import { createAttachmentPicker } from './attachments.js';
@@ -240,8 +240,22 @@ export function statusPill(status) {
 // regardless, so this doesn't need to be threaded through the ~60 call
 // sites across the app individually; it just gets a nicer filename than
 // the generic timestamped default where the caller has one to give.
-export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename, tableClass = '', exportColumns = columns, priorityColumns = [], mobileColumns, mobileCards = true }) {
+export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename, tableClass = '', exportColumns = columns, priorityColumns = [], mobileColumns, mobileCards = true, compactColumns }) {
   columns = prioritizeTableColumns(columns, priorityColumns);
+  if (compactColumns) {
+    const plan = compactColumnPlan(columns, compactColumns);
+    columns = plan.visible;
+    if (plan.details.length) {
+      const details = { key: 'recordDetails', label: 'Details', sort: false, render: row => el('details', {class:'compact-record-details'}, [
+        el('summary', {}, 'View details'),
+        el('dl', {}, plan.details.flatMap(c => [el('dt', {}, c.label || c.key), el('dd', {}, (() => { const value = c.render ? c.render(row) : row[c.key]; return value instanceof Node ? value : String(value ?? '—'); })())]))
+      ]) };
+      const index = columns.findIndex(c => /^(actions|action)$/.test(c.key));
+      columns.splice(index < 0 ? columns.length : index, 0, details);
+    }
+    tableClass += ' compact-record-table';
+    mobileColumns = columns.map(c => c.key);
+  }
   const responsive = mobileCards && !tableClass.includes('request-register-table');
   const primary = primaryColumnIndexes(columns, mobileColumns);
   container._tableScrollbarCleanup?.();
@@ -291,8 +305,9 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
   setTableView(savedView);
   viewToggle.addEventListener('click',()=>{const enabled=!table.classList.contains('table-phone-comparison');setTableView(enabled);writePreference('tableView',scope,enabled?'table':'cards');requestAnimationFrame(updateFloatingScrollbar);});
   sortSelect.addEventListener('change',()=>{const [index,direction]=sortSelect.value.split(':');sorting=sortSelect.value?{index:Number(index),direction}:null;writePreference('sort',scope,sorting);draw();});
+  const numericColumn = c => (isMetricColumn(c)||(compactColumns&&/^(opening|closing|issued|used|expected|reported|confirmed|difference|distributed|discrepancy|closingExpected|closingReported|newInRange|distributedInRange|usedInRange|tomorrowNeed|nextDayNeed|tankLoss|carryover|otherMovement|recordedClosing)$/.test(c.key)));
   const headers = columns.map((c, index) => {
-    const th = el('th', { class: c.className || undefined, scope: 'col' });
+    const th = el('th', { class: [c.className,compactColumns && numericColumn(c) ? 'table-cell-metric' : ''].filter(Boolean).join(' ') || undefined, scope: 'col' });
     if (c.sort === false || !c.label || c.key === 'actions') { th.textContent = c.label; return th; }
     th.appendChild(el('button', { class: 'table-sort', type: 'button', title: `Sort by ${c.label}`, onClick: () => {
       sorting = { index, direction: sorting?.index === index && sorting.direction === 'asc' ? 'desc' : 'asc' };
@@ -310,9 +325,10 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
     tbody.replaceChildren(...displayedRows.map(row => {
       const tr=el('tr',{class:rowClass?rowClass(row):undefined});
       columns.forEach((c,index)=>{
-        const classes=[c.wrap?'cell-wrap':'',c.className||'',isMetricColumn(c)?'table-cell-metric':'',responsive&&!primary.has(index)?'table-cell-secondary':'',c.key==='actions'?'table-cell-actions':''].filter(Boolean).join(' ');
+        const classes=[c.wrap?'cell-wrap':'',c.className||'',numericColumn(c)?'table-cell-metric':'',responsive&&!primary.has(index)?'table-cell-secondary':'',/^(actions|action)$/.test(c.key)?'table-cell-actions':'',compactColumns?'record-'+c.key:''].filter(Boolean).join(' ');
         const cell=el('td',{class:classes||undefined,'data-label':c.label||(c.key==='actions'?'Actions':'Details')});
-        const content=c.render?c.render(row):row[c.key];
+        const renderer=c.displayRender || c.render;
+        const content=renderer?renderer(row):row[c.key];
         if(content instanceof Node)cell.append(content);
         else if(typeof content==='string' && content.length>180){
           cell.append(el('details',{class:'table-long-text'},[el('summary',{},content.slice(0,140).trim()+'…'),el('div',{},content)]));

@@ -134,7 +134,7 @@ export function renderDieselTracking(container) {
     const variance = latestSite?.variance ?? null;
 
     summarySlot.innerHTML = '';
-    const grid = el('div', { class: 'stats-grid' }, [
+    const grid = el('div', { class: 'stats-grid compact-record-stats' }, [
       statCard({ label: 'Total Received (All-Time)', value: `${totalReceived.toLocaleString()} L` }),
       statCard({ label: 'Total Issued (All Uses)', value: `${totalIssued.toLocaleString()} L` }),
       statCard({ label: 'On Ground, Active Projects', value: `${onGround.toLocaleString()} L`, hint: unassignedLitres ? `${unassignedLitres.toLocaleString()} L received without a project — assign it before reconciliation.` : 'Physical counts anchor each project; later movements are carried forward.' }),
@@ -181,6 +181,7 @@ export function renderDieselTracking(container) {
 
     function refreshReceiptsTable() {
       renderTable(receiptsContainer, {
+      compactColumns: ["date","station","project","litres","unitCost","total","actions"],
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
         { key: 'litres', label: 'Litres', render: (r) => `${r.litres.toLocaleString()} L` },
@@ -217,6 +218,7 @@ export function renderDieselTracking(container) {
     const countsContainer = el('div');
     body.appendChild(countsContainer);
     renderTable(countsContainer, {
+      compactColumns: ["date","project","countedLitres","expected","variance","actions"],
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
         { key: 'project', label: 'Project', render: (r) => r.project || 'Legacy — project unknown' },
@@ -281,6 +283,7 @@ export function renderDieselTracking(container) {
         return { name: d.name, opening, newInRange, usedInRange, closing: opening + newInRange - usedInRange };
       });
       renderTable(ledgerContainer, {
+      compactColumns: ["name","opening","newInRange","usedInRange","closing"],
         columns: [
           { key: 'name', label: 'Asset' },
           { key: 'opening', label: 'Opening', render: (r) => `${r.opening.toLocaleString()} L` },
@@ -348,6 +351,7 @@ export function renderDieselTracking(container) {
       }), { tomorrow: 0, nextDay: 0, total: 0 });
 
       renderTable(replenishmentContainer, {
+      compactColumns: ["name","closingDiesel","tomorrowNeed","nextDayNeed","total","status"],
         columns: [
           { key: 'name', label: 'Asset' },
           { key: 'closingDiesel', label: 'C. Diesel', render: (r) => (r.closingDiesel === null ? '—' : `${r.closingDiesel.toLocaleString()} L`) },
