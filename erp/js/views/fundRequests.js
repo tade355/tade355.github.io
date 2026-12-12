@@ -196,21 +196,24 @@ function openRequestForm(record, onSaved, defaults={}) {
       const itemDozers = (record?.items || []).map(item => /^\[([^\]]+)\]/.exec(item.description || '')?.[1]).filter(Boolean);
       const dozerNames = [...new Set([...dozers.map((item) => item.name), ...recordedDozers, ...itemDozers])];
       const selectedDozers = new Set(recordedDozers);
-      const dozerCount=el('small',{class:'request-dozer-count',role:'status'},selectedDozers.size+' selected');
+      const dozerSelectionText = () => selectedDozers.size
+        ? selectedDozers.size+' selected: '+[...selectedDozers].slice(0,3).join(', ')+(selectedDozers.size>3?' +'+(selectedDozers.size-3)+' more':'')
+        : 'None selected — tap to choose';
+      const dozerCount=el('small',{class:'request-dozer-count',role:'status'},dozerSelectionText());
       const equipmentChoices = el('div', { class: 'request-dozer-choices' }, dozerNames.map((name) => {
         const checkbox = el('input', { type: 'checkbox', value: name });
         checkbox.checked = selectedDozers.has(name);
         checkbox.addEventListener('change', () => {
           if (checkbox.checked) selectedDozers.add(name);
           else selectedDozers.delete(name);
-          dozerCount.textContent=selectedDozers.size+' selected';
+          dozerCount.textContent=dozerSelectionText();
         });
         return el('label', { class: 'request-dozer-choice' }, [checkbox, ' ', name]);
       }));
-      const equipmentField = el('div', { class: 'field' }, [
-        el('span', { class: 'field-label' }, 'Dozers involved (optional)'),
-        el('small', {}, 'Select any dozers involved. Allocate each item to a dozer or share its cost below.'),
-        equipmentChoices,dozerCount,
+      const equipmentField = el('details', { class: 'request-dozer-picker' }, [
+        el('summary', {}, [el('span', { class: 'field-label' }, 'Dozers involved (optional)'), dozerCount]),
+        el('small', {class:'request-dozer-hint'}, 'Select dozers, then close this list. Allocate each item below.'),
+        equipmentChoices,
       ]);
       const descriptionInput = el('textarea', { name: 'description', rows: 2 });
       descriptionInput.value = record?.description || '';
