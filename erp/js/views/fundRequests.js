@@ -85,6 +85,8 @@ function buildItemRow(item, onChange, dozerNames, logisticsConfig) {
     itemName, field('Applies to', target), field('Quantity', quantity), field('Unit (optional)', unit),
     field('Unit price (₦)', rate), field('Amount (₦)', amount), removeBtn,
   ]);
+  const itemHeading=el('div',{class:'request-item-heading'},[el('strong',{class:'request-item-number'},'Item'),removeBtn]);
+  row.prepend(itemHeading);
   const recalculate = () => { amount.value = ((Number(quantity.value) || 0) * (Number(rate.value) || 0)).toFixed(2); onChange(); };
   quantity.addEventListener('input', recalculate);
   rate.addEventListener('input', recalculate);
@@ -94,7 +96,7 @@ function buildItemRow(item, onChange, dozerNames, logisticsConfig) {
     attachLogisticsFields(row, item, logisticsConfig);
     const detailed=el('input',{type:'checkbox',style:'width:18px;height:18px;min-height:0;padding:0;flex:none','aria-label':'Use quantity and unit price'});
     detailed.checked=Number(item.quantity||1)!==1||!!item.unit;
-    const toggle=field('Use quantity × unit price (optional)',detailed);
+    const toggle=field('Use quantity × unit price (optional)',detailed);toggle.classList.add('request-quantity-toggle');
     toggle.style.cssText='display:flex;align-items:center;gap:10px;flex-direction:row-reverse;justify-content:flex-end';
     row.insertBefore(toggle,quantity.parentElement);
     const refreshBasis=row.refreshLogistics;
@@ -145,9 +147,10 @@ function openRequestForm(record, onSaved, defaults={}) {
     title: record ? 'Edit Fund Request' : 'Submit Fund Request',
     wide: true,
     build: (container) => {
+      container.classList.add('fund-request-form');
       const today = todayISOString();
       const dateField = textField('date', 'Date', 'date', record?.date || defaults.date || today, true);
-      const projectField = selectField('project', 'Project', [
+      const projectField = selectField('project', 'Project (optional)', [
         { value: '', label: '— Not specified —' },
         ...projectOptions(),
       ], record?.project||defaults.project);
@@ -193,33 +196,38 @@ function openRequestForm(record, onSaved, defaults={}) {
       const itemDozers = (record?.items || []).map(item => /^\[([^\]]+)\]/.exec(item.description || '')?.[1]).filter(Boolean);
       const dozerNames = [...new Set([...dozers.map((item) => item.name), ...recordedDozers, ...itemDozers])];
       const selectedDozers = new Set(recordedDozers);
+      const dozerCount=el('small',{class:'request-dozer-count',role:'status'},selectedDozers.size+' selected');
       const equipmentChoices = el('div', { class: 'request-dozer-choices' }, dozerNames.map((name) => {
         const checkbox = el('input', { type: 'checkbox', value: name });
         checkbox.checked = selectedDozers.has(name);
         checkbox.addEventListener('change', () => {
           if (checkbox.checked) selectedDozers.add(name);
           else selectedDozers.delete(name);
+          dozerCount.textContent=selectedDozers.size+' selected';
         });
         return el('label', { class: 'request-dozer-choice' }, [checkbox, ' ', name]);
       }));
       const equipmentField = el('div', { class: 'field' }, [
         el('span', { class: 'field-label' }, 'Dozers involved (optional)'),
         el('small', {}, 'Select any dozers involved. Allocate each item to a dozer or share its cost below.'),
-        equipmentChoices,
+        equipmentChoices,dozerCount,
       ]);
       const descriptionInput = el('textarea', { name: 'description', rows: 2 });
       descriptionInput.value = record?.description || '';
       const descriptionField = el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Description'), descriptionInput]);
 
       container.classList.add('request-form-mobile');
-      const topGrid = el('div', { class: 'form-grid-2' }, [dateField, projectField]);
+      const topGrid = el('div', { class: 'form-grid-2 request-details-grid' }, [dateField, projectField,costHeadField]);
 
       const itemsContainer = el('div', { class: 'line-items-container' });
       const totalDisplay = el('strong', {}, formatCurrency(0));
+      let footerTotalDisplay=null;
 
       function recomputeTotal() {
         const amounts = [...itemsContainer.querySelectorAll('.li-amount')].map((inp) => Number(inp.value) || 0);
         totalDisplay.textContent = formatCurrency(amounts.reduce((a, b) => a + b, 0));
+        if(footerTotalDisplay)footerTotalDisplay.textContent=totalDisplay.textContent;
+        [...itemsContainer.children].forEach((row,index)=>{const number=row.querySelector('.request-item-number');if(number)number.textContent='Item '+(index+1);});
       }
 
       const logisticsConfig = {
@@ -296,6 +304,8 @@ function openRequestForm(record, onSaved, defaults={}) {
         el('button', { type: 'button', class: 'btn btn-primary' }, record ? 'Save Changes' : 'Submit Request'),
       ]);
       const submitBtn = actions.lastChild;
+      footerTotalDisplay=el('strong',{'data-testid':'request-footer-total'},totalDisplay.textContent);
+      actions.prepend(el('div',{class:'request-footer-total'},[el('span',{},'Request total'),footerTotalDisplay]));
 
       submitBtn.addEventListener('click', async () => {
         for (const row of itemsContainer.children) {
@@ -415,19 +425,18 @@ function openRequestForm(record, onSaved, defaults={}) {
         }
       });
 
-      container.appendChild(topGrid);
-      container.appendChild(el('div', { class: 'form-grid-2' }, [costHeadField, equipmentField]));
-      container.appendChild(el('p', {class:'section-subtitle'}, 'Manual Operations: root picking, cross cutting and manual fieldwork. Bulldozer maintenance: machine oils, pumps, heater parts and welding. Logistics: hotel/accommodation, bike/Tacoma repairs, servicing and oils, plus staff and diesel transport. Allocate hotel bills to actual stay dates.'));
-      container.appendChild(descriptionField);
-      container.appendChild(el('h3', { class: 'subsection-title' }, 'Line Items'));
-      container.appendChild(itemsContainer);
-      container.appendChild(addLineBtn);
-      container.appendChild(totalRow);
-      container.appendChild(el('h3', { class: 'subsection-title' }, 'Pay to'));
-      container.appendChild(recipientGrid);
+      const section=(number,title,hint,children)=>el('section',{class:'workflow-form-section'},[
+        el('div',{class:'workflow-section-heading'},[el('span',{class:'workflow-step','aria-hidden':'true'},number),el('div',{},[el('h3',{},title),hint?el('p',{},hint):null])]),...children
+      ]);
+      const guide=el('details',{class:'request-category-guide'},[el('summary',{},'Help choosing a category'),el('p',{},'Manual Operations: root picking, cross cutting and manual fieldwork. Bulldozer maintenance: machine oils, pumps, heater parts and welding. Logistics: hotel/accommodation, bike/Tacoma repairs, servicing and oils, plus staff and diesel transport. Allocate hotel bills to actual stay dates.')]);
       moreDetails.appendChild(attachmentField);
-      container.appendChild(moreDetails);
-      container.appendChild(actions);
+      container.append(
+        section('1','Request details','Choose the category and explain what the request is for.',[topGrid,descriptionField,guide]),
+        section('2','Dozers & cost allocation','Optional. Select dozers here, then choose who each item applies to below.',[equipmentField]),
+        section('3','Items & total','Check quantities, unit prices and each item’s allocation.',[itemsContainer,el('div',{class:'request-items-footer'},[addLineBtn,totalRow])]),
+        section('4','Pay to','Check the beneficiary details before submitting.',[recipientGrid]),
+        section('5','Supporting details','Optional attachments, staff tags and submission details.',[moreDetails]),actions
+      );
     },
   });
 }

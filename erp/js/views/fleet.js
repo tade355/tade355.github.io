@@ -583,6 +583,7 @@ export function renderFleet(container) {
           refresh();
         },
       });
+      document.querySelector('#modalRoot .modal-form')?.classList.add('maintenance-job-form');
     }
 
     refresh();

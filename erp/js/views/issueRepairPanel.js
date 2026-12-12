@@ -4,8 +4,8 @@ import { el } from '../utils.js';
 import { formatDateTime } from '../clockFormat.js';
 
 export async function appendIssueRepairPanel(card,issue,{canManage=false}={}){
-  const panel=el('details',{style:'margin-top:14px'},[el('summary',{},'Repair job & response history')]);card.appendChild(panel);
-  const body=el('div');panel.appendChild(body);
+  const panel=el('details',{class:'issue-repair-panel'},[el('summary',{},'Repair job & response history')]);card.appendChild(panel);
+  const body=el('div',{class:'issue-repair-body'});panel.appendChild(body);
   const [events,links]=await Promise.all([
     supabase.from('dozer_issue_updates').select('id,status,response,actor_id,created_at').eq('issue_id',issue.id).order('created_at',{ascending:true}),
     supabase.from('dozer_issue_jobs').select('maintenance_log_id').eq('issue_id',issue.id),
@@ -13,7 +13,7 @@ export async function appendIssueRepairPanel(card,issue,{canManage=false}={}){
   if(!panel.isConnected)return;
   if(events.error||links.error){body.appendChild(el('p',{class:'section-subtitle'},'Current status and replies are available. Install the shared machine repairs SQL to enable permanent response history and job links.'));return;}
   if(!events.data?.length)body.appendChild(el('p',{class:'section-subtitle'},'No response history has been recorded yet. The original report and latest response are shown above; permanent history starts after setup.'));
-  for(const update of events.data||[]){const actor=store.get('employees').find(e=>e.id===update.actor_id)?.name||'Maintenance team';body.appendChild(el('p',{style:'white-space:pre-wrap'},`${formatDateTime(update.created_at)} · ${actor} · ${update.status}${update.response?'\n'+update.response:''}`));}
+  for(const update of events.data||[]){const actor=store.get('employees').find(e=>e.id===update.actor_id)?.name||'Maintenance team';body.appendChild(el('p',{class:'repair-history-entry',style:'white-space:pre-wrap'},`${formatDateTime(update.created_at)} · ${actor} · ${update.status}${update.response?'\n'+update.response:''}`));}
   const linked=links.data?.[0]?.maintenance_log_id;
   if(linked){body.appendChild(el('p',{},`Linked maintenance job: ${linked}`));return;}
   if(!canManage||issue.status==='Resolved')return;

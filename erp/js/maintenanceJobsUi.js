@@ -16,6 +16,7 @@ const context=()=>Object.fromEntries(JOB_SOURCE_COLLECTIONS.map(key=>[key,store.
 export function renderMaintenanceJobs(container) {
  container.replaceChildren();
  if(!allowed()){container.appendChild(el('p',{},'Linked maintenance history is available to Admin and Accounts.'));return;}
+ const page=el('section',{class:'maintenance-jobs-page'});container.append(page);container=page;
  const machines=selectableMachines(store.get('inventory')).filter(i=>i.category==='Heavy Equipment');
  const dozer=el('select',{'aria-label':'Maintenance history dozer'},[el('option',{value:''},'All dozers'),...machines.map(i=>el('option',{value:i.name},i.name))]);
  const search=el('input',{type:'search',placeholder:'Search job, fault, part or reference…','aria-label':'Search maintenance history'});
@@ -29,7 +30,7 @@ export function renderMaintenanceJobs(container) {
  container.append(el('h3',{},'Maintenance Jobs & Dozer History'),
   el('p',{},'A maintenance log reference is the job number. Link existing requests, purchases and stock issues to the job; confirm installed parts or oil used separately from purchase/payment. Linking never creates another expense or stock movement.'),
   el('div',{class:'filter-bar'},[field('Dozer',dozer),field('Search',search),field('From',from),field('To',to),el('button',{type:'button',class:'btn btn-primary',onClick:()=>openJob()},'+ New Maintenance Job'),refreshButton,costButton]));
- const setup=el('div'),jobs=el('div'),detail=el('section'),unlinked=el('details');
+ const setup=el('div'),jobs=el('div'),detail=el('section',{class:'maintenance-job-detail'}),unlinked=el('details',{class:'maintenance-unlinked-records'});
  container.append(setup,jobs,detail,unlinked);
  let selected='';
  const inRange=date=>(!from.value||date>=from.value)&&(!to.value||date<=to.value);
@@ -55,10 +56,12 @@ export function renderMaintenanceJobs(container) {
    const saved=record?await store.update('maintenanceLogs',record.id,patch):await store.add('maintenanceLogs',patch);
    selected=saved.id;draw();
   }});
+  document.querySelector('#modalRoot .modal-form')?.classList.add('maintenance-job-form');
  }
  function openLink(job,suggested,existing) {
   if(!allowed()||!ready())return;
   openCustomModal({title:existing?'Update linked evidence':'Link an existing record to '+job.id,wide:true,build:(body,close)=>{
+   body.classList.add('maintenance-link-form');
    const sources=maintenanceSources(context()).filter(s=>!(s.collection==='maintenanceLogs'&&s.id===job.id));
    const finder=el('input',{type:'search',placeholder:'Search source by part, oil, request number…','aria-label':'Find maintenance source'});
    const pick=el('select',{'aria-label':'Existing source record',required:true,style:'width:100%;'});

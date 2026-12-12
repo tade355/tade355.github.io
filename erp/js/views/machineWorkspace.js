@@ -9,6 +9,7 @@ import { renderDozerIssues } from './dozerIssues.js';
 export function renderMachineWorkspace(container, {issues=false}={}) {
   if(isOperatorAccount(getCurrentUser()))return renderOperatorDashboard(container,{issuesOnly:true});
   container.replaceChildren();
+  const workspace=el('section',{class:'maintenance-workspace'});container.append(workspace);container=workspace;
   if(getCurrentUser()?.id==='EMP-8'&&getCurrentUser()?.accessTier==='Staff'){
     const notice=el('p',{class:'backup-warning',role:'status',style:'display:none;padding:12px'});container.appendChild(notice);
     supabase.rpc('can_manage_machine_issue',{p_project:'*'}).then(result=>{

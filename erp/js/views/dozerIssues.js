@@ -11,6 +11,7 @@ import { canManageMachineCases, machineProjectRows } from '../machineScope.js';
 
 export function renderDozerIssues(container) {
   if (isOperatorAccount(getCurrentUser())) return renderOperatorDashboard(container, { issuesOnly: true });
+  const cases=el('section',{class:'maintenance-cases'});container.replaceChildren(cases);container=cases;
   container.replaceChildren(sectionHeader('Faults & repairs', 'One shared case per fault. Operators and managers can report; maintenance responds without changing the original report.'));
   container.appendChild(el('style', {}, `
     .issue-form{max-width:840px;padding:20px;display:grid;gap:18px}
@@ -56,11 +57,11 @@ export function renderDozerIssues(container) {
     el('div', { class: 'issue-grid' }, [field('Priority', priority), field('Severity', severity)]),
     el('label', { class: 'issue-safety' }, [safety, el('span', {}, 'Safety risk — this fault could cause injury or damage')]),
     field('Location', location), ...(tier === 'Admin' ? [field('Reported by', reporter)] : []), submit, message]);
-  const newFault=el('details',{class:'card',style:'padding:16px;margin:16px 0'},[el('summary',{},'Report a new fault'),form]);
+  const newFault=el('details',{class:'card new-fault-panel'},[el('summary',{},'Report a new fault'),form]);
   container.appendChild(newFault);
   const filter=el('select',{'aria-label':'Repair case filter'},['Open cases','All cases','Resolved'].map(value=>el('option',{value},value)));
   container.appendChild(el('label',{class:'field',style:'max-width:260px'},[el('span',{class:'field-label'},'Show'),filter]));
-  const list = el('div');
+  const list = el('div',{class:'maintenance-case-list'});
   container.appendChild(list);
   function updateDozers() {
     const previous = equipment.value;
@@ -87,21 +88,21 @@ export function renderDozerIssues(container) {
       if(result.error){error=result.error;break;}data.push(...result.data||[]);if((result.data||[]).length<1000)break;}
     if(token!==loadToken)return;
     loadedIssues=data;
-    list.replaceChildren(el('h3', {}, 'Reported issues'));
+    list.replaceChildren(el('h3', {class:'maintenance-case-list-title'}, 'Reported issues'));
     if (error) { list.appendChild(el('p', { role: 'alert' }, 'Issues could not be loaded. Refresh to try again.')); return; }
     if (!data?.length) { list.appendChild(el('p', {}, 'No issues reported yet.')); return; }
     data.filter(issue=>filter.value==='All cases'||(filter.value==='Resolved'?issue.status==='Resolved':issue.status!=='Resolved')).forEach(issue => {
       const enteredBy = employees.find(row => row.id === issue.reported_by)?.name;
       const author=employees.find(row=>row.id===issue.reported_by);
       const canManage=canManageMachineCases(getCurrentUser());
-      const card = el('article', { class: 'card issue-card' }, [
-        el('div', { class: 'issue-card-head' }, [el('strong', {}, issue.equipment), statusPill(issue.status), el('span', {}, `${issue.priority || 'Normal'} · ${issue.severity || 'Medium'}`)]),
-        el('p', { class: 'section-subtitle' }, `${issue.project} · ${formatDateTime(issue.created_at)} · ${/operator/i.test(author?.role||'')?'Operator report':'Manager / staff report'}${enteredBy ? ` · ${enteredBy}` : ''} · Case ${issue.id}`),
-        el('p', {}, issue.description),
+      const card = el('article', { class: 'card issue-card'+(issue.safety_risk||issue.priority==='Urgent'?' needs-attention':'') }, [
+        el('div', { class: 'issue-card-head' }, [el('strong', {class:'issue-equipment'}, issue.equipment), statusPill(issue.status), el('span', {}, `${issue.priority || 'Normal'} · ${issue.severity || 'Medium'}`)]),
+        el('div',{class:'issue-case-meta'},[el('span',{},issue.project),el('span',{},formatDateTime(issue.created_at)),el('span',{},(/operator/i.test(author?.role||'')?'Operator report':'Manager / staff report')+(enteredBy?' · '+enteredBy:'')),el('span',{},'Case '+issue.id)]),
+        el('div',{class:'issue-text-block'},[el('h4',{},'Reported fault'),el('p',{},issue.description)]),
         ...(issue.location ? [el('p', {}, `Location: ${issue.location}`)] : []),
         ...(issue.safety_risk ? [el('p', { class: 'backup-warning' }, 'Safety risk reported')] : []),
       ]);
-      if (issue.response) card.appendChild(el('p', {}, `Response: ${issue.response}`));
+      if (issue.response) card.appendChild(el('div',{class:'issue-text-block issue-latest-response'},[el('h4',{},'Latest response'),el('p',{},issue.response)]));
       if (canManage) {
         const status = el('select', { 'aria-label': `Status for ${issue.equipment}` }, ['Open','Acknowledged','In Progress','Resolved'].map(value => el('option', { value }, value)));
         status.value = issue.status;
@@ -117,10 +118,10 @@ export function renderDozerIssues(container) {
           if (updateError) { showToast(updateError.message||'Update not saved. Refresh and try again.', 'critical'); save.disabled = false; }
           else { showToast(status.value==='Resolved'?'Case resolved. Confirm the dozer’s daily condition in Daily overview.':'Issue updated.'); await load(); }
         } }, 'Save response');
-        card.appendChild(el('div', { class: 'issue-response' }, [
+        card.appendChild(el('details',{class:'issue-response-editor'},[el('summary',{},'Update status / response'),el('div', { class: 'issue-response' }, [
           el('label',{class:'field'},[el('span',{class:'field-label'},'Case status'),status]),
           el('label',{class:'field'},[el('span',{class:'field-label'},'Maintenance response / next action'),response]),save,
-        ]));
+        ])]));
       }
       list.appendChild(card);
       appendIssueRepairPanel(card,issue,{canManage}).catch(()=>{});
