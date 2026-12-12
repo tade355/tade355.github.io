@@ -1,12 +1,13 @@
 import { loadRequestReminders, requestReminderPanel } from '../requestReminders.js';
-import { formatRequestSubmission } from '../requestReminderRules.js';
+import { formatRequestSubmission,activeRequestReminder } from '../requestReminderRules.js';
 import { loadSignatureStates, signatureSummary, paymentAuthorization, recordSignaturePayment, openSignedPaymentForm } from '../fundSignatures.js';
 import { renderAllowanceClaimReview } from './operatorAllowanceClaims.js';
 import { store } from '../store.js';
 import { el, formatCurrency, formatDate } from '../utils.js';
 import { openModal } from '../ui.js';
 import { getCurrentTier, filterFundRequests } from '../session.js';
-import { paymentCard } from './approvals.js';
+import { paymentCard,compactSignatureStatus } from './approvals.js';
+import {requestCategoryLabel} from '../requestCostClassification.js';
 import { todayISOString, requestSubmissionDate } from '../dateUtils.js';
 import { supabase } from '../supabaseClient.js';
 import { fetchAllPages } from '../storeHelpers.js';
@@ -17,8 +18,8 @@ export function renderRequestPayments(container) {
   container.replaceChildren();
   if (!['Admin','Accounts'].includes(getCurrentTier())) { container.appendChild(el('p', {}, 'Accounts access is required.')); return; }
   renderAllowanceClaimReview(container);
-  const search = el('input', {type:'search',placeholder:'Search approved requests…','aria-label':'Search payments'});
-  const cards = el('div',{class:'approval-card-list'});
+  const search = el('input', {class:'approval-search',type:'search',placeholder:'Search approved requests…','aria-label':'Search payments'});
+  const cards = el('div',{class:'request-payment-queues'});
   const historyStatus = el('p', { role: 'status' }, 'Loading approval dates…');
   container.append(el('p', {}, 'Newest submissions first · grouped by submission date in Nigeria time. Payment reminders appear first in a separate group.'), search, historyStatus, cards);
   let signatures;
@@ -57,21 +58,24 @@ export function renderRequestPayments(container) {
       const paid=Number(r.paidAmount||0);
       const due=Math.max(0,approved-paid);
       const recipient=r.items?.[0]||{};
-      return el('article',{class:'approval-request-card'},[
-        el('strong',{},r.id+' · '+(r.project||'No project')),
-        el('h3',{},formatCurrency(due)+' to pay'),
-        el('p', {}, r.queueApprovedAt ? 'Authorized ' + approvalDateText(r.queueApprovedAt) + ' WAT' : 'Approval date unavailable'),
-        el('p', {}, 'Submitted ' + formatRequestSubmission(r)),
-        el('p', {}, 'Category: ' + (r.costHead || 'Not categorized') + (r.equipment ? ' · Dozer: ' + r.equipment : '')),
-        el('p',{},r.description||'Fund request'),
-        el('p',{},'Requested '+formatCurrency(total)+' · Approved '+formatCurrency(approved)+' · Paid '+formatCurrency(paid)),
-        el('p',{},(recipient.accountName||'Missing account name')+' · '+(recipient.bankName||'Missing bank')+' · '+(recipient.accountNumber||'Missing account number')),
-        r.approvalNote?el('p',{},'Approval note: '+r.approvalNote):null,
-        signatures ? signatureSummary(r,signatures.get(r.id)) : null,
-        requestReminderPanel(r,signatures?.get(r.id),reminders?.get(r.id),loadApprovalHistory,!!reminders),
-        paymentCard(signatures && !paymentAuthorization(r,signatures.get(r.id)).allowed ? {...r,status:'Held'} : r),
-        el('details',{},[el('summary',{},'Items'),...(r.items||[]).map(i=>el('p',{},i.description+' — '+formatCurrency(i.amount)))]),
-        el('button',{type:'button',class:'btn btn-primary',...((!!signatureError || signatures && !paymentAuthorization(r,signatures.get(r.id)).allowed)?{disabled:true}:{}),onClick:()=>{
+      const signature=signatures?.get(r.id),activeReminder=activeRequestReminder(r,signature,reminders?.get(r.id));
+      const incomplete=!(r.items||[]).length||(r.items||[]).some(i=>!i.accountName||!i.accountNumber||!i.bankName);
+      return el('article',{class:'approval-request-card request-payment-card','data-request-id':r.id},[
+        el('header',{class:'approval-card-heading'},[el('strong',{},'Payment · '+r.id),el('div',{class:'payment-due'},[el('h3',{},formatCurrency(due)),el('small',{},'Remaining to pay')])]),
+        el('div',{class:'approval-card-meta'},[el('strong',{},store.find('employees',r.submittedBy)?.name||r.submittedBy||'Requester not recorded'),el('span',{},r.project||'No project'),el('time',{},'Submitted '+formatRequestSubmission(r))]),
+        el('p',{class:'approval-card-category'},requestCategoryLabel(r)+(r.equipment?' · '+r.equipment:'')),
+        el('div',{class:'approval-card-description'},[el('span',{class:'request-summary',title:r.description||''},r.description||'Fund request')]),
+        el('dl',{class:'payment-card-amounts'},[['Requested',total],['Approved',approved],['Recorded paid',paid]].map(([label,value])=>el('div',{},[el('dt',{},label),el('dd',{},formatCurrency(value))]))),
+        signatures?compactSignatureStatus(r,signature,{showPaid:false}):el('p',{class:'approval-card-alert'},signatureError?'Signature status unavailable — refresh before payment.':'A/B signature setup pending.'),
+        incomplete?el('p',{class:'approval-card-alert'},'Beneficiary details incomplete — review before payment.'):null,
+        activeReminder?el('p',{class:'approval-card-alert'},'Payment reminder · existing request'):null,
+        r.approvalNote?el('p',{class:'approval-card-feedback'},'Approval note: '+r.approvalNote):null,
+        el('details',{class:'approval-card-details'},[el('summary',{},'Full request, items & beneficiary'),el('p',{},r.description||'Fund request'),
+          el('p',{},r.queueApprovedAt?'Authorized '+approvalDateText(r.queueApprovedAt)+' WAT':'Approval date unavailable'),
+          ...(r.items||[]).map(i=>el('p',{},i.description+' — '+formatCurrency(i.amount))),
+          paymentCard(signatures&&!paymentAuthorization(r,signature).allowed?{...r,status:'Held'}:r),signatures?signatureSummary(r,signature):null]),
+        el('details',{class:'approval-card-followup'},[el('summary',{},'Payment reminders'),requestReminderPanel(r,signature,reminders?.get(r.id),loadApprovalHistory,!!reminders)]),
+        el('footer',{class:'approval-card-footer'},[el('button',{type:'button',class:'btn btn-primary',...((!!signatureError || signatures && !paymentAuthorization(r,signatures.get(r.id)).allowed)?{disabled:true}:{}),onClick:()=>{
           if(signatures){openSignedPaymentForm(r,loadApprovalHistory).catch(error=>window.alert(error.message));return;}
           const token=crypto.randomUUID();
           if(!recipient.accountNumber||!recipient.bankName){window.alert('Recipient bank details are incomplete. Resolve these before payment.');return;}
@@ -102,7 +106,7 @@ export function renderRequestPayments(container) {
             notifyFundRequestDecision(saved,'Accounts').catch(()=>{});
             refresh();
           }});
-        }},'Record payment made'),
+        }},'Record payment made')]),
       ]);
     };
     cards.replaceChildren();
@@ -114,7 +118,7 @@ export function renderRequestPayments(container) {
       }, 0);
       const open = q || (expanded.has(group.label) ? expanded.get(group.label) : group.label !== 'Older' || groups.length === 1);
       const section = el('details', { class: 'payment-age-group', ...(open ? { open: true } : {}) }, [
-        el('summary', { style: 'cursor:pointer;padding:0.85rem;font-weight:600;' }, group.label + ' · ' + group.rows.length + ' request(s) · ' + formatCurrency(due) + ' to pay'),
+        el('summary', {class:'payment-group-heading'},[el('span',{},group.label+' · '+group.rows.length+' request(s)'),el('strong',{},formatCurrency(due)+' to pay')]),
         el('div', { class: 'approval-card-list' }, group.rows.map(renderCard)),
       ]);
       section.addEventListener('toggle', () => { if (!search.value.trim()) expanded.set(group.label, section.open); });

@@ -16,7 +16,7 @@ import { filterLeaveRequests, filterByProject, filterFundRequests, getCurrentUse
 import { createAttachmentPicker } from '../attachments.js';
 import { notifyNewFundRequest, notifyFundRequestDecision } from '../notifications.js';
 import { EXPENSE_CATEGORIES } from '../constants.js';
-import { renderApprovals } from './approvals.js';
+import { renderApprovals,signatureBadges } from './approvals.js';
 import { openEarlierCostForm, renderFuelWorkflow } from './fuelWorkflow.js';
 import { renderManagerImprests } from './managerImprests.js';
 import { findDuplicateRequests, requestTotal } from '../requestDuplicates.js';
@@ -618,13 +618,13 @@ function renderRequestsTab(container, onRefresh = () => {}) {
         { key: 'attachments', label: 'Files', render: (r) => (r.attachments?.length ? el('span', { class: 'attach-count' }, [ico('paperclip'), String(r.attachments.length)]) : '—') },
       ];
     renderTable(tableContainer, {
-      tableClass: 'request-register-table', exportColumns: fullColumns,
+      tableClass: 'request-register-table'+(requestView==='history'?' request-history-table':''), exportColumns: fullColumns,
       columns: [
-        {key:'submittedDate',label:'Date / Ref',className:'request-register-date',sortValue:r=>requestSubmittedAt(r)||requestSubmissionDate(r),render:r=>{const stamp=formatRequestSubmission(r),parts=stamp.split(', ');return el('div',{},[el('span',{},parts.length>1?parts[0]:formatDate(requestSubmissionDate(r))),el('small',{},parts.length>1?parts.slice(1).join(', '):'Time unavailable'),el('small',{},r.id)]);}},
+        {key:'submittedDate',label:'Date / Ref',className:'request-register-date',sortValue:r=>requestSubmittedAt(r)||requestSubmissionDate(r),render:r=>{const stamp=formatRequestSubmission(r),parts=stamp.split(', ');return el('div',{},[el('strong',{class:'request-record-ref'},r.id),el('span',{},parts.length>1?parts[0]:formatDate(requestSubmissionDate(r))),el('small',{},parts.length>1?parts.slice(1).join(', '):'Time unavailable')]);}},
         {key:'description',label:'Request',className:'request-register-request',render:r=>el('div',{class:'request-register-description'},[el('strong',{class:'request-register-title',title:r.description||''},r.description||'Fund request'),el('span',{},r.project||'No project specified'),el('small',{},requestCategoryLabel(r))])},
-        {key:'total',label:'Amount',className:'request-register-amount',sortValue:totalOf,render:r=>formatCurrency(totalOf(r))},
+        {key:'total',label:'Amount',className:'request-register-amount',sortValue:totalOf,render:r=>el('div',{},[el('strong',{},formatCurrency(totalOf(r))),requestView==='history'&&r.paidAmount!=null?el('small',{class:'request-record-paid'},'Recorded paid '+formatCurrency(r.paidAmount)):null])},
         {key:'submittedBy',label:'Submitted by',className:'request-register-person',render:r=>employeeName(r.submittedBy)},
-        {key:'status',label:'Status',className:'request-register-status',render:r=>el('div',{},[statusPill(r.status),el('small',{},signatureError?'Status details unavailable':signatures?.get(r.id)?'B: '+signatures.get(r.id).b_status+' · A: '+signatures.get(r.id).a_status:'')])},
+        {key:'status',label:'Status',className:'request-register-status',render:r=>el('div',{class:'request-register-status-stack'},[statusPill(r.status),signatureError?el('small',{},'Status details unavailable'):signatures?.get(r.id)?signatureBadges(signatures.get(r.id)):null])},
         {key:'actions',label:'Actions',className:'request-register-action-cell',sort:false,render:r=>el('div',{class:'request-register-actions'},[el('button',{type:'button',class:'btn btn-ghost btn-sm',onClick:()=>showDetails(r)},'View details'),fullColumns.find(c=>c.key==='actions').render(r)])},
       ],
       rows,

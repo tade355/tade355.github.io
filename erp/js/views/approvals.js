@@ -25,6 +25,10 @@ function shortSummary(value, limit = 90) {
 function signatureBadge(role,status){
   const badge=statusPill(status||'Unavailable');badge.textContent=role+' · '+(status||'Unavailable');return badge;
 }
+export function signatureBadges(signature){return el('div',{class:'approval-signature-badges'},[signatureBadge('B',signature?.b_status),signatureBadge('A',signature?.a_status)]);}
+export function compactSignatureStatus(request,signature,{showPaid=true}={}){
+  return el('div',{class:'approval-card-status'},[signatureBadges(signature),el('p',{},paymentAuthorization(request,signature).reason+(showPaid&&Number(request.paidAmount||0)>0?' · Paid '+formatCurrency(request.paidAmount):''))]);
+}
 
 function copyPaymentButton(label, value) {
   const button = el('button', { type: 'button', class: 'btn btn-ghost btn-sm', title: 'Copy ' + label }, label);
@@ -245,7 +249,7 @@ export function renderApprovals(container, onRefresh = () => {}) {
           el('div',{class:'approval-card-meta'},[el('strong',{},r.by),el('span',{},r.record.project||'No project'),el('time',{},'Submitted '+formatRequestSubmission(r.record))]),
           fund?el('p',{class:'approval-card-category'},requestCategoryLabel(r.record)+(r.record.equipment?' · '+r.record.equipment:'')):null,
           el('div',{class:'approval-card-description'},[shortSummary(r.summary,140)]),
-          fund&&signatures?el('div',{class:'approval-card-status'},[el('div',{class:'approval-signature-badges'},[signatureBadge('B',signature?.b_status),signatureBadge('A',signature?.a_status)]),el('p',{},paymentAuthorization(r.record,signature).reason+(Number(r.record.paidAmount||0)>0?' · Paid '+formatCurrency(r.record.paidAmount):''))]):null,
+          fund&&signatures?compactSignatureStatus(r.record,signature):null,
           fund&&findDuplicateRequests(r.record,store.get('fundRequests').filter(other=>other.id!==r.record.id)).length?el('p',{class:'approval-card-alert'},'Possible duplicate — review related requests before deciding.'):null,
           incomplete?el('p',{class:'approval-card-alert'},'Beneficiary details incomplete — review before approval.'):null,
           activeReminder?el('p',{class:'approval-card-alert'},(activeReminder.kind==='payment'?'Payment':'Approval')+' reminder · existing request'):null,
