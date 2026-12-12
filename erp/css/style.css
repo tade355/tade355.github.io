@@ -2172,3 +2172,51 @@ a.btn { text-decoration: none; }
 @media screen{.compact-record-table .table-cell-actions{min-width:92px}.compact-record-table .table-cell-actions .row-actions{justify-content:flex-end}}
 @media screen and (max-width:720px){.compact-record-table .table-cell-actions .row-actions{justify-content:flex-start}}
 @media screen and (max-width:720px){.custom-responsive-table:not(.table-phone-comparison)>tbody>tr>td[data-label='Actions']{grid-column:1/-1;border-top:1px solid var(--border)!important;padding-top:9px!important}}
+/* Teams-inspired work chat, using the ERP's own colours and access rules. */
+.erp-messages{gap:0;grid-template-columns:minmax(260px,320px) minmax(0,1fr);height:min(76dvh,850px);min-height:540px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--surface-1)}
+.erp-messages .message-inbox,.erp-messages .message-panel{border:0;border-radius:0;padding:0;min-height:0;display:flex;flex-direction:column}
+.erp-messages .message-inbox{border-right:1px solid var(--border);background:var(--surface-1)}
+.message-self{display:flex;align-items:center;gap:10px;padding:16px;border-bottom:1px solid var(--border)}
+.message-self>div{min-width:0;flex:1}.message-self strong{display:block;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.message-self select{display:block;margin-top:4px;border:0;padding:3px 0;background:transparent;color:var(--text-secondary);font:inherit;font-size:.78rem;width:100%;max-width:180px}
+.message-avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--brand) 14%,var(--surface-1));color:var(--brand);font-size:.78rem;font-weight:700;line-height:1}
+.message-presence-dot{display:inline-block;flex-shrink:0;width:9px;height:9px;border-radius:50%;background:#85928d;box-shadow:0 0 0 2px var(--surface-1)}
+.message-avatar .message-presence-dot{position:absolute;right:0;bottom:0;width:10px;height:10px}
+.message-presence-dot.status-available{background:#208445}.message-presence-dot.status-busy,.message-presence-dot.status-dnd{background:#c43135}.message-presence-dot.status-away{background:#d49300}.message-presence-dot.status-offline{background:#8a9290}
+.message-person-status{display:flex;align-items:center;gap:6px}.message-thread-presence{font-size:.78rem;color:var(--text-secondary);margin-top:3px}
+.message-inbox>.message-toolbar{padding:14px 16px 8px;margin:0;gap:8px}.message-inbox .message-toolbar h2{margin-right:auto}.message-inbox .message-toolbar .btn{font-size:.72rem;padding:7px 9px;min-height:34px}
+.message-inbox-search{padding:4px 12px 10px}.message-inbox-search input{font-size:.82rem;padding:8px 10px;border-radius:7px;background:var(--page-plane)}
+.message-filters{display:flex;align-items:center;justify-content:space-between;margin-top:10px;color:var(--text-secondary);font-size:.73rem}
+.message-filter{border:1px solid var(--border);border-radius:16px;background:transparent;color:var(--text-secondary);padding:5px 12px;font:inherit;cursor:pointer}.message-filter[aria-pressed=true]{color:var(--brand);border-color:var(--brand);background:color-mix(in srgb,var(--brand) 9%,var(--surface-1))}
+.erp-messages .message-thread-list{max-height:none;min-height:0;overflow:auto;flex:1;padding:0 6px 10px}
+.erp-messages .message-thread{display:flex;flex-direction:row;align-items:center;gap:10px;border:0;border-radius:8px;padding:12px 10px;margin:2px 0}
+.message-thread:hover{background:var(--page-plane)}.erp-messages .message-thread.selected{background:color-mix(in srgb,var(--brand) 11%,var(--surface-1));box-shadow:inset 3px 0 var(--brand)}
+.message-thread-content{display:grid;gap:4px;flex:1;min-width:0}.message-thread-heading{display:flex;align-items:center;gap:8px;min-width:0}.message-thread-heading strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.83rem;flex:1}.message-thread-heading time{font-size:.65rem;white-space:nowrap;color:var(--text-secondary)}
+.message-preview{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-secondary);font-size:.76rem!important}.message-thread-meta{display:flex;justify-content:space-between;gap:8px}.message-thread-meta>span{font-size:.68rem}.message-unread{border-radius:12px;background:var(--brand);color:#fff;padding:1px 7px;font-weight:700;white-space:nowrap}
+.erp-messages .message-panel{background:var(--page-plane);min-width:0;overflow:hidden}
+.message-panel>.message-toolbar{padding:14px 20px;border-bottom:1px solid var(--border);background:var(--surface-1);margin:0;flex-shrink:0}
+.message-panel>.message-toolbar h2{font-size:1rem}.message-privacy{font-size:.68rem!important;margin-top:3px}.message-panel>.btn{align-self:center;font-size:.72rem;margin:6px 0}
+.erp-messages .message-feed{height:auto;min-height:0;flex:1;display:flex;gap:14px;padding:18px 22px;overflow:auto}
+.message-day{display:flex;justify-content:center;align-self:stretch;flex-shrink:0;margin:4px 0 2px;font-size:.68rem;color:var(--text-secondary)}.message-day span{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:4px 12px}
+.message-item{display:flex;align-items:flex-end;gap:8px;align-self:flex-start;max-width:90%;min-width:0;flex-shrink:0}.message-item.own{align-self:flex-end}.message-item>.message-avatar{width:28px;height:28px;font-size:.62rem;margin-bottom:3px}
+.erp-messages .message-bubble{align-self:auto;max-width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:10px 10px 10px 2px;background:var(--surface-1);min-width:100px;box-shadow:0 1px 2px #00000005}
+.erp-messages .message-bubble.own{background:color-mix(in srgb,var(--brand) 11%,var(--surface-1));border-radius:10px 10px 2px 10px}
+.message-bubble-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;line-height:1.3}.message-bubble-heading strong{font-size:.72rem}.message-bubble-heading time{font-size:.64rem;color:var(--text-secondary);white-space:nowrap}
+.erp-messages .message-bubble p{font-size:.84rem;line-height:1.5;margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}.message-bubble a{font-size:.74rem;text-decoration:underline}
+.message-receipt{display:flex;gap:4px;align-items:center;justify-content:flex-end;font-size:.64rem;color:var(--text-secondary);margin-top:5px}.message-receipt .ico,.message-receipt .ico svg{width:14px;height:14px}.message-receipt.seen{color:var(--brand)}
+.message-typing{display:flex;align-items:center;gap:8px;flex-shrink:0;min-height:26px;padding:0 22px;font-size:.74rem;color:var(--text-secondary)}
+.message-typing-dots{display:inline-flex;gap:3px}.message-typing-dots i{width:4px;height:4px;background:currentColor;border-radius:50%;animation:chat-typing 1.2s ease-in-out infinite}.message-typing-dots i:nth-child(2){animation-delay:.15s}.message-typing-dots i:nth-child(3){animation-delay:.3s}@keyframes chat-typing{50%{opacity:.3;transform:translateY(-2px)}}
+.erp-messages .message-compose{margin:4px 18px 16px;padding:10px 12px 8px;border:1px solid var(--border);border-bottom:2px solid var(--brand);border-radius:10px;background:var(--surface-1);flex-shrink:0}
+.erp-messages .message-compose textarea{border:0;resize:vertical;min-height:54px;max-height:150px;padding:4px;font-size:.85rem;background:transparent;outline-offset:2px}
+.message-compose .message-link-box{margin:2px 0;font-size:.73rem}.message-compose .message-link-box summary{padding:5px 0;color:var(--text-secondary)}.message-send-row{margin-top:4px}.message-compose-hint{font-size:.66rem;color:var(--text-secondary)}.message-compose .message-feedback{margin:0;font-size:.72rem;flex:1}.message-send-row .btn{font-size:.78rem;padding:7px 12px;min-height:36px}
+.message-welcome{display:flex;flex:1;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;color:var(--text-secondary)}.message-welcome>.ico{width:48px;height:48px;color:var(--brand);margin-bottom:12px}.message-welcome>.ico svg{width:48px;height:48px}.message-welcome h2{font-size:1.25rem;color:var(--text-primary)}.message-welcome p{font-size:.85rem}.message-welcome small{font-size:.75rem}
+.message-presence-note{font-size:.78rem;color:var(--text-secondary)}.message-presence-note:empty,.message-feedback:empty{display:none}
+@media(max-width:700px){
+ .erp-messages{display:block;height:calc(100dvh - 145px);min-height:460px;border-radius:10px}
+ .erp-messages .message-inbox{height:100%;border:0}.erp-messages .message-panel{display:none;height:100%}.erp-messages.conversation-open .message-inbox{display:none}.erp-messages.conversation-open .message-panel{display:flex}
+ .message-self{padding:12px}.message-inbox>.message-toolbar{padding:12px 14px 8px}.message-thread{min-height:64px}.message-panel>.message-toolbar{padding:10px 12px;gap:8px}.message-back{font-size:.72rem;padding:6px!important;min-height:38px}.message-panel>.message-toolbar>div{min-width:0;flex:1}.message-panel>.message-toolbar h2{font-size:.88rem;overflow-wrap:anywhere}.message-privacy{font-size:.62rem!important}
+ .erp-messages .message-feed{padding:12px 10px;gap:12px}.message-item{max-width:96%}.erp-messages .message-bubble{padding:9px 11px}.message-bubble-heading{gap:12px}.erp-messages .message-bubble p{font-size:.84rem}.message-typing{padding:0 12px}
+ .erp-messages .message-compose{margin:4px 8px 8px;padding:8px 10px}.erp-messages .message-compose textarea{font-size:16px;min-height:48px}.message-compose-hint{display:none}.message-compose .btn{min-height:42px}.message-self select,.message-inbox-search input{font-size:16px}.message-inbox .message-toolbar .btn{min-height:40px}.message-search-results .btn{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.message-typing-dots i{animation:none}}
+@media screen{.message-send-row .btn{margin-left:auto;flex-shrink:0}}

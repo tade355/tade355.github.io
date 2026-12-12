@@ -93,6 +93,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-12 (Codex): Teams-inspired Messages layout, read-eye receipts, availability choices and ephemeral typing support. Heartbeats identify independent sessions; hidden phone threads do not mark messages read.
+  Waiting on the owner: run `20261212_message_presence.sql` after the existing private-messages migration; it has NOT been run by Codex.
+  Next agent: verify presence RPCs are live before treating availability/typing as activated; existing chats and read receipts remain supported without this migration.
+
 - 2026-12-12 (Codex): extended compact tables across shared ERP registers and custom reports; retained original controls, full CSV fields and financial calculations. Verified 580 unit tests, responsive light/dark checks, and 11 modules at desktop/phone widths.
   Waiting on the owner: no SQL or decisions for this presentation release.
   Next agent: preserve the shared defaults in tablePresentation.js/ui.js and custom-table enhancement in navigationState.js; keep merged-cell reports as scrollable matrices.
@@ -129,3 +133,4 @@ Every response to the owner should state what was recorded, what was assumed, an
 - Fractional hours: use the hours the manager reports; the start and stop times are kept as reported even if they disagree.
 - Collection figures typed in chat can be wrong; the station manager's daily message wins. The 15 Oct 2026 AGO collection was entered as 2,550 L instead of 2,250 L and caused a 300 L gap that took a day to find.
 - Do not mark requests Approved on the owner's behalf; leave them Pending unless told.
+

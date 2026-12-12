@@ -98,3 +98,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 - `20261211_gladness_allowance_requester.sql` — allows active EMP-35 with Accounts/Admin access to submit reserved operator allowance cycles. Requires existing allowance claims/requester setup; preserves atomic duplicate-period, stale-balance and B/F safeguards. Gladness must use the dedicated claim flow. Run manually; no historical balances change.
 
 - `20261212_multi_activity_reports.sql` — one mobile report with activity lines; atomic saves and existing diesel/rental/allowance rules. See `MULTI_ACTIVITY_REPORTS.md`.
+
+- `20261212_message_presence.sql` — availability states, independent browser-session heartbeats and short-lived typing indicators; run manually after `20261211_private_messages.sql`. Existing messaging remains usable before setup.
