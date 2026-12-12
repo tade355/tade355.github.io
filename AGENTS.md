@@ -79,6 +79,22 @@ Dashboard basis starts **10 Oct 2026** (`DASHBOARD_BASIS_FROM`). Dates before it
 - Diesel logistics: 50 per litre supplied to company-owned and rented dozers.
 - Rex work-order invoices, letterhead and CEO signature live in `rexInvoice*.js`, `views/workOrderInvoices.js` and `erp/assets`.
 
+## Working with other agents (Claude and Codex share this repository)
+
+The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the other and sometimes in the same week. `master` is the single source of truth; the live ERP is whatever is on it.
+
+1. **Start every session by reading the current state.** Use a full clone (`git fetch --unshallow` if it is shallow: a shallow clone makes history look rewritten), `git fetch origin`, then `git log --oneline -15` and the newest notes in `erp/*.md`. Do not work from a stale branch or from memory of an earlier session.
+2. **Build on what is there.** Do not rewrite, rename or "tidy" another agent's work unless the owner asked. If something looks wrong, say what and why in the hand-off note and fix only what you were asked to fix.
+3. **One area at a time.** Before changing a page or module, check `git log -5 -- <file>`; if it changed in the last day or two, keep your change small and say so in the commit message.
+4. **Small, tested commits straight to `master`** (see "Always verify after a push" above). Run `npm test` and the matching `tools/*_smoke.cjs` for the page you touched.
+5. **Migrations are never run silently.** Write the SQL file in `erp/supabase/`, add it to `INDEX.md`, make the app work until it is run, and tell the owner to run it and in what order. Say in the hand-off note which migrations are written but not yet run.
+6. **Data changes** are made with `tools/erp_rest.py` or the Data Import page, never by deleting a record you did not create, and are reported to the owner as recorded, assumed, needs a decision.
+7. **Leave a hand-off note** at the end of a session: add a dated entry below (three lines: what changed, what is waiting on the owner, what the next agent should check). Keep the last ten entries; delete older ones.
+
+### Hand-off notes (newest first)
+
+- 2026-12-12 (Claude): joined after about two months of Codex work. Added this section; reviewed `master` (see the owner's chat for findings). Waiting on the owner: whether migrations 0041 to 0084 have all been run in Supabase, and the open October decisions (duplicate oil requests FR-78 and FR-112, Gladness's 19 Oct oil request). Next agent: confirm which migrations are live before relying on audit_log, the approval guard or `save_record_with_items`.
+
 ## Migrations
 
 SQL files in `erp/supabase/` (index in `INDEX.md`) are run by hand in the Supabase SQL editor. Shipping a migration file is not running it: after adding one, tell the owner to run it, and write the app code so it still works until then. `0041_data_safety.sql` (atomic save, audit log, approval guard, owner flag) is waiting to be run unless the owner says otherwise.
