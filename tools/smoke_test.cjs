@@ -3,6 +3,8 @@
 //   node tools/smoke_test.cjs                 # built-in tiny dataset
 //   FIXTURE=rows.json node tools/smoke_test.cjs   # {"table_name": [snake_case rows]} to test with real-shaped data
 // No password or network is needed. Chromium: set CHROMIUM_PATH if it is not found.
+// Takes several minutes (every tab of every page, twice). Do not pipe it through `tail`/`head` with a short timeout:
+// it prints progress as it goes. ROUTES=operations,fleet and WIDTHS=400 narrow a run to what you touched.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -114,6 +116,10 @@ function startServer() {
       await page.waitForSelector('main.view', { timeout: 15000 }).catch(() => {});
       await page.waitForFunction(() => (document.querySelector('main.view')?.innerText || '').trim().length > 20, null, { timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(500);
+      // The router sends a user it cannot serve back to the home page. Without this check such a page
+      // looks fine (home is not empty), so make a redirect a failure.
+      const landed = await page.evaluate(() => location.hash.replace('#/', '').split('?')[0]);
+      if (landed !== route) problems.push(`[${width}] ${route}: redirected to "${landed}" (no access for the test user, or the page failed to load)`);
       const tabs = await page.$$eval('main.view .tab-btn', (b) => b.map((x) => x.textContent.trim()));
       const check = async (label) => {
         const info = await page.evaluate(() => {
