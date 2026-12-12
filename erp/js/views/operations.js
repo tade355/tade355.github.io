@@ -664,7 +664,6 @@ export function renderOperations(container) {
   let searchQuery = '';
   const searchInput = el('input', { type: 'search', placeholder: 'Search by site, equipment, operator, or notes…' });
   const searchBar = el('div', { class: 'search-bar' }, [searchInput]);
-  container.appendChild(searchBar);
   searchInput.addEventListener('input', () => {
     searchQuery = searchInput.value.trim().toLowerCase();
     refresh();
@@ -672,6 +671,7 @@ export function renderOperations(container) {
 
   const remarksPanel = el('div', { 'aria-label': 'Daily report remarks' });
   container.appendChild(remarksPanel);
+  container.appendChild(searchBar); // directly above the report table it filters
   const tableContainer = el('div');
   container.appendChild(tableContainer);
 
@@ -722,12 +722,13 @@ export function renderOperations(container) {
       statCard({ label: 'Reports', value: String(groupActivityReports(rows).length) }),
     );
     renderTable(milestoneSummary, {
+      compactColumns: ['project', 'milestone', 'quantity', 'hours', 'fuel', 'reports'],
       columns: [
         { key: 'project', label: 'Project' }, { key: 'milestone', label: 'Milestone' },
-        { key: 'quantity', label: 'Output', render: (row) => row.quantity.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ' + row.unit },
-        { key: 'hours', label: 'Hours', render: (row) => row.hours.toLocaleString() },
-        { key: 'fuel', label: 'Fuel (L)', render: (row) => row.fuel.toLocaleString() },
-        { key: 'reports', label: 'Reports' },
+        { key: 'quantity', label: 'Output', numeric: true, render: (row) => row.quantity.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ' + row.unit },
+        { key: 'hours', label: 'Hours', numeric: true, render: (row) => row.hours.toLocaleString() },
+        { key: 'fuel', label: 'Fuel (L)', numeric: true, render: (row) => row.fuel.toLocaleString() },
+        { key: 'reports', label: 'Reports', numeric: true },
       ], rows: milestones, emptyText: 'No milestones for the selected project and dates.',
     });
 
@@ -748,7 +749,7 @@ export function renderOperations(container) {
           return text;
         } },
         { key: 'operator', label: 'Operator', render: (r) => employees.find((e) => e.id === r.operatorId)?.name || 'Unknown' },
-        { key: 'hoursWorked', label: 'Hours', render: (r) => `${r.hoursWorked} h` },
+        { key: 'hoursWorked', label: 'Hours', numeric: true, render: (r) => `${r.hoursWorked} h` },
         { key: 'timeResumed', label: 'Resumed', render: (r) => formatClock(r.timeResumed) },
         { key: 'timeClosed', label: 'Closed', render: (r) => formatClock(r.timeClosed) },
         { key: 'downtime', label: 'Downtime', render: (r) => {
@@ -762,9 +763,9 @@ export function renderOperations(container) {
         } },
         { key: 'operationType', label: 'Activities', wrap:true, render:r=>r._activities ? r._activities.map(line=>line.operationType+' · '+line.hoursWorked+' h').join(' / ') : r.operationType },
         { key: 'quantity', label: 'Quantity', render: (r) => r._activities ? r._activities.map(line=>line.operationType+': '+(isCorrectionOperationType(line.operationType)?'No new area':line.quantity+' '+unitForOperationType(line.operationType))).join(' / ') : isCorrectionOperationType(r.operationType)?'No new area':`${r.quantity} ${unitForOperationType(r.operationType)}` },
-        { key: 'fuelUsed', label: 'Diesel used', render: (r) => `${r.fuelUsed} L` },
-        { key: 'closingDiesel', label: 'Closing diesel', render: (r) => (r.closingDiesel === null || r.closingDiesel === undefined ? '—' : `${r.closingDiesel} L`) },
-        { key: 'dieselState', label: 'Diesel check', render: (r) => r.dieselState ? statusPill(r.dieselState) : 'Legacy report' },
+        { key: 'fuelUsed', label: 'Diesel used', shortLabel: 'Used', numeric: true, render: (r) => `${r.fuelUsed} L` },
+        { key: 'closingDiesel', label: 'Closing diesel', shortLabel: 'Closing', numeric: true, render: (r) => (r.closingDiesel === null || r.closingDiesel === undefined ? '—' : `${r.closingDiesel} L`) },
+        { key: 'dieselState', label: 'Diesel check', shortLabel: 'Check', render: (r) => r.dieselState ? statusPill(r.dieselState) : 'Legacy report' },
         { key: 'measuredClosingDiesel', label: 'Measured tank', render: (r) => r.measuredClosingDiesel == null ? '—' : `${r.measuredClosingDiesel} L` },
         { key: 'workType', label: 'Work Type', render: (r) => (r.workType ? statusPill(r.workType) : '—') },
         { key: 'status', label: 'Status', render: (r) => statusPill(r.status) },

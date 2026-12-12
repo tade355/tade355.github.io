@@ -306,14 +306,14 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
   setTableView(savedView);
   viewToggle.addEventListener('click',()=>{const enabled=!table.classList.contains('table-phone-comparison');setTableView(enabled);writePreference('tableView',scope,enabled?'table':'cards');requestAnimationFrame(updateFloatingScrollbar);});
   sortSelect.addEventListener('change',()=>{const [index,direction]=sortSelect.value.split(':');sorting=sortSelect.value?{index:Number(index),direction}:null;writePreference('sort',scope,sorting);draw();});
-  const numericColumn = c => (isMetricColumn(c)||(compactColumns&&/^(opening|closing|issued|used|expected|reported|confirmed|difference|distributed|discrepancy|closingExpected|closingReported|newInRange|distributedInRange|usedInRange|tomorrowNeed|nextDayNeed|tankLoss|carryover|otherMovement|recordedClosing)$/.test(c.key)));
+  const numericColumn = c => typeof c.numeric === 'boolean' ? c.numeric : (isMetricColumn(c)||(compactColumns&&/^(opening|closing|issued|used|expected|reported|confirmed|difference|distributed|discrepancy|closingExpected|closingReported|newInRange|distributedInRange|usedInRange|tomorrowNeed|nextDayNeed|tankLoss|carryover|otherMovement|recordedClosing)$/.test(c.key)));
   const headers = columns.map((c, index) => {
     const th = el('th', { class: [c.className,numericColumn(c) ? 'table-cell-metric' : ''].filter(Boolean).join(' ') || undefined, scope: 'col' });
     if (c.sort === false || !c.label || c.key === 'actions') { th.textContent = c.label; return th; }
     th.appendChild(el('button', { class: 'table-sort', type: 'button', title: `Sort by ${c.label}`, onClick: () => {
       sorting = { index, direction: sorting?.index === index && sorting.direction === 'asc' ? 'desc' : 'asc' };
       writePreference('sort', scope, sorting); draw();
-    } }, c.label));
+    } }, c.shortLabel || c.label));
     return th;
   });
   const thead = el('thead', {}, [el('tr', {}, headers)]);

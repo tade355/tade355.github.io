@@ -96,14 +96,16 @@ function renderStationLedgerTab(container) {
     ]));
 
     renderTable(balancesContainer, {
+      // Eight figures fit one row at the compact size; short headings keep the full names in CSV and card labels.
+      compactColumns: ['station', 'totalPrepaid', 'litresPurchased', 'litresSupplied', 'balanceDiesel', 'balanceFunds', 'creditOwed', 'status'],
       columns: [
         { key: 'station', label: 'Station' },
-        { key: 'totalPrepaid', label: 'Total Prepaid', render: (r) => formatCurrency(r.totalPrepaid) },
-        { key: 'litresPurchased', label: 'Litres Purchased', render: (r) => `${r.litresPurchased.toLocaleString()} L` },
-        { key: 'litresSupplied', label: 'Litres Supplied', render: (r) => `${r.litresSupplied.toLocaleString()} L` },
-        { key: 'balanceDiesel', label: 'Station Owes Us (Diesel)', render: (r) => el('strong', { class: r.balanceDiesel > 0 ? 'text-critical' : 'text-good' }, `${r.balanceDiesel.toLocaleString()} L`) },
-        { key: 'balanceFunds', label: 'Station Owes Us (Funds)', render: (r) => el('strong', { class: r.balanceFunds > 0 ? 'text-critical' : 'text-good' }, formatCurrency(r.balanceFunds)) },
-        { key: 'creditOwed', label: 'We Owe Station (Credit)', render: (r) => el('strong', { class: r.creditOwed > 0 ? 'text-critical' : 'text-good' }, formatCurrency(r.creditOwed)) },
+        { key: 'totalPrepaid', label: 'Total Prepaid', shortLabel: 'Prepaid', numeric: true, render: (r) => formatCurrency(r.totalPrepaid) },
+        { key: 'litresPurchased', label: 'Litres Purchased', shortLabel: 'Litres bought', numeric: true, render: (r) => `${r.litresPurchased.toLocaleString()} L` },
+        { key: 'litresSupplied', label: 'Litres Supplied', shortLabel: 'Litres supplied', numeric: true, render: (r) => `${r.litresSupplied.toLocaleString()} L` },
+        { key: 'balanceDiesel', label: 'Station Owes Us (Diesel)', shortLabel: 'Owes us (L)', numeric: true, render: (r) => el('strong', { class: r.balanceDiesel > 0 ? 'text-critical' : 'text-good' }, `${r.balanceDiesel.toLocaleString()} L`) },
+        { key: 'balanceFunds', label: 'Station Owes Us (Funds)', shortLabel: 'Owes us (₦)', numeric: true, render: (r) => el('strong', { class: r.balanceFunds > 0 ? 'text-critical' : 'text-good' }, formatCurrency(r.balanceFunds)) },
+        { key: 'creditOwed', label: 'We Owe Station (Credit)', shortLabel: 'We owe (credit)', numeric: true, render: (r) => el('strong', { class: r.creditOwed > 0 ? 'text-critical' : 'text-good' }, formatCurrency(r.creditOwed)) },
         { key: 'status', label: 'Status', render: (r) => statusPill(r.status) },
       ],
       rows: balances,

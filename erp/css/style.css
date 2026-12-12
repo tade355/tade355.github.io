@@ -2090,6 +2090,7 @@ a.btn { text-decoration: none; }
 .compact-record-table{font-size:.82rem;min-width:0;width:100%;font-variant-numeric:tabular-nums}
 .compact-record-table th{font-size:.7rem;letter-spacing:.025em;min-width:0;padding:11px 10px}
 .compact-record-table td{padding:11px 10px;vertical-align:top;line-height:1.45}
+.compact-record-table td.cell-wrap{min-width:10rem;max-width:24rem}
 .compact-record-table .table-cell-metric{text-align:right;white-space:nowrap}
 .compact-record-table .record-equipment,.compact-record-table .record-name{min-width:110px;font-weight:600}
 .compact-record-table .record-date{min-width:96px;white-space:nowrap}
