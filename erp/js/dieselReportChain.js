@@ -8,6 +8,7 @@ export function compareDieselReports(a, b) {
   return String(a.date || '').localeCompare(String(b.date || ''))
     || (clock(a.timeResumed) || clock(a.timeClosed) || '23:59').localeCompare(clock(b.timeResumed) || clock(b.timeClosed) || '23:59')
     || (clock(a.timeClosed) || '23:59').localeCompare(clock(b.timeClosed) || '23:59')
+    || (a.reportGroupId && a.reportGroupId === b.reportGroupId ? Number(a.activitySequence||0)-Number(b.activitySequence||0) : 0)
     || String(a.createdAt || a.id || '').localeCompare(String(b.createdAt || b.id || ''));
 }
 export function precedingDieselReports(reports, draft) {

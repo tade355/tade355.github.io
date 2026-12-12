@@ -236,6 +236,33 @@ async function readAfterSave(key, id, fallback) {
 }
 
 export const store = {
+  async multiActivityReportsAvailable() {
+    const {data,error}=await supabase.rpc('multi_activity_reports_version');
+    if (error && isMissingFunction(error)) return false;
+    if (error) throw new Error('Could not check multi-activity reporting. Refresh and try again.');
+    return data === 1;
+  },
+  async saveActivityReport(groupId, entries, previous=[]) {
+    const rows=[];
+    for (const entry of entries) {
+      const {updatedAt, ...rest}=entry;
+      rows.push(rowToDb({...rest,id:entry.id || await unusedId('operations')}));
+    }
+    const {error}=await supabase.rpc('save_activity_report',{
+      p_group_id:groupId,p_rows:rows,
+      p_previous:previous.map(r=>({id:r.id,updated_at:r.updatedAt})),p_delete:false,
+    });
+    if(error) throw new Error('Could not save the report. No partial report was saved. '+error.message);
+    emitRecordAction(previous.length?'updated':'created','operations');
+    await store.refreshDieselBalances('operations');
+  },
+  async deleteActivityReport(groupId, previous) {
+    const {error}=await supabase.rpc('save_activity_report',{
+      p_group_id:groupId,p_rows:[],p_previous:previous.map(r=>({id:r.id,updated_at:r.updatedAt})),p_delete:true,
+    });
+    if(error) throw new Error('Could not delete the report. '+error.message);
+    await store.refreshDieselBalances('operations');
+  },
   async dieselSafeguardsAvailable() {
     const { data, error } = await supabase.rpc('diesel_safeguards_version');
     if (error) {

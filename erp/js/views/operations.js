@@ -1,3 +1,4 @@
+import {activityFuel, validateActivities, splitActivityReport, groupActivityReports} from '../multiActivityReport.js';
 import { reportDieselPreview } from '../reportDieselPreview.js';
 import { recentReportRemarks } from '../reportRemarks.js';
 import { DIESEL_READING_VARIANCE_LITRES } from '../rules.js';
@@ -117,6 +118,11 @@ function defaultSupervisorId() {
 }
 
 async function openForm(record, refresh, defaults={}) {
+  if (record?.reportGroupId) record = groupActivityReports(store.get('operations').filter(r => r.reportGroupId === record.reportGroupId))[0];
+  let multiAvailable = false;
+  try { multiAvailable = await store.multiActivityReportsAvailable(); } catch (error) { window.alert(error.message); return; }
+  const groupId = record?.reportGroupId || crypto.randomUUID();
+  const reportRows = () => store.get('operations').filter(r => !record?.reportGroupId || r.reportGroupId !== record.reportGroupId);
   let safeguards = false;
   try { safeguards = await store.dieselSafeguardsAvailable(); }
   catch (error) { window.alert(error.message); return; }
@@ -160,6 +166,13 @@ async function openForm(record, refresh, defaults={}) {
       const downtimeField = textField('downtimeTotalMinutes', 'Downtime (minutes)', 'number', recordDowntimeMinutes);
       const hoursField = textField('hoursWorked', 'Hours Worked — fills in from Time In/Out minus Downtime', 'number', record?.hoursWorked, true);
 
+      let activityRows = [];
+      const readActivities = () => activityRows.length ? activityRows.map(row => ({
+        id:row.original?.id, updatedAt:row.original?.updatedAt,
+        operationType:row.type.querySelector('select').value,
+        hoursWorked:activityRows.length === 1 ? Number(hoursField.querySelector('input').value) : Number(row.hours.querySelector('input').value),
+        quantity:Number(row.quantity.querySelector('input').value),
+      })) : [{operationType:operationTypeField.querySelector('select').value,hoursWorked:Number(hoursField.querySelector('input').value),quantity:Number(quantityField.querySelector('input').value)}];
       const operationTypeField = selectField('operationType', 'Operation Type', OPERATION_TYPES.map((t) => ({ value: t.value, label: `${t.value} (${t.unit})` })), isNew ? lastOperationTypeFor('', seedSite) : record?.operationType);
       const quantityField = textField('quantity', 'Quantity (unit shown next to the selected Operation Type)', 'number', record?.quantity, true);
       const statusField = selectField('status', 'Status', [
@@ -193,7 +206,7 @@ async function openForm(record, refresh, defaults={}) {
       function updateDieselPreview() {
         const manual = dieselCorrectionMode || (record?.dieselManualOverride && !clearDieselOverride);
         const measured = measuredClosingField.querySelector('input').value;
-        currentDieselPreview = safeguards && !manual ? reportDieselPreview({reports:store.get('operations'), distributions:store.get('dieselSiteDistributions'),draft:dieselDraft(),reportedSupply:dieselSuppliedField.querySelector('input').value,used:fuelField.querySelector('input').value,measuredClosing:measured}) : null;
+        currentDieselPreview = safeguards && !manual ? reportDieselPreview({reports:reportRows(), distributions:store.get('dieselSiteDistributions'),draft:dieselDraft(),reportedSupply:dieselSuppliedField.querySelector('input').value,used:fuelField.querySelector('input').value,measuredClosing:measured}) : null;
         const expected = currentDieselPreview?.expectedClosing ?? Number(closingDieselField.querySelector('input').value);
         physicalVariance = measured === '' ? null : Number(measured)-expected;
         expectedClosingText.textContent = `Expected closing: ${expected.toFixed(1)} L`;
@@ -249,11 +262,11 @@ async function openForm(record, refresh, defaults={}) {
         if (dieselCorrectionMode || (record?.dieselManualOverride && !clearDieselOverride)) return;
         const equipment = equipmentField.querySelector('select').value;
         const date = dateField.querySelector('input').value;
-        const prevClosing = previousDieselClosing(store.get('operations'), dieselDraft(), store.get('dieselSiteDistributions'));
-        const confirmed = unallocatedDieselSupply(store.get('operations'), dieselDraft(), store.get('dieselSiteDistributions'));
+        const prevClosing = previousDieselClosing(reportRows(), dieselDraft(), store.get('dieselSiteDistributions'));
+        const confirmed = unallocatedDieselSupply(reportRows(), dieselDraft(), store.get('dieselSiteDistributions'));
         const supplied = safeguards ? Number(confirmed || 0) : Number(dieselSuppliedField.querySelector('input').value) || 0;
         if (prevClosing === null && !supplied && !safeguards) return;
-        const firstToday = !precedingDieselReports(store.get('operations'), dieselDraft()).some(row => row.date === date);
+        const firstToday = !precedingDieselReports(reportRows(), dieselDraft()).some(row => row.date === date);
         const movements = safeguards && firstToday ? tankTransferDelta(store.get('dieselSiteDistributions').filter(row => row.date === date), equipment, date) : 0;
         openingDieselField.querySelector('input').value = ((prevClosing || 0) + supplied + movements).toFixed(1);
       }
@@ -268,7 +281,7 @@ async function openForm(record, refresh, defaults={}) {
         const date = dateField.querySelector('input').value;
         const project = siteField.querySelector('select').value;
         if (!equipment || !date || !project) return;
-        const supplied = unallocatedDieselSupply(store.get('operations'), dieselDraft(), store.get('dieselSiteDistributions'));
+        const supplied = unallocatedDieselSupply(reportRows(), dieselDraft(), store.get('dieselSiteDistributions'));
         if (supplied !== null && (!safeguards || dieselSuppliedField.querySelector('input').value === '')) dieselSuppliedField.querySelector('input').value = supplied.toFixed(1);
       }
 
@@ -281,11 +294,10 @@ async function openForm(record, refresh, defaults={}) {
         const opType = operationTypeField.querySelector('select').value;
         const hours = Number(hoursField.querySelector('input').value) || 0;
         const draft = dieselDraft();
-        const priorHours = precedingDieselReports(store.get('operations'), draft)
+        const priorHours = precedingDieselReports(reportRows(), draft)
           .filter(row => row.date === draft.date && row.operationType !== 'Trekking')
           .reduce((sum,row) => sum + Number(row.hoursWorked || 0),0);
-        const used = opType === 'Trekking' ? dieselUsedFor(asset, opType, hours)
-          : dieselUsedFor(asset, opType, priorHours + hours) - dieselUsedFor(asset, opType, priorHours);
+        const used = activityFuel(readActivities(), asset, priorHours).reduce((sum,value) => sum+value,0);
         fuelField.querySelector('input').value = used.toFixed(1);
       }
 
@@ -369,9 +381,49 @@ async function openForm(record, refresh, defaults={}) {
         timeResumedField, timeClosedField, downtimeReasonField, downtimeField, hoursField,
       ]);
 
-      const workGrid = el('div', { class: 'form-grid-2' }, [
-        operationTypeField, quantityField, statusField,
-      ]);
+      const workGrid = el('div', {class:'activity-report-list'});
+      const activityList = el('div', {class:'activity-report-list'});
+      const activitySummary = el('p', {class:'section-subtitle',role:'status','aria-live':'polite'});
+      function updateActivities() {
+        const lines=readActivities(), total=lines.reduce((sum,line)=>sum+Number(line.hoursWorked||0),0);
+        activitySummary.textContent = lines.length > 1 ? total.toFixed(2)+' of '+Number(hoursField.querySelector('input').value||0).toFixed(2)+' hours allocated' : 'One activity uses the total hours above.';
+        activityRows.forEach((row,index) => {
+          row.heading.textContent='Activity '+(index+1);
+          row.hours.hidden=activityRows.length===1; row.hours.style.display=row.hours.hidden?'none':'';
+          row.remove.hidden=activityRows.length===1;
+          const trekking=row.type.querySelector('select').value==='Trekking';
+          row.quantity.hidden=trekking;row.quantity.style.display=trekking?'none':'';
+          row.quantity.querySelector('.field-label').textContent='Output ('+unitForOperationType(row.type.querySelector('select').value)+')';
+        });
+        recomputeDieselUsed(); recomputeClosingDiesel();
+      }
+      function addActivity(line={},first=false) {
+        const type=first?operationTypeField:selectField('activityType','Activity',OPERATION_TYPES.map(t=>({value:t.value,label:t.value})),line.operationType||'Trekking');
+        const quantity=first?quantityField:textField('activityQuantity','Output','number',line.quantity??0);
+        const hours=textField('activityHours','Hours','number',line.hoursWorked??0);
+        Object.assign(hours.querySelector('input'),{min:'0',max:'24',step:'0.25'});
+        const heading=el('strong',{});
+        const remove=el('button',{type:'button',class:'btn btn-ghost','aria-label':'Remove activity'},'Remove');
+        const card=el('section',{class:'activity-report-card'},[el('div',{class:'activity-report-heading'},[heading,remove]),el('div',{class:'form-grid-2'},[type,hours,quantity])]);
+        const row={original:line.id?line:null,type,quantity,hours,heading,remove,card};
+        activityRows.push(row);activityList.appendChild(card);
+        remove.addEventListener('click',()=>{activityRows=activityRows.filter(r=>r!==row);card.remove();updateActivities();});
+        type.querySelector('select').addEventListener('change',updateActivities);
+        [hours,quantity].forEach(field=>field.querySelector('input').addEventListener('input',updateActivities));
+      }
+      const initialLines=record?._activities || [record || {}];
+      initialLines.forEach((line,index)=>addActivity(line,index===0));
+      const addActivityButton=el('button',{type:'button',class:'btn btn-ghost'},'+ Add activity');
+      addActivityButton.addEventListener('click',()=>{
+        if(!multiAvailable){window.alert('Run the multi-activity SQL setup first. Single-activity reports still work.');return;}
+        if(activityRows.length>=12){window.alert('Use up to 12 activities in one report.');return;}
+        if(dieselCorrectionMode || record?.dieselManualOverride){window.alert('Multi-activity reports use automatic diesel calculations. Resolve the manual correction first.');return;}
+        if(activityRows.length===1)activityRows[0].hours.querySelector('input').value=hoursField.querySelector('input').value;
+        addActivity();updateActivities();
+      });
+      hoursField.querySelector('input').addEventListener('input',updateActivities);
+      [timeResumedField,timeClosedField,downtimeField].forEach(field=>field.querySelector('input').addEventListener('input',updateActivities));
+      workGrid.append(activityList,addActivityButton,activitySummary,statusField);
 
       const dieselGrid = el('div', { class:'form-grid-2' }, [dieselSuppliedField, ...(safeguards ? [measuredClosingField] : [])]);
       calculationDetails.appendChild(el('div', {class:'form-grid-2'}, [openingDieselField,fuelField,closingDieselField]));
@@ -426,6 +478,7 @@ async function openForm(record, refresh, defaults={}) {
         recomputeClosingDiesel();
       }
 
+      updateActivities();
       const notesInput = el('textarea', { name: 'notes', rows: 2 });
       notesInput.value = record?.notes || '';
       const notesField = el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Notes'), notesInput]);
@@ -465,6 +518,10 @@ async function openForm(record, refresh, defaults={}) {
             window.alert('Add a brief reason for the difference between the actual and expected tank reading.'); return;
           }
         }
+        const lines=readActivities();
+        try { validateActivities(lines,Number(hoursField.querySelector('input').value)); }
+        catch(error){window.alert(error.message);return;}
+        if(lines.length>1 && dieselCorrectionMode){window.alert('Use automatic diesel calculations for a multi-activity report.');return;}
         const equipment = equipmentField.querySelector('select').value;
         const relevant = needsWorkType(equipment);
         const workType = relevant ? workTypeField.querySelector('select').value : null;
@@ -488,8 +545,8 @@ async function openForm(record, refresh, defaults={}) {
           // of downtimeHours/downtimeMinutes keeps working.
           downtimeHours: downtimeRaw === '' ? null : Math.floor(downtimeTotal / 60),
           downtimeMinutes: downtimeRaw === '' ? null : downtimeTotal % 60,
-          operationType: operationTypeField.querySelector('select').value,
-          quantity: Number(quantityField.querySelector('input').value) || 0,
+          operationType: lines[0].operationType,
+          quantity: lines[0].quantity,
           openingDiesel: openingDieselField.querySelector('input').value === '' ? null : Number(openingDieselField.querySelector('input').value),
           dieselSupplied: dieselSuppliedField.querySelector('input').value === '' ? null : Number(dieselSuppliedField.querySelector('input').value),
           closingDiesel: closingDieselField.querySelector('input').value === '' ? null : Number(closingDieselField.querySelector('input').value),
@@ -521,7 +578,11 @@ async function openForm(record, refresh, defaults={}) {
         try {
           submitBtn.disabled = true;
           submitBtn.textContent = 'Saving…';
-          if (record) await store.update('operations', record.id, payload);
+          if (multiAvailable && !payload.dieselManualOverride) {
+            const priorHours=precedingDieselReports(reportRows(),dieselDraft()).filter(r=>r.date===payload.date && r.operationType!=='Trekking').reduce((sum,r)=>sum+Number(r.hoursWorked||0),0);
+            const entries=splitActivityReport(payload,lines,{groupId,asset:store.get('inventory').find(i=>i.name===equipment),hoursBefore:priorHours});
+            await store.saveActivityReport(groupId,entries,record?._activities || (record?[record]:[]));
+          } else if (record) await store.update('operations', record.id, payload);
           else await store.add('operations', payload);
           closeModal();
           refresh();
@@ -544,7 +605,7 @@ async function openForm(record, refresh, defaults={}) {
       container.appendChild(heading('Hours', 'Enter Time In and Time Out and Hours Worked calculates itself, minus any downtime.'));
       container.appendChild(timeGrid);
 
-      container.appendChild(heading('Work done'));
+      container.appendChild(heading('Work done', 'List activities in order. Their hours must add up to the total above.'));
       container.appendChild(workGrid);
 
       container.appendChild(heading('Diesel', 'Enter any supply received and the actual tank reading. Expected closing updates with your hours; pending supply remains provisional.'));
@@ -653,7 +714,7 @@ export function renderOperations(container) {
       statCard({ label: 'Fuel Used', value: totalFuel.toLocaleString() + ' L' }),
       statCard({ label: 'Downtime', value: Math.floor(totalDowntimeMinutes / 60) + 'h ' + (totalDowntimeMinutes % 60) + 'm' }),
       statCard({ label: 'Ongoing Projects', value: String(ongoing) }),
-      statCard({ label: 'Reports', value: String(rows.length) }),
+      statCard({ label: 'Reports', value: String(groupActivityReports(rows).length) }),
     );
     renderTable(milestoneSummary, {
       columns: [
@@ -693,8 +754,8 @@ export function renderOperations(container) {
           if (mins) parts.push(`${mins}m`);
           return `${parts.join(' ')}${r.downtimeReason ? ` — ${r.downtimeReason}` : ''}`;
         } },
-        { key: 'operationType', label: 'Operation Type' },
-        { key: 'quantity', label: 'Quantity', render: (r) => `${r.quantity} ${unitForOperationType(r.operationType)}` },
+        { key: 'operationType', label: 'Activities', wrap:true, render:r=>r._activities ? r._activities.map(line=>line.operationType+' · '+line.hoursWorked+' h').join(' / ') : r.operationType },
+        { key: 'quantity', label: 'Quantity', render: (r) => r._activities ? r._activities.map(line=>line.operationType+': '+line.quantity+' '+unitForOperationType(line.operationType)).join(' / ') : `${r.quantity} ${unitForOperationType(r.operationType)}` },
         { key: 'fuelUsed', label: 'Fuel', render: (r) => `${r.fuelUsed} L` },
         { key: 'closingDiesel', label: 'C. Diesel', render: (r) => (r.closingDiesel === null || r.closingDiesel === undefined ? '—' : `${r.closingDiesel} L`) },
         { key: 'dieselState', label: 'Diesel check', render: (r) => r.dieselState ? statusPill(r.dieselState) : 'Legacy report' },
@@ -710,7 +771,8 @@ export function renderOperations(container) {
             onDelete: async () => {
               if (!confirmDelete(`${r.siteName} — ${formatDate(r.date)}`)) return;
               try {
-                await store.remove('operations', r.id);
+                if(r.reportGroupId) await store.deleteActivityReport(r.reportGroupId,r._activities);
+                else await store.remove('operations', r.id);
                 refresh();
               } catch (err) {
                 window.alert(err.message || 'Could not delete this report.');
@@ -719,7 +781,7 @@ export function renderOperations(container) {
           }),
         },
       ],
-      rows,
+      rows:groupActivityReports(rows),
       emptyText: 'No operations logged yet.',
     });
   }

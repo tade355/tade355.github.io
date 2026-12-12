@@ -163,7 +163,7 @@ export function createDozerCostLookup(rows, ownershipFor, hourlyRateAsOf, dailyR
   const own = name => typeof ownershipFor === 'function' ? (ownershipFor(name) || 'Company') : (ownershipFor.get(name) || 'Company');
   const buckets = new Map(), byRow = new Map(), byId = new Map();
   const minutes = o => { const p = String(o.timeResumed || '').split(':').map(Number); return p.length === 2 && p.every(Number.isFinite) ? p[0] * 60 + p[1] : Infinity; };
-  const ordered = (rows || []).map((row, index) => ({ row, index })).sort((a, b) => String(a.row.date || '').localeCompare(String(b.row.date || '')) || minutes(a.row) - minutes(b.row) || a.index - b.index);
+  const ordered = (rows || []).map((row, index) => ({ row, index })).sort((a, b) => String(a.row.date || '').localeCompare(String(b.row.date || '')) || minutes(a.row) - minutes(b.row) || (a.row.reportGroupId && a.row.reportGroupId === b.row.reportGroupId ? Number(a.row.activitySequence||0)-Number(b.row.activitySequence||0) : 0) || a.index - b.index);
   const calculate = (o, before = 0) => {
     const ownership = own(o.equipment), rate = hourlyRateAsOf(o.equipment, o.date), daily = dailyRateAsOf(o.equipment, o.date);
     const hours = Math.max(0, Number(o.hoursWorked) || 0);

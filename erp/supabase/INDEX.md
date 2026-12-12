@@ -96,3 +96,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 - `20261211_private_messages.sql` — private direct and assignment-scoped project conversations, idempotent sends, read receipts and generic alerts. No existing module permissions change.
 - `20261211_fund_request_reminders.sql` — requester/COO/CEO approval and payment reminders, immutable sender/time/note history, one-hour shared cooldown, in-app notifications and strict current-payment authorization. Run manually after A/B signatures; does not alter requests or payments.
 - `20261211_gladness_allowance_requester.sql` — allows active EMP-35 with Accounts/Admin access to submit reserved operator allowance cycles. Requires existing allowance claims/requester setup; preserves atomic duplicate-period, stale-balance and B/F safeguards. Gladness must use the dedicated claim flow. Run manually; no historical balances change.
+
+- `20261212_multi_activity_reports.sql` — one mobile report with activity lines; atomic saves and existing diesel/rental/allowance rules. See `MULTI_ACTIVITY_REPORTS.md`.
