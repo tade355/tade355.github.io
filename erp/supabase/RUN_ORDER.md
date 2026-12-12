@@ -83,6 +83,7 @@ Files before `0041` run in plain number order (`schema.sql` already contains 001
 68. `20261211_fund_request_reminders.sql`
 69. `20261211_gladness_allowance_requester.sql`
 70. `20261212_multi_activity_reports.sql`
+71. `20261212_message_presence.sql` (after `20261211_private_messages.sql`; Codex has not run it)
 
 (`0057` and `0058` do not exist; the numbering skips them.)
 

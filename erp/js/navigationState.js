@@ -1,3 +1,4 @@
+import { enhanceCustomTables } from './compactTables.js';
 let userScope = 'anonymous';
 export function setNavigationUser(id) { userScope = id || 'anonymous'; }
 export function preferenceKey(kind, key) { return `erp-navigation-v1:${userScope}:${kind}:${key}`; }
@@ -41,6 +42,8 @@ export function enhanceViewNavigation(view, route) {
   }
   function wire() {
     if (stopped) return;
+    enhanceCustomTables(view);
+    enhanceCustomTables(document.getElementById('modalRoot'));
     bars().forEach((bar, level) => {
       if (!view.contains(bar)) return;
       if (wired.has(bar)) { selected(bar); return; }
@@ -94,5 +97,7 @@ export function enhanceViewNavigation(view, route) {
   restoring = false;
   syncURL();
   observer.observe(view,{childList:true,subtree:true});
+  const modal = document.getElementById('modalRoot');
+  if (modal) observer.observe(modal,{childList:true,subtree:true});
   return () => { stopped = true; observer.disconnect(); };
 }

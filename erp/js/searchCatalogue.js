@@ -13,7 +13,7 @@ export const CATALOGUE = [
  {kind:'Page',route:'projectWorkspace',label:'Daily Project Workspace',words:'today tomorrow prepare close day project checklist work reports diesel confirmation physical count maintenance handover transport'},
  {kind:'Feature',route:'projectWorkspace',label:'Tank statement breakdown',words:'statement carryover supplied drilled transfer tank loss maintenance measured variance sources'},
  {kind:'Tab',route:'resourceManagement',tabs:['Diesel','Daily Statement'],label:'Daily Diesel Statement',words:'dozer daily fuel statement supplied drilled losses physical measured closing variance sources'},
- {kind:'Page',route:'messages',label:'Messages',words:'chat inbox colleague staff project conversation direct unread message'},
+ {kind:'Page',route:'messages',label:'Messages',words:'chat inbox colleague staff project conversation direct unread message read receipt eyes typing online offline available busy away presence status'},
  {kind:'Tab',route:'hr',tabs:['Recruitment'],label:'Recruitment',words:'vacancy job application applicant CV cover letter photograph referees interview shortlist maintenance manager hiring'},
  {kind:'Feature',route:'operatorAllowances',label:'Request operator allowance',words:'operator allowance claim cycle brought forward bf outstanding unpaid request payment balance statement'},
  {kind:'Feature',route:'accounting',tabs:['Request Payments'],label:'Operator allowance claim corrections',words:'release rejected unpaid allowance claim correction cycle duplicate'},

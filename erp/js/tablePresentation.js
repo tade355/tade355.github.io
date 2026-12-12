@@ -28,3 +28,20 @@ export function primaryColumnIndexes(columns, preferredKeys) {
   columns.forEach((_,index)=>add(index));
   return selected;
 }
+
+// Wide registers retain identity, key figures, review state and all actions.
+// Other source fields remain in Details and complete exports.
+export function defaultCompactColumns(columns, preferred = []) {
+  if (columns.some(c=>!c.key) || new Set(columns.map(c=>c.key)).size !== columns.length) return null;
+  if (columns.length <= 8) return columns.map(c => c.key);
+  const selected = new Set();
+  const add = c => { if (c && selected.size < 7) selected.add(c.key); };
+  columns.slice(0,2).forEach(add);
+  preferred.map(key=>columns.find(c=>c.key===key)).filter(c=>c&&!/action/i.test(c.key)).slice(0,4).forEach(add);
+  columns.filter(c=>/^(status|state|review|balance|outstanding|total|amount|hoursWorked|quantity)$/i.test(c.key||'')).forEach(add);
+  columns.filter(c=>isMetricColumn(c)&&!/rate|price|unit/i.test(c.key||'')).forEach(add);
+  columns.filter(c=>!/notes?|remarks?|description|attachment|address|reference|signature/i.test(c.key||'')).forEach(add);
+  columns.forEach(add);
+  columns.filter(c=>/action|controls|tools|select|include|checkbox/i.test(c.key||'')||!c.label).forEach(c=>selected.add(c.key));
+  return [...selected];
+}

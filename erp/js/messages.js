@@ -1,3 +1,5 @@
+import { createChatPresence } from './chatPresence.js';
+import { getCurrentUserId } from './session.js';
 import { supabase } from './supabaseClient.js';
 import { el, ico } from './utils.js';
 import { messageUnread } from './messageRules.js';
@@ -9,7 +11,14 @@ export async function chatRPC(name, args = {}) {
     : error.message || 'Could not connect. Please try again.');
   return data;
 }
+let presence, presenceUser;
+export function getChatPresence() {
+  const id=getCurrentUserId();
+  if(!presence || presenceUser!==id){presence?.stop();presenceUser=id;presence=createChatPresence({rpc:chatRPC,employeeId:id,notify:detail=>window.dispatchEvent(new CustomEvent('erp-chat-presence',{detail}))});presence.start();}
+  return presence;
+}
 export function initMessages(container) {
+  getChatPresence();
   const badge=el('span',{class:'notification-count','aria-hidden':'true'});badge.hidden=true;
   const button=el('a',{href:'#/messages',class:'notification-bell erp-message-button','aria-label':'Messages',title:'Messages'},[ico('chat'),badge]);
   container.prepend(button);

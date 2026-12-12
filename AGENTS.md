@@ -98,6 +98,14 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 - 2026-12-12 (Claude): joined after about two months of Codex work. Added this section; reviewed `master` (see the owner's chat for findings). Changed: one source for diesel and overtime rates, removed the two unused dashboard files (`views/dashboard.js`, `views/dashboardFleet.js`; the live Dashboard is `dashboardFleet2.js`), added `erp/supabase/RUN_ORDER.md`, corrected this file. Waiting on the owner: which migrations 0041 to 0084 and the dated files are live (fill in the table at the bottom of RUN_ORDER.md), the diesel chain start-date decision above, and the open October decisions (duplicate oil requests FR-78 and FR-112, Gladness's 19 Oct oil request). Next agent: confirm which migrations are live before relying on audit_log, the approval guard or `save_record_with_items`; the review found privacy gaps that depend on them (payroll run headers readable by Staff, `remote_sync_queue` open to all signed-in users, `fuel_workflows` data readable by any employee on the project, anon can call `next_record_id`) and no tests for `computeProjectStats` in `views/profitability.js`.
 
+- 2026-12-12 (Codex): Teams-inspired Messages layout, read-eye receipts, availability choices and ephemeral typing support. Heartbeats identify independent sessions; hidden phone threads do not mark messages read.
+  Waiting on the owner: run `20261212_message_presence.sql` after the existing private-messages migration; it has NOT been run by Codex.
+  Next agent: verify presence RPCs are live before treating availability/typing as activated; existing chats and read receipts remain supported without this migration.
+
+- 2026-12-12 (Codex): extended compact tables across shared ERP registers and custom reports; retained original controls, full CSV fields and financial calculations. Verified 580 unit tests, responsive light/dark checks, and 11 modules at desktop/phone widths.
+  Waiting on the owner: no SQL or decisions for this presentation release.
+  Next agent: preserve the shared defaults in tablePresentation.js/ui.js and custom-table enhancement in navigationState.js; keep merged-cell reports as scrollable matrices.
+
 ## Migrations
 
 SQL files in `erp/supabase/` (what each does: `INDEX.md`; the order to run them and the ones that must never be re-run: `RUN_ORDER.md`) are run by hand in the Supabase SQL editor. Shipping a migration file is not running it: after adding one, tell the owner to run it, and write the app code so it still works until then. Numbered and dated files interleave, so never sort alphabetically. Which ones are live is unknown until the owner fills in the table in `RUN_ORDER.md`.
@@ -128,3 +136,4 @@ Every response to the owner should state what was recorded, what was assumed, an
 - Fractional hours: use the hours the manager reports; the start and stop times are kept as reported even if they disagree.
 - Collection figures typed in chat can be wrong; the station manager's daily message wins. The 15 Oct 2026 AGO collection was entered as 2,550 L instead of 2,250 L and caused a 300 L gap that took a day to find.
 - Do not mark requests Approved on the owner's behalf; leave them Pending unless told.
+
