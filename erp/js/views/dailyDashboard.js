@@ -29,13 +29,16 @@ const tone = (n) => (n >= 0 ? 'text-good' : 'text-critical');
 
 // A small table builder with click-to-sort headers (numeric columns sort by
 // `sortValue`, text columns alphabetically) and an optional row highlight.
-function sortableTable(columns, rows, { rowClass, footer, compact = false } = {}) {
-  const table = el('table', { class: 'data-table dd-table' + (compact ? ' compact-record-table table-responsive-list' : '') });
+// Every dashboard table shares the compact register style (tight rows, right-aligned
+// figures under right-aligned headings). Tables with a total row keep a plain table on
+// a phone; the rest turn into labelled cards.
+function sortableTable(columns, rows, { rowClass, footer, compact = !footer } = {}) {
+  const table = el('table', { class: 'data-table dd-table compact-record-table' + (compact ? ' table-responsive-list' : '') });
   const tbody = el('tbody');
   let sortKey = null;
   let asc = true;
   const headCells = columns.map((c, idx) => {
-    const th = el('th', { class: c.sort === false ? '' : 'dd-sortable' }, c.label);
+    const th = el('th', { class: [c.sort === false ? '' : 'dd-sortable', c.num ? 'dd-num table-cell-metric' : ''].filter(Boolean).join(' ') || undefined }, c.label);
     if (c.sort !== false) {
       th.addEventListener('click', () => {
         asc = sortKey === idx ? !asc : true;
@@ -425,7 +428,7 @@ function requestsSection(d, onRefresh) {
   }
   return section('requests', 4, 'Requests & Expenses', [
     el('p', { class: 'section-subtitle' }, `Requests recorded on ${formatDate(d.date)} only. Cumulative amounts remain in the summary cards.`),
-    tiles, el('div', { class: 'dd-grid-2' }, [table, chartBox]),
+    tiles, el('div', { class: 'table-wrap dd-requests-table' }, table), chartBox,
   ]);
 }
 
