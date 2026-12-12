@@ -1,3 +1,4 @@
+import { creditedOperationQuantity } from './constants.js';
 // Diesel used against work done, per dozer: litres per hour and litres per hectare,
 // compared with what the rules expect (8 hrs x 25 L for 1.3 ha is about 154 L per
 // hectare). A dozer burning well above that for the hours it worked is a question
@@ -17,7 +18,7 @@ export function fuelEfficiency(ops) {
   ops.forEach((o) => { if (o.equipment) (byDozer[o.equipment] = byDozer[o.equipment] || []).push(o); });
   return Object.entries(byDozer).map(([equipment, rows]) => {
     const hours = sum(rows, 'hoursWorked');
-    const ha = sum(rows, 'quantity');
+    const ha = rows.reduce((sum,row)=>sum+creditedOperationQuantity(row),0);
     const litres = sum(rows, 'fuelUsed');
     const lPerHa = ha >= MIN_HA_FOR_RATIO ? litres / ha : null;
     return {

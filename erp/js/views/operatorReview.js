@@ -6,6 +6,7 @@ import {hasFinanceAccess,canRequestOperatorAllowance} from '../roleAccess.js';
 import {projectDayToday} from '../projectDayWorkspace.js';
 import {isOperatorAllowanceWork} from '../rules.js';
 import {renderOperatorAllowanceStatements} from './operatorAllowanceStatement.js';
+import {isCorrectionOperationType} from '../constants.js';
 
 export function renderOperatorReview(container){
   container.replaceChildren();
@@ -38,7 +39,7 @@ function workRecords(body){
     renderTable(table,{columns:[{key:'date',label:'Date',render:r=>formatDate(r.date)},{key:'operatorId',label:'Operator',render:r=>store.find('employees',r.operatorId)?.name||r.operatorId||'Not recorded'},
       {key:'equipment',label:'Dozer'},{key:'siteName',label:'Project',wrap:true},{key:'operationType',label:'Operation',wrap:true},{key:'hoursWorked',label:'Reported hours'},
       {key:'allowance',label:'Work eligible for allowance',render:r=>isOperatorAllowanceWork(r)?'Eligible work — see statement':'Excluded work'},
-      {key:'quantity',label:'Result'},{key:'notes',label:'Remarks',wrap:true}],rows,emptyText:'No saved work reports match these filters.'});
+      {key:'quantity',label:'Result',render:r=>isCorrectionOperationType(r.operationType)?'No new area':r.quantity},{key:'notes',label:'Remarks',wrap:true}],rows,emptyText:'No saved work reports match these filters.'});
   }
   for(const input of [operator,from,to])input.addEventListener('change',refresh);refresh();
 }

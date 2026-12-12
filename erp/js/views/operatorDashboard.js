@@ -3,7 +3,7 @@ import { el, formatDate, formatCurrency } from '../utils.js';
 import { sectionHeader, statCard, renderTable, statusPill } from '../ui.js';
 import { todayISOString, rexFortnightStart } from '../dateUtils.js';
 import { formatClock, formatDateTime } from '../clockFormat.js';
-import { unitForOperationType } from '../constants.js';
+import { unitForOperationType,isCorrectionOperationType } from '../constants.js';
 import { operatorPeriod } from '../operatorPortalData.js';
 
 const number = value => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -52,7 +52,7 @@ export async function renderOperatorDashboard(container, { issuesOnly = false } 
           { key: 'date', label: 'Date', render: row => formatDate(row.date) },
           { key: 'milestone', label: 'Milestone' },
           { key: 'hours', label: 'My hours', render: row => number(row.hours) },
-          { key: 'quantity', label: 'Output', render: row => `${number(row.quantity)} ${unitForOperationType(row.milestone)}` },
+          { key: 'quantity', label: 'Output', render: row => isCorrectionOperationType(row.milestone)?`${number(row.hours)} hrs · no new area`:`${number(row.quantity)} ${unitForOperationType(row.milestone)}` },
           { key: 'started', label: 'Resumed', render: row => formatClock(row.started) },
           { key: 'stopped', label: 'Stopped', render: row => formatClock(row.stopped) },
           { key: 'supervisor', label: 'Supervisor' },

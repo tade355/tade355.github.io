@@ -5,7 +5,8 @@
 // they're still recognized even though they're gone from this list. Phase 1
 // and Phase 2 were retired the same way but have since come back into real
 // use, so they're active types again rather than legacy-only. Corrections is
-// also selectable again, keeping the existing database value and Ha unit.
+// also selectable again, keeping the existing database value. It records
+// rework hours, not new hectares or additional revenue.
 export const OPERATION_TYPES = [
   { value: 'Felling', unit: 'Ha' },
   { value: 'Stacking', unit: 'Ha' },
@@ -15,7 +16,7 @@ export const OPERATION_TYPES = [
   { value: 'Phase 1', unit: 'Ha' },
   { value: 'Phase 2', unit: 'Ha' },
   { value: 'Cross Cutting', unit: 'Ha' },
-  { value: 'Corrections', unit: 'Ha' },
+  { value: 'Corrections', unit: 'hrs' },
   { value: 'Road', unit: 'KM' },
   { value: 'Trekking', unit: 'hrs' },
 ];
@@ -36,6 +37,16 @@ export function unitForOperationType(type) {
 
 export function isHaOperationType(type) {
   return unitForOperationType(type) === 'Ha';
+}
+
+export function isCorrectionOperationType(type) {
+  return /^corrections?$/i.test(String(type || '').trim());
+}
+
+// Old correction rows can still contain an area. Retain the source record,
+// but never credit that area again in production or provisional revenue.
+export function creditedOperationQuantity(row) {
+  return isCorrectionOperationType(row?.operationType) ? 0 : Number(row?.quantity) || 0;
 }
 
 // Fixed hex colors (not the themed --series-N chart vars) so each

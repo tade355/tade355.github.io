@@ -1,4 +1,5 @@
-import { isHaOperationType } from './constants.js';
+import { creditedOperationQuantity } from './constants.js';
+import { isHaOperationType,isCorrectionOperationType } from './constants.js';
 import { buildFuelingRoster } from './fuelingRoster.js';
 import { dieselEquipmentName, lastDieselReading, transferAfterDieselReading, compareDieselReports } from './dieselReportChain.js';
 import { machineProjectAsOf, machineStateAsOf, selectableProjects } from './selectionOptions.js';
@@ -85,7 +86,7 @@ export function buildDailyDashboard(ctx) {
   const dayOps = allOps.filter((o) => o.date === date);
   const rangeOps = allOps.filter((o) => o.date >= since && o.date <= date);
   const workingDozers = [...new Set(dayOps.map((o) => o.equipment))];
-  const rev = (o) => (o.operationType === 'Trekking' ? 0 : (o.quantity || 0) * (ctx.projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0));
+  const rev = (o) => (o.operationType === 'Trekking' ? 0 : (creditedOperationQuantity(o) || 0) * (ctx.projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0));
 
   // ---------------------------------------------------------------- operations
   // Today's reporting denominator is the currently assigned roster plus
@@ -102,7 +103,7 @@ export function buildDailyDashboard(ctx) {
     ...reportingFleetNames,
     ...rangeOps.map((o) => o.equipment),
   ])];
-  const hectaresFor = (o) => isHaOperationType(o.operationType) ? Number(o.quantity) || 0 : 0;
+  const hectaresFor = (o) => isHaOperationType(o.operationType) ? Number(creditedOperationQuantity(o)) || 0 : 0;
   const operations = fleetNames.map((name) => {
     const rows = dayOps.filter((o) => o.equipment === name);
     const hours = sum(rows, (o) => o.hoursWorked);
@@ -237,7 +238,7 @@ export function buildDailyDashboard(ctx) {
     const distributed = issuedToTank - drilledFromTank;
     const rows = dayOps.filter((o) => o.equipment === name);
     const used = sum(rows, (o) => o.fuelUsed);
-    const ha = sum(rows, (o) => o.quantity);
+    const ha = sum(rows, (o) => creditedOperationQuantity(o));
     const firstCanonical = rows.filter(row => row.dieselSafeguardVersion === 1).slice().sort(compareDieselReports)[0];
     const opening = firstCanonical ? Number(firstCanonical.openingDiesel) : closingBefore + issuedToTank + tankTransferDelta(ctx.distributions, name, date, addDays(date, -1));
     const calculatedClosing = opening - used;
@@ -373,8 +374,8 @@ export function buildDailyDashboard(ctx) {
     const exp = expectedHa(o.hoursWorked || 0);
     const rate = ctx.projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0;
     return {
-      equipment: o.equipment, operator: empName(o.operatorId), hours: o.hoursWorked || 0, ha: o.quantity || 0,
-      outputPct: pct(o.quantity || 0, exp), breakEvenPct: exp * rate > 0 ? (cost / (exp * rate)) * 100 : null,
+      equipment: o.equipment, operator: empName(o.operatorId), hours: o.hoursWorked || 0, ha: creditedOperationQuantity(o) || 0,
+      outputPct: pct(creditedOperationQuantity(o) || 0, exp), breakEvenPct: exp * rate > 0 ? (cost / (exp * rate)) * 100 : null,
       revenue, cost, net: revenue - cost,
     };
   }).sort((a, b) => a.net - b.net);
@@ -402,7 +403,7 @@ export function buildDailyDashboard(ctx) {
     p.days[day] = {
       start: starts.length ? Math.min(...starts) : null,
       stop: rows.map((r) => toMinutes(r.timeClosed)).filter((v) => v !== null).reduce((m, v) => Math.max(m, v), -1),
-      hours, ha: sum(rows, (r) => r.quantity), expected: expectedHa(hours),
+      hours, ha: sum(rows, (r) => creditedOperationQuantity(r)), expected: expectedHa(hours),
     };
   };
   siteDays.forEach((day) => {
@@ -452,8 +453,10 @@ export function buildDailyDashboard(ctx) {
   if (late.length) flags.push({ tone: 'warning', text: `Late starts (ideal ${IDEAL_START} AM): ${late.map((s) => `${s.name} ${s.lateToday} late`).join(', ')}.` });
   const silent = inv.filter((i) => !retiredByViewDate(i) && fleetState(i) === 'Active' && equipmentBelongs(i.name) && !workingDozers.includes(i.name) && (i.ownership || 'Company') === 'Company');
   if (dayOps.length && silent.length) flags.push({ tone: 'warning', text: `${silent.map((i) => i.name).join(', ')} listed active but no report today.`, action: 'Send the end-of-day report, or confirm the machine did not work.' });
-  const corrections = dayOps.filter((o) => (o.hoursWorked || 0) > 0 && !(o.quantity > 0));
-  if (corrections.length) flags.push({ tone: 'warning', text: `Zero output despite hours worked (correction day): ${corrections.map((o) => `${o.equipment} ${o.hoursWorked} hrs`).join(', ')}.` });
+  const corrections = dayOps.filter((o) => (o.hoursWorked || 0) > 0 && isCorrectionOperationType(o.operationType));
+  if (corrections.length) flags.push({ tone: 'info', text: `Correction work: ${corrections.map((o) => `${o.equipment} ${o.hoursWorked} hrs`).join(', ')}. Hours and costs included; no new hectares or revenue.` });
+  const zeroOutput = dayOps.filter((o) => (o.hoursWorked || 0) > 0 && o.operationType!=='Trekking'&&!isCorrectionOperationType(o.operationType)&&!(creditedOperationQuantity(o)>0));
+  if(zeroOutput.length)flags.push({tone:'warning',text:`Zero output despite hours worked: ${zeroOutput.map(o=>`${o.equipment} ${o.hoursWorked} hrs`).join(', ')}.`});
   const restated = diesel.filter((r) => r.status === 'Closing restated');
   const pendingDiesel = diesel.filter(row => /review|reading differs/i.test(row.status));
   if (pendingDiesel.length) flags.push({ tone: 'warning', text: `Diesel not finalised: ${pendingDiesel.map(row => `${row.equipment}: ${row.status}`).join('; ')}.`, action: 'Review confirmed site supply, consumption and physical tank readings.' });

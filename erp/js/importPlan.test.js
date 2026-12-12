@@ -36,6 +36,14 @@ const ctx = (extra = {}) => ({
 const sheet = (rows) => ({ rows: rows.map((cells, i) => ({ rowNumber: i + 2, cells })) });
 const opRow = (o = {}) => ({ date: '16/10/2026', site: 'Kangidi', dozer: '007', operator: 'Tope', supervisor: 'Christopher', 'start time': '7:50 AM', 'stop time': '4:00 PM', 'hours worked': 8, hectares: 0.9, block: 'G6', 'diesel supplied l': 240, ...o });
 
+test('correction imports accept no new hectares and normalize any old area to zero',()=>{
+ for(const hectares of ['',2]){
+  const plan=planImport({'Daily Reports':sheet([opRow({'operation type':'Correction',hectares})])},ctx());
+  const row=plan.sheets[0].rows[0];assert.ok(row.record,JSON.stringify(row));
+  assert.equal(row.record.operationType,'Corrections');assert.equal(row.record.quantity,0);assert.equal(row.record.hoursWorked,8);assert.equal(row.record.fuelUsed,200);
+ }
+});
+
 test('dates, times and numbers are read the way Excel stores them', () => {
   assert.equal(toDateISO(46311), '2026-10-16'); // Excel day number
   assert.equal(toDateISO('16/10/2026'), '2026-10-16');

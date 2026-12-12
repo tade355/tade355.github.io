@@ -12,7 +12,7 @@ import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatDate, el, ico } from '../utils.js';
 import { renderTable, actionButtons, statusPill, sectionHeader, openCustomModal, closeModal, confirmDelete, statCard } from '../ui.js';
-import { OPERATION_TYPES, unitForOperationType, isHaOperationType, dieselUsedFor, DEFAULT_DIESEL_RATES } from '../constants.js';
+import { OPERATION_TYPES, unitForOperationType, isHaOperationType,isCorrectionOperationType, dieselUsedFor, DEFAULT_DIESEL_RATES } from '../constants.js';
 import { filterByProject, getAssignedProject, getCurrentUserId, getCurrentTier } from '../session.js';
 import { createAttachmentPicker } from '../attachments.js';
 import { formatClock, clockToStorage } from '../clockFormat.js';
@@ -171,7 +171,7 @@ async function openForm(record, refresh, defaults={}) {
         id:row.original?.id, updatedAt:row.original?.updatedAt,
         operationType:row.type.querySelector('select').value,
         hoursWorked:activityRows.length === 1 ? Number(hoursField.querySelector('input').value) : Number(row.hours.querySelector('input').value),
-        quantity:Number(row.quantity.querySelector('input').value),
+        quantity:isCorrectionOperationType(row.type.querySelector('select').value)?0:Number(row.quantity.querySelector('input').value),
       })) : [{operationType:operationTypeField.querySelector('select').value,hoursWorked:Number(hoursField.querySelector('input').value),quantity:Number(quantityField.querySelector('input').value)}];
       const operationTypeField = selectField('operationType', 'Operation Type', OPERATION_TYPES.map((t) => ({ value: t.value, label: `${t.value} (${t.unit})` })), isNew ? lastOperationTypeFor('', seedSite) : record?.operationType);
       const quantityField = textField('quantity', 'Quantity (unit shown next to the selected Operation Type)', 'number', record?.quantity, true);
@@ -391,21 +391,26 @@ async function openForm(record, refresh, defaults={}) {
           row.heading.textContent='Activity '+(index+1);
           row.hours.hidden=activityRows.length===1; row.hours.style.display=row.hours.hidden?'none':'';
           row.remove.hidden=activityRows.length===1;
-          const trekking=row.type.querySelector('select').value==='Trekking';
-          row.quantity.hidden=trekking;row.quantity.style.display=trekking?'none':'';
+          const correction=isCorrectionOperationType(row.type.querySelector('select').value);
+          const noOutput=row.type.querySelector('select').value==='Trekking'||correction;
+          row.quantity.hidden=noOutput;row.quantity.style.display=noOutput?'none':'';
+          row.quantity.querySelector('input').required=!noOutput;
+          if(correction)row.quantity.querySelector('input').value='0';
+          row.correctionNote.hidden=!correction;
           row.quantity.querySelector('.field-label').textContent='Output ('+unitForOperationType(row.type.querySelector('select').value)+')';
         });
         recomputeDieselUsed(); recomputeClosingDiesel();
       }
       function addActivity(line={},first=false) {
-        const type=first?operationTypeField:selectField('activityType','Activity',OPERATION_TYPES.map(t=>({value:t.value,label:t.value})),line.operationType||'Trekking');
+        const type=first?operationTypeField:selectField('activityType','Activity',OPERATION_TYPES.map(t=>({value:t.value,label:`${t.value} (${t.unit})`})),line.operationType||'Trekking');
         const quantity=first?quantityField:textField('activityQuantity','Output','number',line.quantity??0);
         const hours=textField('activityHours','Hours','number',line.hoursWorked??0);
         Object.assign(hours.querySelector('input'),{min:'0',max:'24',step:'0.25'});
         const heading=el('strong',{});
         const remove=el('button',{type:'button',class:'btn btn-ghost','aria-label':'Remove activity'},'Remove');
-        const card=el('section',{class:'activity-report-card'},[el('div',{class:'activity-report-heading'},[heading,remove]),el('div',{class:'form-grid-2'},[type,hours,quantity])]);
-        const row={original:line.id?line:null,type,quantity,hours,heading,remove,card};
+        const correctionNote=el('p',{class:'section-subtitle'},'Corrections count toward work hours, diesel and rental costs. No new hectares or revenue are added.');
+        const card=el('section',{class:'activity-report-card'},[el('div',{class:'activity-report-heading'},[heading,remove]),el('div',{class:'form-grid-2'},[type,hours,quantity]),correctionNote]);
+        const row={original:line.id?line:null,type,quantity,hours,heading,remove,card,correctionNote};
         activityRows.push(row);activityList.appendChild(card);
         remove.addEventListener('click',()=>{activityRows=activityRows.filter(r=>r!==row);card.remove();updateActivities();});
         type.querySelector('select').addEventListener('change',updateActivities);
@@ -755,7 +760,7 @@ export function renderOperations(container) {
           return `${parts.join(' ')}${r.downtimeReason ? ` — ${r.downtimeReason}` : ''}`;
         } },
         { key: 'operationType', label: 'Activities', wrap:true, render:r=>r._activities ? r._activities.map(line=>line.operationType+' · '+line.hoursWorked+' h').join(' / ') : r.operationType },
-        { key: 'quantity', label: 'Quantity', render: (r) => r._activities ? r._activities.map(line=>line.operationType+': '+line.quantity+' '+unitForOperationType(line.operationType)).join(' / ') : `${r.quantity} ${unitForOperationType(r.operationType)}` },
+        { key: 'quantity', label: 'Quantity', render: (r) => r._activities ? r._activities.map(line=>line.operationType+': '+(isCorrectionOperationType(line.operationType)?'No new area':line.quantity+' '+unitForOperationType(line.operationType))).join(' / ') : isCorrectionOperationType(r.operationType)?'No new area':`${r.quantity} ${unitForOperationType(r.operationType)}` },
         { key: 'fuelUsed', label: 'Fuel', render: (r) => `${r.fuelUsed} L` },
         { key: 'closingDiesel', label: 'C. Diesel', render: (r) => (r.closingDiesel === null || r.closingDiesel === undefined ? '—' : `${r.closingDiesel} L`) },
         { key: 'dieselState', label: 'Diesel check', render: (r) => r.dieselState ? statusPill(r.dieselState) : 'Legacy report' },

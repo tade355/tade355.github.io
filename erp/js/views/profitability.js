@@ -1,3 +1,4 @@
+import { creditedOperationQuantity } from '../constants.js';
 import { vehicleMaintenanceCosts } from '../vehicleMaintenanceCosts.js';
 import { isClaimLinkedExpense } from '../allowanceClaims.js';
 import { requireFinanceAccess } from './financeGuard.js';
@@ -204,7 +205,7 @@ export function computeProjectStats(project, from, to) {
 
   // Only Ha-unit operation types count as "area cleared" — Road (KM) and
   // Trekking (hrs) use different units and would corrupt this total if summed in.
-  const areaCleared = operations.filter((o) => isHaOperationType(o.operationType)).reduce((sum, o) => sum + o.quantity, 0);
+  const areaCleared = operations.filter((o) => isHaOperationType(o.operationType)).reduce((sum, o) => sum + creditedOperationQuantity(o), 0);
   const fuelUsed = operations.reduce((sum, o) => sum + o.fuelUsed, 0);
 
   // Computed per-day rather than as a single total x current rate, so a
@@ -389,7 +390,7 @@ function computeWeeklyProductivity(project, from, to) {
     .forEach((o) => {
       const { key, label } = weekOf(o.date);
       if (!byWeek[key]) byWeek[key] = { key, label, actual: 0 };
-      byWeek[key].actual += o.quantity;
+      byWeek[key].actual += creditedOperationQuantity(o);
     });
 
   const targetForWeek = target * 7;
@@ -433,12 +434,12 @@ function groupLabel(groupBy, key) {
 // operation types). Applied here, at the source, so every consumer of this
 // function (Profitability, Projects → Profitability, Weekly Report, and
 // any grouped-stats view) gets the same rule automatically.
-const NON_REVENUE_OPERATION_TYPES = new Set(['Trekking']);
+const NON_REVENUE_OPERATION_TYPES = new Set(['Trekking','Corrections','Correction']);
 
 export function provisionalRevenueForRows(operations) {
   return operations
     .filter((o) => !NON_REVENUE_OPERATION_TYPES.has(o.operationType))
-    .reduce((sum, o) => sum + (o.quantity || 0) * (projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0), 0);
+    .reduce((sum, o) => sum + (creditedOperationQuantity(o) || 0) * (projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0), 0);
 }
 
 export function computeGroupedStats({ groupBy, from, to, project }) {
@@ -450,7 +451,7 @@ export function computeGroupedStats({ groupBy, from, to, project }) {
 
   return keys.map((key) => {
     const rows = opsInRange.filter((o) => keyFn(o) === key);
-    const areaCleared = rows.filter((o) => isHaOperationType(o.operationType)).reduce((sum, o) => sum + o.quantity, 0);
+    const areaCleared = rows.filter((o) => isHaOperationType(o.operationType)).reduce((sum, o) => sum + creditedOperationQuantity(o), 0);
     const fuelUsed = rows.reduce((sum, o) => sum + o.fuelUsed, 0);
     const dozerCost = dozerCostForRows(rows,rentalLookup);
     const dieselCost = rows.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date, o.siteName), 0);

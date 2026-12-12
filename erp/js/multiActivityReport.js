@@ -1,4 +1,4 @@
-import {dieselUsedFor, unitForOperationType} from './constants.js';
+import {dieselUsedFor, unitForOperationType,isCorrectionOperationType} from './constants.js';
 
 // Only activity rows enter accounting. A displayed report is never persisted
 // as an additional total row.
@@ -37,7 +37,7 @@ export function splitActivityReport(shared, lines, {groupId, asset, hoursBefore 
     const fuel = fuels[index];
     const result = {...shared, ...line, reportGroupId:groupId, activitySequence:index,
       timeResumed:shared.timeResumed, timeClosed:shared.timeClosed,
-      quantity:unitForOperationType(line.operationType) === 'hrs' ? Number(line.hoursWorked) : Number(line.quantity),
+      quantity:isCorrectionOperationType(line.operationType)?0:unitForOperationType(line.operationType) === 'hrs' ? Number(line.hoursWorked) : Number(line.quantity),
       hoursWorked:Number(line.hoursWorked), fuelUsed:fuel, openingDiesel:opening, closingDiesel:opening-fuel,
       dieselSupplied:first ? shared.dieselSupplied : 0,
       managerDieselSupplied:first ? shared.managerDieselSupplied : 0,

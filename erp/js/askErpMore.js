@@ -1,3 +1,4 @@
+import { creditedOperationQuantity } from './constants.js';
 // "Ask the ERP", part two: the questions a manager, accountant, supervisor or
 // member of staff asks day to day that are not about a single day's profit —
 // how things work here (policies and report formats), where to find a screen,
@@ -364,7 +365,7 @@ function activityAnswer(t, ctx, { today, range, project, ent }) {
   if (!list.length) return reply(`No work by ${who} is on record ${label}.`);
   const nameOf = (id) => ctx.employees.find((e) => e.id === id)?.name || '—';
   const distinct = new Set(list.map((o) => o.date)).size;
-  return reply(`${who}, ${label}: worked ${distinct} day(s), ${fmt(sum(list, (o) => o.hoursWorked), 1)} hours and ${fmt(sum(list, (o) => o.quantity), 1)} ha. The latest day was ${dmy(list[0].date)} (${ago(list[0].date, today)}).`, { head: ['Date', 'Machine', 'Operator', 'Hours', 'Ha', 'Block / remarks'], rows: list.slice(0, 12).map((o) => [dmy(o.date), o.equipment, nameOf(o.operatorId), fmt(o.hoursWorked, 1), fmt(o.quantity, 1), (o.block || o.remarks || '—').toString().slice(0, 50)]) }, list.length > 12 ? ['Showing the 12 most recent.'] : null);
+  return reply(`${who}, ${label}: worked ${distinct} day(s), ${fmt(sum(list, (o) => o.hoursWorked), 1)} hours and ${fmt(sum(list, (o) => creditedOperationQuantity(o)), 1)} ha. The latest day was ${dmy(list[0].date)} (${ago(list[0].date, today)}).`, { head: ['Date', 'Machine', 'Operator', 'Hours', 'Ha', 'Block / remarks'], rows: list.slice(0, 12).map((o) => [dmy(o.date), o.equipment, nameOf(o.operatorId), fmt(o.hoursWorked, 1), fmt(creditedOperationQuantity(o), 1), (o.block || o.remarks || '—').toString().slice(0, 50)]) }, list.length > 12 ? ['Showing the 12 most recent.'] : null);
 }
 
 // ------------------------------------------------------- who worked / didn't
@@ -391,7 +392,7 @@ function workedAnswer(t, ctx, { today, range, project }) {
     return reply(`${dmy(date)}: supervised by ${sup.join(', ') || 'nobody on record'}.`, null, notes);
   }
   if (!day.length) return reply(`No operations reports for ${dmy(date)}.`, null, notes);
-  return reply(`${dmy(date)}: ${worked.size} machine(s) worked, ${fmt(sum(day, (o) => o.hoursWorked), 1)} hours and ${fmt(sum(day, (o) => o.quantity), 1)} ha in all.`, { head: ['Machine', 'Operator', 'Supervisor', 'Hours', 'Ha', 'Started'], rows: day.map((o) => [o.equipment, nameOf(o.operatorId), nameOf(o.supervisorId), fmt(o.hoursWorked, 1), fmt(o.quantity, 1), o.timeResumed || '—']) }, notes);
+  return reply(`${dmy(date)}: ${worked.size} machine(s) worked, ${fmt(sum(day, (o) => o.hoursWorked), 1)} hours and ${fmt(sum(day, (o) => creditedOperationQuantity(o)), 1)} ha in all.`, { head: ['Machine', 'Operator', 'Supervisor', 'Hours', 'Ha', 'Started'], rows: day.map((o) => [o.equipment, nameOf(o.operatorId), nameOf(o.supervisorId), fmt(o.hoursWorked, 1), fmt(creditedOperationQuantity(o), 1), o.timeResumed || '—']) }, notes);
 }
 
 // --------------------------------------------- daily brief and what needs me
@@ -472,9 +473,9 @@ function projectAnswer(t, ctx, { project }) {
   if (/(total|cumulative|altogether|so far|to date|in all|overall|since (the )?(start|begin)).*(hectare|\bha\b|cleared)|(hectare|\bha\b).*(so far|to date|in total|altogether|overall)/.test(t) && !/dozer|operator|tope|joshua|jessie|collins|ephraim/.test(t)) {
     const ops = ctx.operations.filter((o) => o.siteName === project && (o.operationType || '').startsWith('Phase'));
     const byMonth = {};
-    ops.forEach((o) => { const k = o.date.slice(0, 7); byMonth[k] = (byMonth[k] || 0) + (o.quantity || 0); });
+    ops.forEach((o) => { const k = o.date.slice(0, 7); byMonth[k] = (byMonth[k] || 0) + (creditedOperationQuantity(o) || 0); });
     const rows = Object.entries(byMonth).sort().map(([k, v]) => [`${MONTH_NAMES[+k.slice(5) - 1]} ${k.slice(0, 4)}`, fmt(v, 1)]);
-    return reply(`${project}: ${fmt(sum(ops, (o) => o.quantity), 1)} ha cleared in all, over ${new Set(ops.map((o) => o.date)).size} reporting day(s), since ${dmy([...ops].map((o) => o.date).sort()[0])}.`, { head: ['Month', 'Hectares'], rows });
+    return reply(`${project}: ${fmt(sum(ops, (o) => creditedOperationQuantity(o)), 1)} ha cleared in all, over ${new Set(ops.map((o) => o.date)).size} reporting day(s), since ${dmy([...ops].map((o) => o.date).sort()[0])}.`, { head: ['Month', 'Hectares'], rows });
   }
   return null;
 }

@@ -1,3 +1,4 @@
+import { creditedOperationQuantity } from './constants.js';
 import { store } from './store.js';
 import { dateInRange } from './utils.js';
 import { projectRateAsOf } from './rateHistory.js';
@@ -8,8 +9,8 @@ import { projectRateAsOf } from './rateHistory.js';
 export function reportedForSlice({ project, operationType, from, to }) {
   const rows = store.get('operations').filter((o) =>
     o.siteName === project && o.operationType === operationType && dateInRange(o.date, from, to));
-  const qty = rows.reduce((sum, o) => sum + (o.quantity || 0), 0);
-  const revenue = rows.reduce((sum, o) => sum + (o.quantity || 0) * (projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0), 0);
+  const qty = rows.reduce((sum, o) => sum + (creditedOperationQuantity(o) || 0), 0);
+  const revenue = rows.reduce((sum, o) => sum + (creditedOperationQuantity(o) || 0) * (projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0), 0);
   return { qty, revenue, reportCount: rows.length };
 }
 

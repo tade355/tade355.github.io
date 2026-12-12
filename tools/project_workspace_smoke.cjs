@@ -83,6 +83,7 @@ function startServer() {
       if (url.pathname.startsWith('/auth/v1/')) return json(200, {});
       if (url.pathname.startsWith('/rest/v1/rpc/')) {
         const name = url.pathname.split('/').pop();
+        if(name==='multi_activity_reports_version')return json(200,1);
         if(name==='erp_allowance_request_operators')return json(200,[{id:'EMP-11',name:'Test operator',project:'REX Forestry Project - Kangidi'}]);
         if(name==='erp_operator_allowance_request_preview')return json(200,{employeeId:'EMP-11',canRequest:true,through:T(today,-1),latestCompletedDate:T(today,-1),cycleStart:allowanceClaimed?today:today.slice(0,7)+'-01',cycleEarned:allowanceClaimed?0:80000,cyclePaid:0,broughtForward:allowanceClaimed?100000:20000,outstanding:100000,claimable:allowanceClaimed?0:80000,version:allowanceClaimed?'claimed':'reviewed',claims:allowanceClaimed?[{requestId:'FR-CLAIM',from:today.slice(0,7)+'-01',to:T(today,-1),amount:80000,paid:0,status:'Pending'}]:[],rows:[],beneficiary:{name:'Test Operator',number:'0000000000',bank:'Test Bank'}});
         if(name==='submit_operator_allowance_claim'){
@@ -192,6 +193,16 @@ function startServer() {
       if(await page.locator('#modalRoot select[name=siteName]').inputValue()!=='REX Forestry Project - Kangidi')throw Error('Report project not seeded');
       await page.locator('#modalRoot select[name=operationType]').selectOption('Corrections');
       if(await page.locator('#modalRoot select[name=operationType]').inputValue()!=='Corrections')throw Error('Corrections activity is unavailable');
+      if(await page.locator('#modalRoot input[name=quantity]').isVisible())throw Error('Corrections still requests new output');
+      if(await page.locator('#modalRoot input[name=quantity]').inputValue()!=='0')throw Error('Corrections retains new hectares');
+      await page.locator('#modalRoot select[name=operationType]').selectOption('Phase 1');
+      await page.getByRole('button',{name:'+ Add activity',exact:true}).click();
+      await page.locator('#modalRoot select[name=activityType]').selectOption('Corrections');
+      await page.locator('#modalRoot input[name=activityHours]').nth(0).fill('5');
+      await page.locator('#modalRoot input[name=activityHours]').nth(1).fill('3');
+      if(await page.locator('#modalRoot input[name=activityQuantity]').isVisible())throw Error('Additional correction activity requests hectares');
+      await page.getByText('Corrections count toward work hours, diesel and rental costs. No new hectares or revenue are added.',{exact:true}).last().waitFor();
+      await page.screenshot({path:'correction-activities-'+width+'.png',fullPage:true});
       await page.evaluate(async()=>{(await import('/erp/js/ui.js')).closeModal();});
       await page.getByRole('button',{name:'Open machine status',exact:true}).click();
       if(await page.locator('.workspace-section').first().isVisible())throw Error('Workspace summary crowds active form');

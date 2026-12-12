@@ -1,3 +1,4 @@
+import { creditedOperationQuantity } from './constants.js';
 // Per-report economics for each Daily Operations row — the same cost rules the
 // Daily Operations Dashboard uses (dashboardBasis.js), worked out row by row so
 // reports can group them by dozer, operator, supervisor or day.
@@ -28,7 +29,7 @@ export function economicsByOp(ctx, project, ops) {
   return ops.map((o) => {
     const ownership = ownershipByName.get(o.equipment) || 'Company';
     const rate = ctx.projectRateAsOf(project, o.operationType, o.date).rate || 0;
-    const revenue = o.operationType === 'Trekking' ? 0 : (o.quantity || 0) * rate;
+    const revenue = o.operationType === 'Trekking' ? 0 : (creditedOperationQuantity(o) || 0) * rate;
     const dozer = rentalLookup(o).cost;
     const diesel = (o.fuelUsed || 0) * ctx.dieselRateAsOf(o.date, o.siteName || project);
     let logistics = 0;
@@ -46,7 +47,7 @@ export function economicsByOp(ctx, project, ops) {
     return {
       op: o, ownership, revenue, dozer, diesel, logistics, allowance, cost, net: revenue - cost,
       expected: exp,
-      outputPct: exp > 0 ? ((o.quantity || 0) / exp) * 100 : null,
+      outputPct: exp > 0 ? ((creditedOperationQuantity(o) || 0) / exp) * 100 : null,
       breakEvenPct: exp * rate > 0 ? (cost / (exp * rate)) * 100 : null,
     };
   });

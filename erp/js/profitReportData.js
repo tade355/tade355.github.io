@@ -1,3 +1,4 @@
+import { creditedOperationQuantity,isCorrectionOperationType } from './constants.js';
 import { buildProfitClarifications } from './profitReportClarifications.js';
 import { isTankLoss, maintenanceFuelDetails } from './fuelLedger.js';
 // Data for the Operations Profitability Report: the same kind of report as the
@@ -30,7 +31,7 @@ const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : nul
 
 function aggregate(rows) {
   const hours = sum(rows, (r) => r.op.hoursWorked);
-  const ha = sum(rows, (r) => r.op.quantity);
+  const ha = sum(rows, (r) => creditedOperationQuantity(r.op));
   const revenue = sum(rows, (r) => r.revenue);
   const cost = sum(rows, (r) => r.cost);
   const starts = rows.map((r) => toMinutes(r.op.timeResumed)).filter((v) => v !== null);
@@ -114,9 +115,9 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
   rows.forEach((r) => {
     const o = r.op;
     const start = toMinutes(o.timeResumed);
-    if ((o.hoursWorked || 0) > 0 && !(o.quantity > 0)) flagged.push({ date: o.date, equipment: o.equipment, reason: 'Correction day: hours worked, no hectares', net: r.net });
+    if ((o.hoursWorked || 0) > 0 && !(creditedOperationQuantity(o) > 0)) flagged.push({ date: o.date, equipment: o.equipment, reason:isCorrectionOperationType(o.operationType)?'Correction work: hours and costs included; no new hectares or revenue':'Hours worked, no new hectares', net: r.net });
     if (o.workType === 'Business') flagged.push({ date: o.date, equipment: o.equipment, reason: `Deal day${o.businessAmount ? ` (₦${Number(o.businessAmount).toLocaleString()})` : ''}`, net: r.net });
-    if (r.outputPct !== null && r.breakEvenPct !== null && r.outputPct < r.breakEvenPct && o.quantity > 0) flagged.push({ date: o.date, equipment: o.equipment, reason: `Below break-even (${r.outputPct.toFixed(1)}% vs ${r.breakEvenPct.toFixed(1)}%)`, net: r.net });
+    if (r.outputPct !== null && r.breakEvenPct !== null && r.outputPct < r.breakEvenPct && creditedOperationQuantity(o) > 0) flagged.push({ date: o.date, equipment: o.equipment, reason: `Below break-even (${r.outputPct.toFixed(1)}% vs ${r.breakEvenPct.toFixed(1)}%)`, net: r.net });
     if (start !== null && start - IDEAL_START_MINUTES >= LATE_MINUTES) flagged.push({ date: o.date, equipment: o.equipment, reason: `Late start (${Math.floor((start - IDEAL_START_MINUTES) / 60)}h ${String((start - IDEAL_START_MINUTES) % 60).padStart(2, '0')}m after 7:00 AM)`, net: r.net });
   });
   report.flagged = flagged.sort((a, b) => (a.date === b.date ? (a.equipment < b.equipment ? -1 : 1) : (a.date < b.date ? -1 : 1)));
@@ -187,7 +188,7 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
       const tankLoss = sum(losses.filter(d => d.equipment === e), d => d.litres);
       const maintenanceFuel = sum(maintenance.filter(d => d.equipment === e), d => d.litres);
       const uu = sum(ops.filter((o) => o.equipment === e), (o) => o.fuelUsed);
-      const ha = sum(ops.filter((o) => o.equipment === e), (o) => o.quantity);
+      const ha = sum(ops.filter((o) => o.equipment === e), (o) => creditedOperationQuantity(o));
       return { equipment: e, distributed: dd, tankOut, transferIn, tankLoss, maintenanceFuel, used: uu, litresPerHa: ha > 0 ? uu / ha : null };
     }),
   };

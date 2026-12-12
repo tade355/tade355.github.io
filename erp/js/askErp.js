@@ -1,3 +1,4 @@
+import { creditedOperationQuantity } from './constants.js';
 // "Ask the ERP": type a question in plain English and get an answer worked out
 // from the records already loaded in the ERP (Daily Operations, diesel, fund
 // requests, fuel credit, fleet, profitability, staff performance).
@@ -104,7 +105,7 @@ function rowsFor(ctx, project, from, to, ent) {
 
 function agg(rows) {
   const hours = sum(rows, (r) => r.op.hoursWorked);
-  const ha = sum(rows, (r) => r.op.quantity);
+  const ha = sum(rows, (r) => creditedOperationQuantity(r.op));
   const starts = rows.map((r) => toMinutes(r.op.timeResumed)).filter((v) => v !== null);
   return {
     days: new Set(rows.map((r) => r.op.date)).size, hours, ha, expected: expectedHa(hours),

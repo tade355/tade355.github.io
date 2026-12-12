@@ -3,7 +3,7 @@ import { store } from '../store.js';
 import { todayISOString, mondayOf, addDays } from '../dateUtils.js';
 import { formatCurrency, formatDate, el, dateInRange, ico } from '../utils.js';
 import { sectionHeader, renderTable, statCard, dateRangeFields } from '../ui.js';
-import { OPERATION_TYPES, isHaOperationType } from '../constants.js';
+import { OPERATION_TYPES, isHaOperationType,isCorrectionOperationType } from '../constants.js';
 import { printWeeklyPerformanceReport, printMilestoneTracker } from '../print.js';
 import { provisionalRevenueForRows, computeProjectStats } from './profitability.js';
 import { onDashboardBasis } from '../dashboardBasis.js';
@@ -110,7 +110,7 @@ function computeWeeklyPerformance(project, periodStart, periodEnd) {
     const speedByType = types.map((type) => {
       const typeOps = ops.filter((o) => o.operationType === type);
       const daysForType = new Set(typeOps.map((o) => o.date)).size;
-      const qty = typeOps.reduce((sum, o) => sum + o.quantity, 0);
+      const qty = typeOps.reduce((sum, o) => sum + (isCorrectionOperationType(o.operationType)?Number(o.hoursWorked)||0:o.quantity), 0);
       return { type, unit: unitForType(type), speed: daysForType ? qty / daysForType : 0 };
     });
 
@@ -156,7 +156,7 @@ function computeExpectedRevenue(periodOps) {
   const byType = OPERATION_TYPES
     .map((t) => {
       const ops = periodOps.filter((o) => o.operationType === t.value);
-      const qty = ops.reduce((sum, o) => sum + o.quantity, 0);
+      const qty = ops.reduce((sum, o) => sum + (isCorrectionOperationType(o.operationType)?Number(o.hoursWorked)||0:o.quantity), 0);
       return { type: t.value, unit: t.unit, qty, revenue: provisionalRevenueForRows(ops) };
     })
     .filter((t) => t.qty > 0);
@@ -537,7 +537,7 @@ function computeMilestoneTracker(project) {
     const businessDays = new Set(ops.filter((o) => o.workType === 'Business').map((o) => o.date)).size;
     const byType = {};
     activeTypes.forEach((t) => {
-      byType[t.value] = ops.filter((o) => o.operationType === t.value).reduce((sum, o) => sum + o.quantity, 0);
+      byType[t.value] = ops.filter((o) => o.operationType === t.value).reduce((sum, o) => sum + (isCorrectionOperationType(o.operationType)?Number(o.hoursWorked)||0:o.quantity), 0);
     });
     return { name: d.name, owner: d.ownership === 'Company' ? 'Emagrims' : (d.ownerName || '—'), combinedDays, officeDays, businessDays, byType };
   });

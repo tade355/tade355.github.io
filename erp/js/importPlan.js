@@ -7,7 +7,7 @@
 // book = { [sheet name]: { rows: [{ rowNumber, cells: { <normalised header>: value } }] } }
 // Nothing is ever deleted. A row that already exists is skipped, or — only
 // when "replace" is switched on — updated in place.
-import { OPERATION_TYPES, EXPENSE_CATEGORIES, dieselUsedFor } from './constants.js';
+import { OPERATION_TYPES, EXPENSE_CATEGORIES, dieselUsedFor,isCorrectionOperationType } from './constants.js';
 import { findEquipment } from './askErpFacts.js';
 
 export const SHEET_KEYS = {
@@ -173,7 +173,8 @@ function buildOperation(row, ctx) {
   if (!operator.error && operator.value === null) warns.push('No operator given, so no operator allowance is counted for this report.');
   if (!supervisor.error && supervisor.value === null) warns.push('No supervisor given.');
   const hours = num(row, errs, 'Hours Worked', { required: true, max: 24, names: ['hours worked', 'hours', 'hrs worked'] });
-  const ha = num(row, errs, 'Hectares', { required: true, max: 20, names: ['hectares', 'ha', 'hectares achieved', 'hectares cleared'] });
+  const correction=isCorrectionOperationType(text(cell(row,'operation type','type')));
+  const ha = num(row, errs, 'Hectares', { required: !correction, max: 20, names: ['hectares', 'ha', 'hectares achieved', 'hectares cleared'] });
   const supplied = num(row, errs, 'Diesel Supplied', { names: ['diesel supplied l', 'diesel supplied'] });
   const opening = num(row, errs, 'Opening Diesel', { names: ['opening diesel l', 'opening diesel'] });
   const closing = num(row, errs, 'Closing Diesel', { names: ['closing diesel l', 'closing diesel'] });
@@ -183,7 +184,7 @@ function buildOperation(row, ctx) {
   if (start === undefined) errs.push(`Start Time "${startRaw}" is not a time (use e.g. 7:50 AM).`);
   if (stop === undefined) errs.push(`Stop Time "${stopRaw}" is not a time (use e.g. 4:00 PM).`);
   const typeRaw = text(cell(row, 'operation type', 'type')) || 'Phase 1';
-  const type = OPERATION_TYPES.find((t) => normHeader(t.value) === normHeader(typeRaw));
+  const type = OPERATION_TYPES.find((t) => normHeader(t.value) === normHeader(typeRaw)||(correction&&t.value==='Corrections'));
   if (!type) errs.push(`Operation Type "${typeRaw}" is not one of: ${OPERATION_TYPES.map((t) => t.value).join(', ')}.`);
   const statusRaw = text(cell(row, 'status')) || 'Completed';
   const status = ['Completed', 'Ongoing', 'Halted'].find((s) => s.toLowerCase() === statusRaw.toLowerCase());
@@ -197,20 +198,21 @@ function buildOperation(row, ctx) {
   const item = dozer.item;
   if (!workType && item && item.ownership && item.ownership !== 'Company') workType = 'Office';
   if (used === null) used = dieselUsedFor(item || {}, type.value, hours);
-  if (ha > 5) warns.push(`${ha} ha in one day is unusually high — check.`);
-  if (hours > 0 && ha / ((hours / 8) * 1.3) > 2) warns.push('Output is more than twice the expected 1.3 ha per 8 hrs — check.');
+  if (correction&&ha>0)warns.push('Correction work adds no new hectares. The imported output is zero; work hours are retained.');
+  if (!correction&&ha > 5) warns.push(`${ha} ha in one day is unusually high — check.`);
+  if (!correction&&hours > 0 && ha / ((hours / 8) * 1.3) > 2) warns.push('Output is more than twice the expected 1.3 ha per 8 hrs — check.');
   if (hours > 12) warns.push(`${hours} hours is a long day — check.`);
   const remarks = text(cell(row, 'remarks', 'notes', 'remark'));
   const who = [operator.name ? `Operator: ${operator.name}.` : null, supervisor.name ? `Supervisor: ${supervisor.name}.` : null].filter(Boolean).join(' ');
   const record = {
     date, siteName: site.value, equipment: dozer.value, operatorId: operator.value, supervisorId: supervisor.value,
-    hoursWorked: hours, quantity: ha, fuelUsed: used, status, operationType: type.value,
+    hoursWorked: hours, quantity: correction?0:ha, fuelUsed: used, status, operationType: type.value,
     workType: workType || null, businessAmount: workType === 'Business' ? bizAmount : null,
     timeResumed: start, timeClosed: stop, blockNumber: text(cell(row, 'block', 'block number', 'plot')) || null,
     dieselSupplied: supplied, openingDiesel: opening, closingDiesel: closing,
     notes: [who, remarks].filter(Boolean).join(' ') || null, attachments: [],
   };
-  return { record, warns, summary: `${date} · ${dozer.value} · ${hours} hrs · ${ha} ha`, key: { date, equipment: dozer.value, siteName: site.value } };
+  return { record, warns, summary: `${date} · ${dozer.value} · ${hours} hrs · ${correction?'Corrections — no new hectares':ha+' ha'}`, key: { date, equipment: dozer.value, siteName: site.value } };
 }
 
 function buildDistribution(row, ctx) {
