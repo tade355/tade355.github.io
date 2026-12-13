@@ -9,7 +9,7 @@ import { showLoginForm } from './userGate.js';
 import { restoreSession, logout, changePassword } from './auth.js';
 import { initThemeSwitch } from './theme.js';
 import { setNavigationUser } from './navigationState.js';
-import { openGlobalSearch, initGlobalSearchShortcut } from './globalSearch.js';
+
 import { initMessages } from './messages.js';
 import { initNotificationCenter } from './notificationCenter.js';
 import { initPushOptIn, disablePushForCurrentDevice } from './pushNotifications.js';
@@ -127,8 +127,21 @@ function initApp() {
     const bell = document.getElementById('notificationBell');
     if (bell) bell.title = pending ? `${pending} field submission(s) waiting to sync` : 'Notifications';
   });
-  globalSearchBtn.addEventListener('click', openGlobalSearch);
-  initGlobalSearchShortcut();
+  let openingSearch = false;
+  const openSearch = async () => {
+    if (openingSearch) return;
+    openingSearch = true; globalSearchBtn.setAttribute('aria-busy','true');
+    try { (await import('./globalSearch.js')).openGlobalSearch(); }
+    catch { window.alert('Search could not load. Check your connection and try again.'); }
+    finally { openingSearch = false; globalSearchBtn.removeAttribute('aria-busy'); }
+  };
+  globalSearchBtn.addEventListener('click', openSearch);
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='/' || event.metaKey || event.ctrlKey || event.altKey) return;
+    const active=document.activeElement;
+    if(active?.matches('input,textarea,select') || active?.isContentEditable) return;
+    event.preventDefault(); void openSearch();
+  });
 
   const navLinks = {};
   const groups = [
@@ -175,7 +188,10 @@ function initApp() {
   // explicit user action. Passive syncs (tab regaining focus, the
   // background timer) just refresh the underlying cache silently; the
   // update shows up next time the user navigates or clicks Refresh Data.
-  async function silentRefresh() {
+  let lastBackgroundRefresh = Date.now();
+  async function silentRefresh(force = false) {
+    if (!force && Date.now()-lastBackgroundRefresh < 60000) return;
+    lastBackgroundRefresh = Date.now();
     try {
       await store.refreshAll();
     } catch (err) {
@@ -186,7 +202,7 @@ function initApp() {
   refreshBtn.addEventListener('click', async () => {
     refreshBtn.disabled = true;
     refreshBtn.textContent = 'Refreshing…';
-    await silentRefresh();
+    await silentRefresh(true);
     await router.render();
     refreshBtn.disabled = false;
     refreshBtn.replaceChildren(ico('refresh'), 'Refresh Data');

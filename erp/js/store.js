@@ -69,6 +69,7 @@ const CONFIG = {
 };
 
 const COLLECTIONS = Object.keys(CONFIG);
+let fullRefreshPromise = null;
 
 // All the field names in this app follow a plain camelCase <-> snake_case
 // convention (dateHired <-> date_hired, accountNumber <-> account_number,
@@ -281,7 +282,13 @@ export const store = {
     await store.refreshAll();
   },
 
-  async refreshAll() {
+  refreshAll() {
+    if (fullRefreshPromise) return fullRefreshPromise;
+    fullRefreshPromise = store.loadAllCollections().finally(() => { fullRefreshPromise = null; });
+    return fullRefreshPromise;
+  },
+
+  async loadAllCollections() {
     const results = await Promise.all(COLLECTIONS.map(async (key) => {
       try {
         return { key, data: await fetchCollection(key), error: null };

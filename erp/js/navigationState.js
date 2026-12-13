@@ -92,12 +92,30 @@ export function enhanceViewNavigation(view, route) {
       field.addEventListener('input',save); field.addEventListener('change',save);
     });
   }
-  const observer = new MutationObserver(() => { wire(); });
+  // A view can add hundreds of cells in one frame. Decorate once after the
+  // batch, rather than rescanning every table for each mutation callback.
+  let pendingFrame = null;
+  const observer = new MutationObserver(records => {
+    if (pendingFrame !== null || !records.some(record => record.type === 'childList' && record.addedNodes.length)) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = null;
+      // Ignore DOM changes made by the enhancer itself; new view mutations
+      // in subsequent frames remain observed.
+      observer.disconnect();
+      try { wire(); } finally {
+        if (!stopped) {
+          observer.observe(view,{childList:true,subtree:true});
+          const modal=document.getElementById('modalRoot');
+          if(modal)observer.observe(modal,{childList:true,subtree:true});
+        }
+      }
+    });
+  });
   wire();
   restoring = false;
   syncURL();
   observer.observe(view,{childList:true,subtree:true});
   const modal = document.getElementById('modalRoot');
   if (modal) observer.observe(modal,{childList:true,subtree:true});
-  return () => { stopped = true; observer.disconnect(); };
+  return () => { stopped = true; observer.disconnect(); if(pendingFrame!==null)cancelAnimationFrame(pendingFrame); };
 }
