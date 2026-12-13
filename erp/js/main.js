@@ -235,16 +235,20 @@ async function boot() {
     }
     // Fetch the requested page's code while the database loads, so its
     // network and parsing time do not add another wait after the data arrives.
-    const requestedPath = window.location.hash.replace('#/', '').split('?')[0];
+    const requestedPath = window.location.hash.replace('#/', '').split('?')[0] || 'home';
     const requestedRoute = ROUTES.find((route) => route.path === requestedPath);
     if (requestedRoute) void requestedRoute.load().catch(() => {});
-    await store.init({ sessionReady: true });
+    loadingMessage.textContent = 'Checking your staff account…';
+    await store.refreshCollection('employees');
     const employee = await restoreSession({ employeesLoaded: true });
     loadingScreen.classList.remove('open');
     if (!employee) {
       showLoginForm(() => {history.replaceState(null,'','#/home');window.location.reload();});
       return;
     }
+    // Open the verified user's workspace without waiting on unrelated tables.
+    // Non-home routes still await this complete, authenticated refresh.
+    void store.refreshAll({ skip: ['employees'] }).catch(error=>console.error('Some ERP records could not be loaded.',error.message));
     initApp();
   } catch (err) {
     loadingMessage.textContent = 'Could not connect. Check your connection and try again.';

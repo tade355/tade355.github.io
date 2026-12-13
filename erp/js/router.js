@@ -104,7 +104,15 @@ export function initRouter(viewContainer, onRouteChange) {
     disposeTableObservers(viewContainer);
     closeModal();
     const path = currentPath();
-    try { if(path!=='home')store.assertComplete(); } catch (error) {
+    try {
+      if(path!=='home'){
+        if(store.isLoading())viewContainer.replaceChildren(el('p',{class:'table-empty',role:'status'},'Loading records for this page…'));
+        await store.whenReady();
+        if(token!==renderToken)return;
+        store.assertComplete();
+      }
+    } catch (error) {
+      if(token!==renderToken)return;
       viewContainer.replaceChildren(el('p', { role: 'alert', class: 'backup-warning' }, error.message));
       return;
     }

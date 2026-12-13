@@ -282,16 +282,24 @@ export const store = {
     await store.refreshAll();
   },
 
-  refreshAll() {
+  isLoading() { return fullRefreshPromise !== null; },
+  whenReady() { return fullRefreshPromise || Promise.resolve(); },
+
+  refreshAll({ skip = [] } = {}) {
     if (fullRefreshPromise) return fullRefreshPromise;
-    fullRefreshPromise = store.loadAllCollections().finally(() => { fullRefreshPromise = null; });
+    fullRefreshPromise = store.loadAllCollections({ skip }).finally(() => {
+      fullRefreshPromise = null;
+      if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('erp-data-health'));
+    });
     return fullRefreshPromise;
   },
 
-  async loadAllCollections() {
+  async loadAllCollections({ skip = [] } = {}) {
     const results = await Promise.all(COLLECTIONS.map(async (key) => {
       try {
-        return { key, data: await fetchCollection(key), error: null };
+        // Only the just-authenticated employee snapshot can be reused at boot.
+        // Financial and operational collections always receive a fresh read.
+        return { key, data: key==='employees'&&skip.includes(key)&&health[key]?.ok ? state[key] : await fetchCollection(key), error: null };
       } catch (err) {
         return { key, data: [], error: err };
       }

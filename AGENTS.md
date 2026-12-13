@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-13 (Codex): verified employees first, opened Home before full background data refresh, and preloaded Home code when no hash is supplied. Non-home routes await readiness and still assert complete data; pending counts stay unknown. Only the fresh employee snapshot is reused.
+  Waiting on the owner: nothing; no SQL or record changes.
+  Next agent: run tools/startup_readiness_smoke.cjs and tools/role_home_layout_smoke.cjs; controlled 4-second slow-table test reduced Home readiness from about 4.8 seconds to 0.5–0.6 seconds, with failure and stale-navigation checks.
+
 - 2026-12-13 (Codex): grouped request notifications by explicit FR reference; latest event leads, earlier recipient-scoped history loads on expansion, and request-level mark-read preserves other requests/tasks. Unread groups contain any unread update; history expansion performs no writes.
   Waiting on the owner: nothing; no SQL or notification deletions.
   Next agent: run notificationGroups.test.js and tools/notification_groups_smoke.cjs; history is paginated on demand beyond the recent 100 notifications.
@@ -131,10 +135,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-12 (Codex): redesigned Log Daily Report into five compact sections. Diesel shows editable manager supply/tank reading first, then read-only ERP previous-day carry-forward and expected closing. Previous-day display excludes earlier same-day reports.
   Waiting on the owner: nothing; no SQL or record changes.
   Next agent: keep the display-only carry-forward helper separate from existing diesel calculations; safeguard and multi-activity smoke tests verify confirmed/provisional separation and save behaviour.
-
-- 2026-12-12 (Codex): combined daily AGO/PMS supply into one card with AGO first, PMS below and station breakdown rows; matched the downloaded HTML. Station rows use the same scoped collections and sold-diesel exclusions as existing totals.
-  Waiting on the owner: nothing; no SQL or record changes.
-  Next agent: preserve collection scope; dailyDashboardData.test.js verifies per-station totals, sale exclusion and HTML escaping.
 
 ## Migrations
 

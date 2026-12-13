@@ -51,8 +51,8 @@ export function renderHome(container){
   function render(){
     if(!root.isConnected)return;
     const model=buildRoleHome(context());content.replaceChildren();
-    notice.textContent=loading?'Checking your work queues…':model.unavailable?'Some queues could not be checked. Their counts are unavailable; refresh or open the linked section.':'Counts come from saved records. Pending reporting entries are not automatically overdue.';
-    notice.classList.toggle('is-unavailable',!!model.unavailable&&!loading);
+    notice.textContent=store.isLoading()?'Loading your project and financial records…':loading?'Checking your work queues…':model.unavailable?'Some queues could not be checked. Their counts are unavailable; refresh or open the linked section.':'Counts come from saved records. Pending reporting entries are not automatically overdue.';
+    notice.classList.toggle('is-unavailable',!!model.unavailable&&!loading&&!store.isLoading());
     const attention=model.queues.filter(q=>!q.available||q.count>0),clear=model.queues.filter(q=>q.available&&q.count===0);
     const overview=el('div',{class:'home-overview','aria-label':'Your work at a glance'},[
       ['Assigned actions',model.tasksAvailable?String(model.tasks.length):'—','Actions assigned directly to you.'],
@@ -69,10 +69,10 @@ export function renderHome(container){
       el('p',{class:'section-subtitle'},'Previously requested periods stay reserved. Unpaid earlier claims remain brought forward.'),
     ]));
     const own=el('section',{class:'home-section home-assigned','aria-labelledby':'home-assigned-title'},[
-      el('div',{class:'home-section-heading'},[el('h3',{id:'home-assigned-title'},'Assigned to me'),statusPill(model.tasksAvailable?`${model.tasks.length} pending`:'Unavailable')]),
+      el('div',{class:'home-section-heading'},[el('h3',{id:'home-assigned-title'},'Assigned to me'),statusPill(model.tasksAvailable?`${model.tasks.length} pending`:store.isLoading()?'Checking…':'Unavailable')]),
       el('p',{class:'section-subtitle'},'Your assigned actions, with overdue items first.'),
     ]);
-    own.append(!model.tasksAvailable?el('p',{},'Assigned actions could not be checked. Open Action Center or refresh.'):model.tasks.length?rowsList(model.tasks,6):el('p',{class:'home-empty'},'No open assigned actions are recorded for you.'),el('div',{class:'home-section-footer'},link('Open Action Center','#/actionCenter')));
+    own.append(!model.tasksAvailable?el('p',{},store.isLoading()?'Loading your assigned actions…':'Assigned actions could not be checked. Open Action Center or refresh.'):model.tasks.length?rowsList(model.tasks,6):el('p',{class:'home-empty'},'No open assigned actions are recorded for you.'),el('div',{class:'home-section-footer'},link('Open Action Center','#/actionCenter')));
     content.append(own);
     const heading=el('h3',{class:'home-queues-title'},'Next actions for your role');content.append(heading);
     if(attention.length){
@@ -81,14 +81,14 @@ export function renderHome(container){
         const card=el('article',{class:'home-queue-card'+(!queue.available?' is-unavailable':'')},[
           el('div',{class:'home-section-heading'},[el('h4',{},queue.title),el('strong',{class:'home-count'},queue.count===null?'—':String(queue.count))]),
           el('p',{class:'section-subtitle'},queue.description),
-          !queue.available?el('p',{class:'home-unavailable'},loading?'Checking…':'Could not verify this queue. It has not been treated as empty.'):rowsList(queue.rows,3),
+          !queue.available?el('p',{class:'home-unavailable'},loading||store.isLoading()?'Checking…':'Could not verify this queue. It has not been treated as empty.'):rowsList(queue.rows,3),
           link(queue.action,queue.href,true),
         ]);grid.append(card);
       }
     }else content.append(el('p',{class:'home-empty home-empty-queues'},'No additional pending actions were found in the checked queues.'));
     if(clear.length){const d=el('details',{class:'home-clear'},[el('summary',{},`${clear.length} checked queue(s) with no pending entries`)]);for(const q of clear)d.append(el('p',{},[el('span',{},q.title+' · '),link('Open',q.href)]));content.append(d);}
     const waiting=el('details',{class:'home-section home-waiting'},[el('summary',{},'My requests waiting on others'+(model.waitingAvailable?' ('+model.waiting.length+')':''))]);
-    waiting.append(el('p',{},'These requests await someone else’s approval or payment; they are separate from actions assigned to you.'),model.waitingAvailable?rowsList(model.waiting,6):el('p',{},'Request status could not be checked.'),link('View my requests','#/fundRequests?tab=Requests'));
+    waiting.append(el('p',{},'These requests await someone else’s approval or payment; they are separate from actions assigned to you.'),model.waitingAvailable?rowsList(model.waiting,6):el('p',{},store.isLoading()?'Loading request status…':'Request status could not be checked.'),link('View my requests','#/fundRequests?tab=Requests'));
     content.append(waiting);
   }
   async function loadExtras(){
@@ -112,5 +112,7 @@ export function renderHome(container){
     await Promise.allSettled(jobs.map(async job=>{await job();if(token!==generation||!root.isConnected)return;loading--;render();}));
     if(token===generation){loading=0;refresh.disabled=false;render();}
   }
-  render();void loadExtras();
+  refresh.disabled=store.isLoading();
+  render();
+  void store.whenReady().then(()=>{if(root.isConnected)return loadExtras();}).catch(()=>{if(root.isConnected){refresh.disabled=false;render();}});
 }
