@@ -826,7 +826,6 @@ Simple daily clock-in/clock-out, with GPS location captured automatically where 
   window.addEventListener('erp-data-health', showHealth);
   showHealth();
   renderUserBadge();
-  initTrialReminder();
   startUsageMonitor(getCurrentUser());
   initNotificationCenter(document.getElementById('notificationBell'));
   initMessages(document.getElementById('notificationBell'));

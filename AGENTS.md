@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-13 (Codex): removed the ERP trial reminder banner, expiry dialog and recurring notice timer. No separate trial-based lockout was found; role permissions, approval controls and data-completeness checks are unchanged.
+  Waiting on the owner: nothing; no SQL or data changes.
+  Next agent: verify sign-in opens My Work Today without a trial dialog or banner; preserve normal access rules.
+
 - 2026-12-12 (Codex): compact HR workspace and monthly/day-rate payroll, grouped employee forms, labelled pay fields, responsive summaries/registers and personal pay page. Existing approval, payment, draft and calculation handlers retained.
   Waiting on the owner: nothing; no SQL or financial record changes.
   Next agent: run tools/hr_payroll_layout_smoke.cjs for employee FormData, HR tabs, net-pay updates, CEO controls, payment limit and phone/desktop light/dark layouts.
@@ -129,10 +133,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-12 (Codex): Teams-inspired Messages layout, read-eye receipts, availability choices and ephemeral typing support. Heartbeats identify independent sessions; hidden phone threads do not mark messages read.
   Owner confirmed presence functions via query (31).csv; the migration was run by the owner, not Codex.
   Next agent: verify presence RPCs are live before treating availability/typing as activated; existing chats and read receipts remain supported without this migration.
-
-- 2026-12-12 (Codex): extended compact tables across shared ERP registers and custom reports; retained original controls, full CSV fields and financial calculations. Verified 580 unit tests, responsive light/dark checks, and 11 modules at desktop/phone widths.
-  Waiting on the owner: no SQL or decisions for this presentation release.
-  Next agent: preserve the shared defaults in tablePresentation.js/ui.js and custom-table enhancement in navigationState.js; keep merged-cell reports as scrollable matrices.
 
 ## Migrations
 
