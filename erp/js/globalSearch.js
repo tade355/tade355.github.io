@@ -1,7 +1,7 @@
 import { store } from './store.js';
 import { el, formatDate } from './utils.js';
 import { openCustomModal, closeModal } from './ui.js';
-import { fleetItems } from './views/fleet.js';
+import { fleetItems } from './fleetData.js';
 import { ROUTES } from './router.js';
 import { canAccess, canAccessRoute } from './session.js';
 import { canDownloadProfitReports } from './access.js';

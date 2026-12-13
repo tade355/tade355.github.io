@@ -1,14 +1,11 @@
+import { renderLazyPanel } from '../lazyPanel.js';
 import { selectableProjects } from '../selectionOptions.js';
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatCurrency, el } from '../utils.js';
 import { renderTable, actionButtons, statusPill, sectionHeader, openModal, confirmDelete, statCard } from '../ui.js';
-import { renderOperationsMap } from './operationsMap.js';
-import { renderOperationsGallery } from './operationsGallery.js';
 import { getCurrentTier } from '../session.js';
 import { formatDate } from '../utils.js';
-import { renderWeeklyReport } from './weeklyReport.js';
-import { renderRevenueReconciliation } from './revenueReconciliationView.js';
 import { OPERATION_TYPES } from '../constants.js';
 
 const FIELDS = [
@@ -90,25 +87,25 @@ export function renderProjects(container) {
   function renderMapTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderOperationsMap(body);
+    renderLazyPanel(body, () => import('./operationsMap.js').then(m => m.renderOperationsMap));
   }
 
   function renderGalleryTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderOperationsGallery(body);
+    renderLazyPanel(body, () => import('./operationsGallery.js').then(m => m.renderOperationsGallery));
   }
 
   function renderWeeklyReportTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderWeeklyReport(body);
+    renderLazyPanel(body, () => import('./weeklyReport.js').then(m => m.renderWeeklyReport));
   }
 
   function renderReconciliationTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderRevenueReconciliation(body);
+    renderLazyPanel(body, () => import('./revenueReconciliationView.js').then(m => m.renderRevenueReconciliation));
   }
 
   function renderRateHistoryTab() {

@@ -1,5 +1,5 @@
+import { renderLazyPanel } from '../lazyPanel.js';
 import { requireFinanceAccess } from './financeGuard.js';
-import { renderPriceGlossary } from '../priceGlossaryUi.js';
 import { getCurrentTier } from '../session.js';
 import { selectableMachines } from '../selectionOptions.js';
 import { store } from '../store.js';
@@ -7,7 +7,6 @@ import { todayISOString } from '../dateUtils.js';
 import { formatCurrency, formatDate, poTotal, el } from '../utils.js';
 import { renderTable, actionButtons, statusPill, sectionHeader, openModal, confirmDelete } from '../ui.js';
 import { printPurchaseOrder } from '../print.js';
-import { renderFuelCredit } from './fuelCredit.js';
 import { requestSubmissionDate } from '../dateUtils.js';
 
 const SUPPLIER_FIELDS = [
@@ -95,7 +94,7 @@ export function renderPurchasing(container) {
     fuelCreditTabBtn.classList.toggle('active', tab === 'fuelCredit');
     historyTabBtn.classList.toggle('active', tab === 'history');
     glossaryTabBtn?.classList.toggle('active',tab === 'glossary');
-    if (tab === 'glossary' && glossaryTabBtn) { actionSlot.innerHTML='';renderPriceGlossary(body); }
+    if (tab === 'glossary' && glossaryTabBtn) { actionSlot.innerHTML='';renderLazyPanel(body, () => import('../priceGlossaryUi.js').then(m => m.renderPriceGlossary)); }
     else if (tab === 'orders') renderOrdersTab();
     else if (tab === 'suppliers') renderSuppliersTab();
     else if (tab === 'history') renderHistoryTab();
@@ -105,7 +104,7 @@ export function renderPurchasing(container) {
   function renderFuelCreditTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderFuelCredit(body);
+    renderLazyPanel(body, () => import('./fuelCredit.js').then(m => m.renderFuelCredit));
   }
 
   function renderHistoryTab() {

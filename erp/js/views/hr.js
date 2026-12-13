@@ -1,7 +1,6 @@
-import { renderRecruitment } from './recruitment.js';
+import { renderLazyPanel } from '../lazyPanel.js';
 import { canManageRecruitment } from '../recruitmentRules.js';
 import { getCurrentUser } from '../session.js';
-import { renderAllowanceClaimReview } from './operatorAllowanceClaims.js';
 import { selectableProjects, selectableEmployees } from '../selectionOptions.js';
 import { employmentCategory } from '../employmentCategory.js';
 import { store } from '../store.js';
@@ -12,10 +11,6 @@ import { ACCESS_TIERS, ACCESS_TIER_LABELS } from '../constants.js';
 import { printStaffMemo } from '../print.js';
 import { getCurrentUserId } from '../session.js';
 import { notifyNewMemo } from '../notifications.js';
-import { renderPayroll } from './payroll.js';
-import { renderDozerPayroll } from './dozerPayroll.js';
-import { renderTrainingPrograms } from './trainingPrograms.js';
-import { renderPersonHistory } from './personHistory.js';
 
 // Presentation wrapper: keep the shared form's validation, draft and save handlers.
 function openModal(config) {
@@ -188,7 +183,7 @@ export function renderHR(container) {
     operatorAllowanceTabBtn.classList.toggle('active', tab === 'operatorAllowance');
     trainingProgramsTabBtn.classList.toggle('active', tab === 'trainingPrograms');
     personHistoryTabBtn.classList.toggle('active', tab === 'personHistory');
-    if (tab === 'recruitment') { actionSlot.replaceChildren(); body.replaceChildren(); renderRecruitment(body); }
+    if (tab === 'recruitment') { actionSlot.replaceChildren(); body.replaceChildren(); renderLazyPanel(body, () => import('./recruitment.js').then(m => m.renderRecruitment)); }
     else if (tab === 'employees') renderEmployeesTab();
     else if (tab === 'memos') renderMemosTab();
     else if (tab === 'assets') renderAssetsTab();
@@ -201,26 +196,26 @@ export function renderHR(container) {
   function renderPayrollTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderPayroll(body);
+    renderLazyPanel(body, () => import('./payroll.js').then(m => m.renderPayroll));
   }
 
   function renderPersonHistoryTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderPersonHistory(body);
+    renderLazyPanel(body, () => import('./personHistory.js').then(m => m.renderPersonHistory));
   }
 
   function renderTrainingProgramsTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderTrainingPrograms(body);
+    renderLazyPanel(body, () => import('./trainingPrograms.js').then(m => m.renderTrainingPrograms));
   }
 
   function renderOperatorAllowanceTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderDozerPayroll(body);
-    renderAllowanceClaimReview(body);
+    renderLazyPanel(body, () => Promise.all([import('./dozerPayroll.js'), import('./operatorAllowanceClaims.js')])
+      .then(([payroll, claims]) => host => { payroll.renderDozerPayroll(host); claims.renderAllowanceClaimReview(host); }));
   }
 
   function renderEmployeesTab() {

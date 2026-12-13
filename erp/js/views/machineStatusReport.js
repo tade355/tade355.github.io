@@ -13,7 +13,7 @@ import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatDate, el } from '../utils.js';
 import { renderTable, actionButtons, statusPill, sectionHeader, confirmDelete, openCustomModal } from '../ui.js';
-import { fleetItems } from './fleet.js';
+import { fleetItems } from '../fleetData.js';
 import { getCurrentUser, getCurrentTier } from '../session.js';
 import { supabase } from '../supabaseClient.js';
 import { renderMachineHandoverReport } from './machineHandoverReport.js';

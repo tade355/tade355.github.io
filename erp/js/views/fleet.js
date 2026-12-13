@@ -1,9 +1,9 @@
+import { renderLazyPanel } from '../lazyPanel.js';
 import { fleetItems } from '../fleetData.js';
 export { fleetItems } from '../fleetData.js';
 import { requireFinanceAccess } from './financeGuard.js';
 import { openMaintenanceCostReport, maintenanceCostContext } from '../maintenanceCostReportUi.js';
 import { buildMaintenanceCostReport } from '../maintenanceCostReport.js';
-import { renderMaintenanceJobs } from '../maintenanceJobsUi.js';
 import { getCurrentTier } from '../session.js';
 import { getCurrentUserId } from '../session.js';
 import { selectableProjects, selectableEmployees, selectableMachines, machineStateAsOf } from '../selectionOptions.js';
@@ -13,9 +13,6 @@ import { todayISOString } from '../dateUtils.js';
 import { formatCurrency, formatDate, el, monthKey, statusPillClass } from '../utils.js';
 import { renderTable, actionButtons, statusPill, sectionHeader, openModal, openCustomModal, confirmDelete, statCard } from '../ui.js';
 import { OWNERSHIP_CATEGORIES, isHaOperationType, DEFAULT_DIESEL_RATES } from '../constants.js';
-import { renderInventory } from './inventory.js';
-import { renderDozerEconomics } from './dozerEconomics.js';
-import { renderMachineStatusReport } from './machineStatusReport.js';
 
 const OWNERSHIP_LABELS = {
   Company: 'Company Owned',
@@ -278,7 +275,7 @@ export function renderFleet(container) {
     dozerEconomicsTabBtn.classList.toggle('active', tab === 'dozerEconomics');
     summarySlot.innerHTML = '';
     if (tab === 'roster') renderRosterTab();
-    else if (tab === 'maintenanceJobs' && jobsTabBtn) { actionSlot.replaceChildren();summarySlot.replaceChildren();renderMaintenanceJobs(body); }
+    else if (tab === 'maintenanceJobs' && jobsTabBtn) { actionSlot.replaceChildren();summarySlot.replaceChildren();renderLazyPanel(body, () => import('../maintenanceJobsUi.js').then(m => m.renderMaintenanceJobs)); }
     else if (tab === 'maintenance') renderMaintenanceTab();
     else if (tab === 'statusReport') renderStatusReportTab();
     else if (tab === 'rateHistory') renderRateHistoryTab();
@@ -289,19 +286,19 @@ export function renderFleet(container) {
   function renderStatusReportTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderMachineStatusReport(body);
+    renderLazyPanel(body, () => import('./machineStatusReport.js').then(m => m.renderMachineStatusReport));
   }
 
   function renderInventoryTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderInventory(body);
+    renderLazyPanel(body, () => import('./inventory.js').then(m => m.renderInventory));
   }
 
   function renderDozerEconomicsTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderDozerEconomics(body);
+    renderLazyPanel(body, () => import('./dozerEconomics.js').then(m => m.renderDozerEconomics));
   }
 
   function renderRateHistoryTab() {

@@ -244,7 +244,7 @@ export function statusPill(status) {
 // regardless, so this doesn't need to be threaded through the ~60 call
 // sites across the app individually; it just gets a nicer filename than
 // the generic timestamped default where the caller has one to give.
-export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename, tableClass = '', exportColumns = columns, priorityColumns = [], mobileColumns, mobileCards = true, compactColumns, pageSize = 0 }) {
+export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename, tableClass = '', exportColumns = columns, priorityColumns = [], mobileColumns, mobileCards = true, compactColumns, pageSize = 50 }) {
   columns = prioritizeTableColumns(columns, priorityColumns);
   if (compactColumns === undefined && !tableClass.includes('request-register-table')) compactColumns = defaultCompactColumns(columns, priorityColumns.length ? priorityColumns : mobileColumns);
   if (compactColumns) {
@@ -265,6 +265,7 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
           if (event.target.closest?.('summary') === disclosure.firstElementChild && !disclosure.open) populate();
         });
         disclosure.addEventListener('toggle', () => { if(disclosure.open)populate(); });
+        disclosure._populateForPrint = populate;
         return disclosure;
       } };
       const index = columns.findIndex(c => /^(actions|action)$/.test(c.key));
@@ -428,6 +429,18 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
   resizeObserver?.observe(tableWrap);
   resizeObserver?.observe(table);
   const scrollbarEvents = new AbortController();
+  let printPage = null;
+  if(paged) {
+    window.addEventListener('beforeprint', () => {
+      if(!table.isConnected || printPage || (!document.body.classList.contains('print-page') && !table.closest('#printArea')))return;
+      printPage={pageIndex,limit};pageIndex=0;limit=0;draw();
+      table.querySelectorAll('.compact-record-details').forEach(details => { details._populateForPrint(); details.open=true; });
+    }, {signal:scrollbarEvents.signal});
+    window.addEventListener('afterprint', () => {
+      if(!printPage)return;
+      ({pageIndex,limit}=printPage);printPage=null;draw();scheduleScrollbar();
+    }, {signal:scrollbarEvents.signal});
+  }
   window.addEventListener('scroll', scheduleScrollbar, { passive: true, signal: scrollbarEvents.signal });
   window.addEventListener('resize', scheduleScrollbar, { passive: true, signal: scrollbarEvents.signal });
   container._tableScrollbarCleanup = () => {

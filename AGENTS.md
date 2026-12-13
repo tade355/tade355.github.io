@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-13 (Codex): extended 50-row presentation paging to every shared register; all-row export, full-data sorting and full print rows/details retained. HR, Fleet, Projects and Purchasing secondary tabs now load on demand through isolated hosts; search/status reporting uses the small fleet selector. Calculations, saves and permissions unchanged.
+  Waiting on the owner: nothing; no SQL or record changes.
+  Next agent: run tools/all_pages_performance_smoke.cjs, page_switch_performance_smoke.cjs, HR/payroll and allowance layout smokes. 594 unit tests and 12 routes at desktop/phone pass. Preserve all-row summaries/exports/printing, stale-tab isolation and fresh rendering on each tab visit.
+
 - 2026-12-13 (Codex): paged Daily Operations, diesel and request registers (50 initial rows; full-data sorting, totals and CSV); parallel fresh signature/reminder reads, local request filtering, lazy secondary resource/diesel tabs and a small shared fleet selector. No calculation or record changes.
   Waiting on the owner: nothing; no SQL required.
   Next agent: run tools/page_switch_performance_smoke.cjs plus request_register, approval_cards, operational_views and diesel_register_visual smokes; 594 unit tests pass. Recheck totals/export completeness, fresh decisions and rapid-tab races before changing pagination or loaders.
@@ -131,10 +135,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-12 (Codex): compact Fund Request form, numbered sections, aligned allocations/items and sticky live total; maintenance cases distinguish original fault, latest response and folded response/history controls. Job and repair forms adapt to phone/desktop. Existing calculation, save and access rules retained.
   Waiting on the owner: nothing; no SQL or financial record changes.
   Next agent: run tools/workflow_layout_smoke.cjs for responsive light/dark forms, request totals, fault visibility, resolution guard and original optimistic-lock RPC.
-
-- 2026-12-12 (Codex): refined My Work Today with a compact three-part overview, aligned task cards, clearer references and consistent role shortcuts. Existing role queues, access checks and data sources are unchanged; unavailable counts stay unknown.
-  Waiting on the owner: nothing; no SQL or record changes.
-  Next agent: run tools/role_home_layout_smoke.cjs for all role layouts, finance-link restrictions and Gladness allowance shortcuts; overview queue count is categories, not summed records.
 
 ## Migrations
 

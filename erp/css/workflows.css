@@ -97,3 +97,5 @@
 .table-pagination-note{font-size:12px;color:var(--muted);margin:4px 0 12px}
 .table-toolbar>.table-pagination{flex:1 1 100%;margin:0}
 @media(max-width:600px){.table-pagination{gap:6px}.table-pagination .table-page-range{flex:1 1 100%}.table-pagination select{flex:1}.table-pagination .btn{flex:1}}
+
+@media print{.table-pagination,.table-pagination-note{display:none!important}}
