@@ -6,11 +6,11 @@
 // record still said ₦30,000 after Profitability's formula had already been
 // corrected to his real ₦25,000).
 import { store } from './store.js';
-import { calculateOperatorAllowance } from './operatorAllowanceCalculation.js';
+import { ALLOWANCE_EQUIPMENT, calculateOperatorAllowance, createOperatorAllowanceLookup } from './operatorAllowanceCalculation.js';
 
 // Owned dozers eligible for Operator Allowance — Partnership/Rented dozer
 // operators are paid by their own side arrangement, not this one.
-export const ALLOWANCE_EQUIPMENT = new Set(['EMG-004', 'EMG-006', 'EMG-007', 'EMG-008']);
+export { ALLOWANCE_EQUIPMENT };
 
 // Only used if an operator's own employee record has no Day Rate set at all.
 const ALLOWANCE_DAY_RATE_FALLBACK = 30000;
@@ -24,8 +24,19 @@ function dayRateFor(operatorId) {
 // operator's own Day Rate from HR & Employees — ₦50,000 for everyone on a
 // Sunday, overriding their usual rate) by hours/8 for the first 8 hours,
 // plus a flat overtime rate for every hour beyond 8, Sunday included.
+let allocationCache;
 export function operatorAllowanceForRows(rows, eligibleEquipment = ALLOWANCE_EQUIPMENT) {
-  return calculateOperatorAllowance(rows,dayRateFor,eligibleEquipment);
+  const operations=store.get('operations'),employees=store.get('employees');
+  const eligibility=[...eligibleEquipment].sort().join('|');
+  if(!allocationCache || allocationCache.operations!==operations || allocationCache.employees!==employees || allocationCache.eligibility!==eligibility) {
+    allocationCache={operations,employees,eligibility,ids:new Set(operations.map(row=>row.id).filter(Boolean)),
+      lookup:createOperatorAllowanceLookup(operations,dayRateFor,eligibleEquipment)};
+  }
+  // Unsaved projections have no global record ID; retain the standalone
+  // calculation used by estimators and private pay projections.
+  if(rows.some(row=>!row.id || !allocationCache.ids.has(row.id)))return calculateOperatorAllowance(rows,dayRateFor,eligibleEquipment);
+  const seen=new Set();
+  return rows.reduce((sum,row)=>{if(seen.has(row.id))return sum;seen.add(row.id);return sum+allocationCache.lookup(row);},0);
 }
 
 // Payee name variants seen in the data for each owned-fleet operator,

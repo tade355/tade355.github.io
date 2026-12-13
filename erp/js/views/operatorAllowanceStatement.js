@@ -6,13 +6,13 @@ import { store } from '../store.js';
 import { isOperatorAllowanceWork } from '../rules.js';
 import { todayISOString } from '../dateUtils.js';
 import { el, formatCurrency, formatDate } from '../utils.js';
-import { operatorAllowanceForRows, isOwnedOperatorAllowancePaymentFor } from '../ownedOperatorAllowance.js';
+import { ALLOWANCE_EQUIPMENT, operatorAllowanceForRows, isOwnedOperatorAllowancePaymentFor } from '../ownedOperatorAllowance.js';
 
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const clean = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function allowanceEquipment() {
-  return new Set(store.get('inventory').filter(i=>i.ownership==='Company').map(i=>i.name));
+  return new Set([...ALLOWANCE_EQUIPMENT,...store.get('inventory').filter(i=>i.ownership==='Company').map(i=>i.name)]);
 }
 function operatorIds() {
   const fromRuns = store.get('dozerPayrollRuns').flatMap((run) => (run.lines || []).map((line) => line.employeeId));

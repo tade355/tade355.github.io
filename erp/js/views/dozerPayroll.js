@@ -29,7 +29,7 @@ function employeeNameOnly(id) {
 // directly by the company, same as Company dozers, hence the dozerEconomics
 // view already groups Partnership with Rented while this used to lag behind).
 function payableEquipmentNames() {
-  return new Set(store.get('inventory').filter((i) => i.ownership === 'Company' || !i.ownership).map((i) => i.name));
+  return new Set([...ALLOWANCE_EQUIPMENT,...store.get('inventory').filter((i) => i.ownership === 'Company' || !i.ownership).map((i) => i.name)]);
 }
 
 // How one operator's payable-equipment hours in a period split across the

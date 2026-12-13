@@ -102,3 +102,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 - `20261212_multi_activity_reports.sql` — one mobile report with activity lines; atomic saves and existing diesel/rental/allowance rules. See `MULTI_ACTIVITY_REPORTS.md`.
 
 - `20261212_message_presence.sql` — availability states, independent browser-session heartbeats and short-lived typing indicators; run manually after `20261211_private_messages.sql`. Existing messaging remains usable before setup.
+
+- `20261213_operator_allowance_fleet.sql` — include EMG-001/002/003 in private allowance/pay projections, preserving access and existing ledgers.
