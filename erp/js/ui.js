@@ -35,10 +35,14 @@ export function initModalRoot() {
   modalRoot = document.getElementById('modalRoot');
 }
 
+export function disposeTableObservers(root) {
+  root?.querySelectorAll('.table-wrap').forEach(wrap=>wrap.parentElement?._tableScrollbarCleanup?.());
+}
+
 export function closeModal() {
   if (modalDraftSaver) modalDraftSaver();
   modalDraftSaver = null;
-  if (modalRoot) modalRoot.innerHTML = '';
+  if (modalRoot) { disposeTableObservers(modalRoot); modalRoot.innerHTML = ''; }
 }
 
 let toastRoot = null;
@@ -247,10 +251,22 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
     const plan = compactColumnPlan(columns, compactColumns);
     columns = plan.visible;
     if (plan.details.length) {
-      const details = { key: 'recordDetails', label: 'Details', sort: false, render: row => el('details', {class:'compact-record-details'}, [
-        el('summary', {}, plan.details.some(c=>/^(notes|remarks)$/i.test(c.key) && String(row[c.key] || '').trim()) ? 'View details · Remarks' : 'View details'),
-        el('dl', {}, plan.details.flatMap(c => [el('dt', {}, c.label || c.key), el('dd', {}, (() => { const value = c.render ? c.render(row) : row[c.key]; return value instanceof Node ? value : String(value ?? '—'); })())]))
-      ]) };
+      const details = { key: 'recordDetails', label: 'Details', sort: false, render: row => {
+        const disclosure = el('details', {class:'compact-record-details'}, [
+          el('summary', {}, plan.details.some(c=>/^(notes|remarks)$/i.test(c.key) && String(row[c.key] || '').trim()) ? 'View details · Remarks' : 'View details'),
+        ]);
+        let populated = false;
+        const populate = () => {
+          if (populated) return;
+          disclosure.append(el('dl', {}, plan.details.flatMap(c => [el('dt', {}, c.label || c.key), el('dd', {}, (() => { const value = c.render ? c.render(row) : row[c.key]; return value instanceof Node ? value : String(value ?? '—'); })())])));
+          populated = true;
+        };
+        disclosure.addEventListener('click', event => {
+          if (event.target.closest?.('summary') === disclosure.firstElementChild && !disclosure.open) populate();
+        });
+        disclosure.addEventListener('toggle', () => { if(disclosure.open)populate(); });
+        return disclosure;
+      } };
       const index = columns.findIndex(c => /^(actions|action)$/.test(c.key));
       columns.splice(index < 0 ? columns.length : index, 0, details);
     }
@@ -368,6 +384,7 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
   topScroll.addEventListener('scroll', () => syncScroll(topScroll, tableWrap), { passive: true });
   tableWrap.addEventListener('scroll', () => syncScroll(tableWrap, topScroll), { passive: true });
   const updateFloatingScrollbar = () => {
+    if (!tableWrap.isConnected) { container._tableScrollbarCleanup?.(); return; }
     topScrollInner.style.width = `${table.scrollWidth}px`;
     const rect = tableWrap.getBoundingClientRect();
     const overflows = table.scrollWidth > tableWrap.clientWidth + 1;
@@ -385,15 +402,22 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
       topScroll.style.removeProperty('width');
     }
   };
-  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(updateFloatingScrollbar) : null;
+  let scrollbarFrame = null;
+  const scheduleScrollbar = () => {
+    if(scrollbarFrame!==null)return;
+    scrollbarFrame=requestAnimationFrame(()=>{scrollbarFrame=null;updateFloatingScrollbar();});
+  };
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleScrollbar) : null;
   resizeObserver?.observe(tableWrap);
   resizeObserver?.observe(table);
   const scrollbarEvents = new AbortController();
-  window.addEventListener('scroll', updateFloatingScrollbar, { passive: true, signal: scrollbarEvents.signal });
-  window.addEventListener('resize', updateFloatingScrollbar, { passive: true, signal: scrollbarEvents.signal });
+  window.addEventListener('scroll', scheduleScrollbar, { passive: true, signal: scrollbarEvents.signal });
+  window.addEventListener('resize', scheduleScrollbar, { passive: true, signal: scrollbarEvents.signal });
   container._tableScrollbarCleanup = () => {
     scrollbarEvents.abort();
     resizeObserver?.disconnect();
+    if(scrollbarFrame!==null)cancelAnimationFrame(scrollbarFrame);
+    container._tableScrollbarCleanup = null;
   };
   requestAnimationFrame(updateFloatingScrollbar);
   container.append(topScroll, tableWrap);

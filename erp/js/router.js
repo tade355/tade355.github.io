@@ -1,5 +1,5 @@
 import { canViewStaffActivity } from './session.js';
-import { closeModal } from './ui.js';
+import { closeModal, disposeTableObservers } from './ui.js';
 import { el } from './utils.js';
 import { canAccessRoute, getCurrentTier, defaultRouteForTier } from './session.js';
 import { ICONS } from './icons.js';
@@ -72,9 +72,36 @@ export function initRouter(viewContainer, onRouteChange) {
   // user has already navigated elsewhere and overwriting that newer page.
   let renderToken = 0;
   let disposeNavigation = () => {};
+  // Warm only an authorized destination the user is pointing to or focusing.
+  // Browser import caching reuses the code; no records or permissions cache.
+  let warmTimer = null;
+  const warmed = new Set();
+  const warmRoute = event => {
+    if (warmTimer !== null) clearTimeout(warmTimer);
+    if (navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || '')) return;
+    const anchor=event.target.closest?.('a[href^="#/"]');
+    if(!anchor)return;
+    const path=anchor.getAttribute('href').slice(2).split('?')[0];
+    const load = () => {
+      warmTimer = null;
+      const route=ROUTES.find(r=>r.path===path);
+      if(!route || warmed.has(path) || !canAccessRoute(route) || (route.guard && !route.guard())) return;
+      warmed.add(path);
+      void route.load().catch(()=>warmed.delete(path));
+    };
+    if(event.type==='focusin')load();else warmTimer=setTimeout(load,100);
+  };
+  document.addEventListener('pointerover',warmRoute,{passive:true});
+  document.addEventListener('pointerout',event=>{
+    const anchor=event.target.closest?.('a[href^="#/"]');
+    if(anchor && !anchor.contains(event.relatedTarget instanceof Node ? event.relatedTarget : null) && warmTimer!==null) {clearTimeout(warmTimer);warmTimer=null;}
+  },{passive:true});
+  document.addEventListener('focusin',warmRoute);
 
   async function render() {
+    const token = ++renderToken;
     disposeNavigation();
+    disposeTableObservers(viewContainer);
     closeModal();
     const path = currentPath();
     try { if(path!=='home')store.assertComplete(); } catch (error) {
@@ -86,7 +113,6 @@ export function initRouter(viewContainer, onRouteChange) {
       return;
     }
     const route = ROUTES.find((r) => r.path === path);
-    const token = ++renderToken;
     onRouteChange(path);
     viewContainer.scrollTop = 0;
     viewContainer.innerHTML = '';
