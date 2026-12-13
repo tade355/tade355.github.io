@@ -3,7 +3,7 @@ import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatCurrency, formatDate, el } from '../utils.js';
 import { renderTable, actionButtons, sectionHeader, openModal, confirmDelete, statCard } from '../ui.js';
-import { fleetItems } from './fleet.js';
+import { fleetItems } from '../fleetData.js';
 
 const PART_CATEGORY = 'Dozer Parts';
 

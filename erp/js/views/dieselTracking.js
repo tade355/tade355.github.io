@@ -5,7 +5,7 @@ import { formatCurrency, formatDate, el, statusPillClass, dateInRange, ico } fro
 import { renderTable, actionButtons, statusPill, sectionHeader, openModal, confirmDelete, statCard, dateRangeFields } from '../ui.js';
 import { FUEL_STATIONS } from '../constants.js';
 import { printDieselReplenishmentRequest, printDieselStationReport } from '../print.js';
-import { fleetItems } from './fleet.js';
+import { fleetItems } from '../fleetData.js';
 import { allDieselReceipts } from '../dieselSupplyStore.js';
 import { getCurrentTier } from '../session.js';
 import { siteFuelIssues } from '../fuelLedger.js';
@@ -180,7 +180,7 @@ export function renderDieselTracking(container) {
     receiptsStationSelect.addEventListener('change', refreshReceiptsTable);
 
     function refreshReceiptsTable() {
-      renderTable(receiptsContainer, {
+      renderTable(receiptsContainer, {pageSize:50,
       compactColumns: ["date","station","project","litres","unitCost","total","actions"],
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
@@ -217,7 +217,7 @@ export function renderDieselTracking(container) {
     body.appendChild(el('h3', { class: 'subsection-title' }, 'Stock Counts & Reconciliation'));
     const countsContainer = el('div');
     body.appendChild(countsContainer);
-    renderTable(countsContainer, {
+    renderTable(countsContainer, {pageSize:50,
       compactColumns: ["date","project","countedLitres","expected","variance","actions"],
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
@@ -282,7 +282,7 @@ export function renderDieselTracking(container) {
         const usedInRange = allOperations.filter((o) => o.equipment === d.name && dateInRange(o.date, from, to)).reduce((sum, o) => sum + (o.fuelUsed || 0), 0);
         return { name: d.name, opening, newInRange, usedInRange, closing: opening + newInRange - usedInRange };
       });
-      renderTable(ledgerContainer, {
+      renderTable(ledgerContainer, {pageSize:50,
       compactColumns: ["name","opening","newInRange","usedInRange","closing"],
         columns: [
           { key: 'name', label: 'Asset' },
@@ -350,7 +350,7 @@ export function renderDieselTracking(container) {
         total: acc.total + r.total,
       }), { tomorrow: 0, nextDay: 0, total: 0 });
 
-      renderTable(replenishmentContainer, {
+      renderTable(replenishmentContainer, {pageSize:50,
       compactColumns: ["name","closingDiesel","tomorrowNeed","nextDayNeed","total","status"],
         columns: [
           { key: 'name', label: 'Asset' },

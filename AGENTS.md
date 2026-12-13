@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-13 (Codex): paged Daily Operations, diesel and request registers (50 initial rows; full-data sorting, totals and CSV); parallel fresh signature/reminder reads, local request filtering, lazy secondary resource/diesel tabs and a small shared fleet selector. No calculation or record changes.
+  Waiting on the owner: nothing; no SQL required.
+  Next agent: run tools/page_switch_performance_smoke.cjs plus request_register, approval_cards, operational_views and diesel_register_visual smokes; 594 unit tests pass. Recheck totals/export completeness, fresh decisions and rapid-tab races before changing pagination or loaders.
+
 - 2026-12-13 (Codex): verified employees first, opened Home before full background data refresh, and preloaded Home code when no hash is supplied. Non-home routes await readiness and still assert complete data; pending counts stay unknown. Only the fresh employee snapshot is reused.
   Waiting on the owner: nothing; no SQL or record changes.
   Next agent: run tools/startup_readiness_smoke.cjs and tools/role_home_layout_smoke.cjs; controlled 4-second slow-table test reduced Home readiness from about 4.8 seconds to 0.5–0.6 seconds, with failure and stale-navigation checks.
@@ -131,10 +135,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-12 (Codex): refined My Work Today with a compact three-part overview, aligned task cards, clearer references and consistent role shortcuts. Existing role queues, access checks and data sources are unchanged; unavailable counts stay unknown.
   Waiting on the owner: nothing; no SQL or record changes.
   Next agent: run tools/role_home_layout_smoke.cjs for all role layouts, finance-link restrictions and Gladness allowance shortcuts; overview queue count is categories, not summed records.
-
-- 2026-12-12 (Codex): redesigned Log Daily Report into five compact sections. Diesel shows editable manager supply/tank reading first, then read-only ERP previous-day carry-forward and expected closing. Previous-day display excludes earlier same-day reports.
-  Waiting on the owner: nothing; no SQL or record changes.
-  Next agent: keep the display-only carry-forward helper separate from existing diesel calculations; safeguard and multi-activity smoke tests verify confirmed/provisional separation and save behaviour.
 
 ## Migrations
 

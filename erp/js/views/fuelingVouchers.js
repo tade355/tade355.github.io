@@ -5,7 +5,7 @@ import { formatCurrency, formatDate, el, ico } from '../utils.js';
 import { renderTable, actionButtons, statusPill, sectionHeader, openModal, confirmDelete, statCard } from '../ui.js';
 import { FUEL_STATIONS } from '../constants.js';
 import { printFuelingVoucher } from '../print.js';
-import { fleetItems } from './fleet.js';
+import { fleetItems } from '../fleetData.js';
 import { getCurrentTier } from '../session.js';
 
 function projectOptions() {

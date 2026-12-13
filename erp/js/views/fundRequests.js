@@ -521,15 +521,15 @@ function renderRequestsTab(container, onRefresh = () => {}) {
     activeBtn.classList.toggle('active', next === 'active');
     historyBtn.classList.toggle('active', next === 'history');
     statusSelect.style.display = next === 'history' ? '' : 'none';
-    refresh();
+    draw();
   };
   activeBtn.addEventListener('click', () => setRequestView('active'));
   historyBtn.addEventListener('click', () => setRequestView('history'));
   container.appendChild(el('div', { class: 'tab-bar request-view-tabs', role: 'tablist', 'aria-label': 'Request view' }, [activeBtn, historyBtn]));
   container.appendChild(el('div', { class: 'search-bar' }, [searchInput, statusSelect]));
   statusSelect.style.display = 'none';
-  searchInput.addEventListener('input', () => { searchQuery = searchInput.value.trim().toLowerCase(); refresh(); });
-  statusSelect.addEventListener('change', () => { statusFilter = statusSelect.value; refresh(); });
+  searchInput.addEventListener('input', () => { searchQuery = searchInput.value.trim().toLowerCase(); draw(); });
+  statusSelect.addEventListener('change', () => { statusFilter = statusSelect.value; draw(); });
 
   const tableContainer = el('div', { class: 'request-register' });
   container.appendChild(tableContainer);
@@ -560,9 +560,18 @@ function renderRequestsTab(container, onRefresh = () => {}) {
   let signatures;
   let signatureError='';
   let reminders;
+  let refreshVersion=0,verified=false;
   async function refresh() {
-    try { signatures=await loadSignatureStates(); signatureError=''; } catch(error){ signatures=undefined;signatureError=error.message; }
-    try { reminders=await loadRequestReminders(); } catch { reminders=null; }
+    const version=++refreshVersion;
+    const [signatureResult,reminderResult]=await Promise.allSettled([loadSignatureStates(),loadRequestReminders()]);
+    if(version!==refreshVersion||!tableContainer.isConnected)return;
+    signatures=signatureResult.status==='fulfilled'?signatureResult.value:undefined;
+    signatureError=signatureResult.status==='rejected'?signatureResult.reason.message:'';
+    reminders=reminderResult.status==='fulfilled'?reminderResult.value:null;verified=true;
+    draw();
+  }
+  function draw() {
+    if(!verified)return;
     onRefresh();
     const allRows = filterFundRequests(store.get('fundRequests')).slice().sort(compareRequestSubmissions);
     let rows = allRows.filter((r) => requestView === 'active' ? r.status === 'Pending' : r.status !== 'Pending');
@@ -629,7 +638,7 @@ function renderRequestsTab(container, onRefresh = () => {}) {
         { key: 'paidAt', label: 'Payment Date', render: (r) => r.paidAt ? formatDate(r.paidAt) : '—' },
         { key: 'attachments', label: 'Files', render: (r) => (r.attachments?.length ? el('span', { class: 'attach-count' }, [ico('paperclip'), String(r.attachments.length)]) : '—') },
       ];
-    renderTable(tableContainer, {
+    renderTable(tableContainer, {pageSize:50,
       tableClass: 'request-register-table'+(requestView==='history'?' request-history-table':''), exportColumns: fullColumns,
       columns: [
         {key:'submittedDate',label:'Date / Ref',className:'request-register-date',sortValue:r=>requestSubmittedAt(r)||requestSubmissionDate(r),render:r=>{const stamp=formatRequestSubmission(r),parts=stamp.split(', ');return el('div',{},[el('strong',{class:'request-record-ref'},r.id),el('span',{},parts.length>1?parts[0]:formatDate(requestSubmissionDate(r))),el('small',{},parts.length>1?parts.slice(1).join(', '):'Time unavailable')]);}},

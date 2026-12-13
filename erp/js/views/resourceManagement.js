@@ -3,10 +3,6 @@ import { hasFinanceAccess } from '../roleAccess.js';
 import { el } from '../utils.js';
 import { sectionHeader } from '../ui.js';
 import { renderDieselManagement } from './dieselManagement.js';
-import { renderDozerParts } from './dozerParts.js';
-import { renderDozerRentPayments } from './dozerRentPayments.js';
-import { renderConsumables } from './consumables.js';
-import { renderProjectItems } from './projectItems.js';
 
 export function renderResourceManagement(container) {
   container.innerHTML = '';
@@ -15,7 +11,7 @@ export function renderResourceManagement(container) {
     return;
   }
 
-  let tab = 'diesel';
+  let tab = 'diesel', tabVersion = 0;
 
   const tabBar = el('div', { class: 'tab-bar' });
   const dieselTabBtn = el('button', { class: 'tab-btn', type: 'button', onClick: () => setTab('diesel') }, 'Diesel');
@@ -37,6 +33,7 @@ export function renderResourceManagement(container) {
 
   function setTab(next) {
     tab = next;
+    const version = ++tabVersion;
     dieselTabBtn.classList.toggle('active', tab === 'diesel');
     partsTabBtn.classList.toggle('active', tab === 'parts');
     rentTabBtn.classList.toggle('active', tab === 'rent');
@@ -44,10 +41,17 @@ export function renderResourceManagement(container) {
     projectItemsTabBtn.classList.toggle('active', tab === 'projectItems');
     body.innerHTML = '';
     if (tab === 'diesel') renderDieselManagement(body);
-    else if (tab === 'parts') renderDozerParts(body);
-    else if (tab === 'rent') renderDozerRentPayments(body);
-    else if (tab === 'projectItems') renderProjectItems(body);
-    else renderConsumables(body);
+    else {
+      const loaders = {
+        parts: () => import('./dozerParts.js').then(m => m.renderDozerParts),
+        rent: () => import('./dozerRentPayments.js').then(m => m.renderDozerRentPayments),
+        projectItems: () => import('./projectItems.js').then(m => m.renderProjectItems),
+        consumables: () => import('./consumables.js').then(m => m.renderConsumables),
+      };
+      body.append(el('p', {role:'status'}, 'Loading…'));
+      loaders[tab]().then(render => { if(version === tabVersion && body.isConnected) render(body); })
+        .catch(() => { if(version === tabVersion && body.isConnected) body.replaceChildren(el('p', {}, 'Could not load this tab.'), el('button', {type:'button',class:'btn btn-ghost',onClick:()=>setTab(next)}, 'Retry')); });
+    }
   }
 
   setTab('diesel');

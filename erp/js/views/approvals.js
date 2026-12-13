@@ -160,10 +160,14 @@ export function renderApprovals(container, onRefresh = () => {}) {
     }
   }
 
+  let refreshVersion=0;
   async function refresh() {
-    try { signatures = await loadSignatureStates(); signatureError=''; }
-    catch(error) { signatures = undefined; signatureError=error.message; }
-    try { reminders=await loadRequestReminders(); } catch { reminders=null; }
+    const version=++refreshVersion;
+    const [signatureResult,reminderResult]=await Promise.allSettled([loadSignatureStates(),loadRequestReminders()]);
+    if(version!==refreshVersion||!tableContainer.isConnected)return;
+    signatures=signatureResult.status==='fulfilled'?signatureResult.value:undefined;
+    signatureError=signatureResult.status==='rejected'?signatureResult.reason.message:'';
+    reminders=reminderResult.status==='fulfilled'?reminderResult.value:null;
     signatureStatus.textContent=signatureError ? 'Could not verify signatures: '+signatureError : signatures ? 'B: COO recommends · A: CEO approves. Accounts may pay after either signature. Olumide and Gideon can also record completed payments here. CEO holds block further payment.' : 'A/B setup is pending. Existing approval rules remain active.';
     signatureView.hidden=!signatures;
     onRefresh();

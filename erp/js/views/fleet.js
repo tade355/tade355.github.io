@@ -1,3 +1,5 @@
+import { fleetItems } from '../fleetData.js';
+export { fleetItems } from '../fleetData.js';
 import { requireFinanceAccess } from './financeGuard.js';
 import { openMaintenanceCostReport, maintenanceCostContext } from '../maintenanceCostReportUi.js';
 import { buildMaintenanceCostReport } from '../maintenanceCostReport.js';
@@ -25,15 +27,12 @@ const OWNERSHIP_LABELS = {
 // Management (erp/js/views/projectItems.js), tracked by project/manager
 // assignment instead of the dozer-specific fields here (hourly rate, diesel
 // consumption, service interval, etc. don't apply to a bike or car).
-const FLEET_CATEGORIES = ['Heavy Equipment'];
 
 function projectOptions() {
   return selectableProjects(store.get('projects')).map((p) => ({ value: p.name, label: p.name }));
 }
 
-export function fleetItems() {
-  return store.get('inventory').filter((i) => FLEET_CATEGORIES.includes(i.category));
-}
+
 
 function fleetOptions() {
   return selectableMachines(fleetItems()).map((i) => ({ value: i.name, label: i.name }));

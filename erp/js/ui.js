@@ -244,7 +244,7 @@ export function statusPill(status) {
 // regardless, so this doesn't need to be threaded through the ~60 call
 // sites across the app individually; it just gets a nicer filename than
 // the generic timestamped default where the caller has one to give.
-export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename, tableClass = '', exportColumns = columns, priorityColumns = [], mobileColumns, mobileCards = true, compactColumns }) {
+export function renderTable(container, { columns, rows, emptyText = 'No records yet.', rowClass, exportFilename, tableClass = '', exportColumns = columns, priorityColumns = [], mobileColumns, mobileCards = true, compactColumns, pageSize = 0 }) {
   columns = prioritizeTableColumns(columns, priorityColumns);
   if (compactColumns === undefined && !tableClass.includes('request-register-table')) compactColumns = defaultCompactColumns(columns, priorityColumns.length ? priorityColumns : mobileColumns);
   if (compactColumns) {
@@ -273,6 +273,8 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
     tableClass += ' compact-record-table';
     mobileColumns = columns.map(c => c.key);
   }
+  let pageIndex=0,limit=pageSize;
+  const paged=pageSize>0&&rows.length>pageSize,pagers=[];
   const responsive = mobileCards && !tableClass.includes('request-register-table');
   const primary = primaryColumnIndexes(columns, mobileColumns);
   container._tableScrollbarCleanup?.();
@@ -321,14 +323,14 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
   };
   setTableView(savedView);
   viewToggle.addEventListener('click',()=>{const enabled=!table.classList.contains('table-phone-comparison');setTableView(enabled);writePreference('tableView',scope,enabled?'table':'cards');requestAnimationFrame(updateFloatingScrollbar);});
-  sortSelect.addEventListener('change',()=>{const [index,direction]=sortSelect.value.split(':');sorting=sortSelect.value?{index:Number(index),direction}:null;writePreference('sort',scope,sorting);draw();});
+  sortSelect.addEventListener('change',()=>{const [index,direction]=sortSelect.value.split(':');sorting=sortSelect.value?{index:Number(index),direction}:null;writePreference('sort',scope,sorting);pageIndex=0;draw();});
   const numericColumn = c => typeof c.numeric === 'boolean' ? c.numeric : (isMetricColumn(c)||(compactColumns&&/^(opening|closing|issued|used|expected|reported|confirmed|difference|distributed|discrepancy|closingExpected|closingReported|newInRange|distributedInRange|usedInRange|tomorrowNeed|nextDayNeed|tankLoss|carryover|otherMovement|recordedClosing)$/.test(c.key)));
   const headers = columns.map((c, index) => {
     const th = el('th', { class: [c.className,numericColumn(c) ? 'table-cell-metric' : ''].filter(Boolean).join(' ') || undefined, scope: 'col' });
     if (c.sort === false || !c.label || c.key === 'actions') { th.textContent = c.label; return th; }
     th.appendChild(el('button', { class: 'table-sort', type: 'button', title: `Sort by ${c.label}`, onClick: () => {
       sorting = { index, direction: sorting?.index === index && sorting.direction === 'asc' ? 'desc' : 'asc' };
-      writePreference('sort', scope, sorting); draw();
+      writePreference('sort', scope, sorting); pageIndex=0;draw();
     } }, c.shortLabel || c.label));
     return th;
   });
@@ -339,7 +341,11 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
     displayedRows = column && column.sort !== false && column.label && column.key !== 'actions' ? sortRows(rows, row => valueFor(column,row), sorting.direction) : rows;
     headers.forEach((header,index) => header.setAttribute('aria-sort', sorting?.index === index ? sorting.direction === 'asc' ? 'ascending' : 'descending' : 'none'));
     sortSelect.value=sorting?sorting.index+':'+sorting.direction:'';
-    tbody.replaceChildren(...displayedRows.map(row => {
+    const size=limit||displayedRows.length,totalPages=Math.max(1,Math.ceil(displayedRows.length/size));
+    pageIndex=Math.min(pageIndex,totalPages-1);
+    const start=paged?pageIndex*size:0,visibleRows=paged?displayedRows.slice(start,start+size):displayedRows;
+    for(const pager of pagers){pager.label.textContent='Showing '+(start+1)+'–'+(start+visibleRows.length)+' of '+displayedRows.length;pager.previous.disabled=pageIndex===0;pager.next.disabled=pageIndex>=totalPages-1;pager.select.value=String(limit);}
+    tbody.replaceChildren(...visibleRows.map(row => {
       const tr=el('tr',{class:rowClass?rowClass(row):undefined});
       columns.forEach((c,index)=>{
         const classes=[c.wrap?'cell-wrap':'',c.className||'',numericColumn(c)?'table-cell-metric':'',responsive&&!primary.has(index)?'table-cell-secondary':'',/^(actions|action)$/.test(c.key)?'table-cell-actions':'',compactColumns?'record-'+c.key:''].filter(Boolean).join(' ');
@@ -360,6 +366,17 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
       return tr;
     }));
   }
+  function makePager(){
+    const label=el('span',{class:'table-page-range',role:'status','aria-live':'polite'});
+    const change=delta=>{pageIndex+=delta;draw();requestAnimationFrame(updateFloatingScrollbar);};
+    const previous=el('button',{type:'button',class:'btn btn-ghost btn-sm',onClick:()=>change(-1)},'Previous');
+    const next=el('button',{type:'button',class:'btn btn-ghost btn-sm',onClick:()=>change(1)},'Next');
+    const select=el('select',{'aria-label':'Rows per page'},[...new Set([pageSize,100,250,0])].map(value=>el('option',{value:String(value)},value?String(value)+' rows':'All rows')));
+    select.addEventListener('change',()=>{limit=Number(select.value);pageIndex=0;draw();requestAnimationFrame(updateFloatingScrollbar);});
+    pagers.push({label,previous,next,select});return el('div',{class:'table-pagination'},[label,select,previous,next]);
+  }
+  const bottomPager=paged?makePager():null;
+  if(paged){toolbar.prepend(makePager());exportBtn.title='Export all matching records, including other pages';}
   draw();
   table.appendChild(thead);
   table.appendChild(tbody);
@@ -421,6 +438,7 @@ export function renderTable(container, { columns, rows, emptyText = 'No records 
   };
   requestAnimationFrame(updateFloatingScrollbar);
   container.append(topScroll, tableWrap);
+  if(bottomPager)container.append(bottomPager,el('p',{class:'table-pagination-note'},'Totals and exports include all matching records.'));
 }
 
 export function actionButtons({ onEdit, onDelete, onPrint, onPayment }) {

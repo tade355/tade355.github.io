@@ -1,16 +1,12 @@
 import { dieselRateAsOf } from '../rateHistory.js';
 import { selectableProjects, selectableEmployees, selectableMachines, machineProjectAsOf } from '../selectionOptions.js';
-import { renderFuelWorkflow } from './fuelWorkflow.js';
 import { stationAdvanceBalances, siteFuelIssues, siteFuelComparisons, siteFuelRecoveries, isTankLoss, maintenanceFuelDetails } from '../fuelLedger.js';
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatCurrency, formatDate, el, dateInRange } from '../utils.js';
 import { sectionHeader, statCard, statusPill, renderTable, actionButtons, openModal, confirmDelete, dateRangeFields } from '../ui.js';
 import { FUEL_STATIONS } from '../constants.js';
-import { fleetItems } from './fleet.js';
-import { renderDieselTracking } from './dieselTracking.js';
-import { renderFuelingVouchers } from './fuelingVouchers.js';
-import { renderAgoPlanner } from './agoPlanner.js';
+import { fleetItems } from '../fleetData.js';
 import { allDieselReceipts } from '../dieselSupplyStore.js';
 import { stationBalances as creditBalances } from './fuelCredit.js';
 import { getCurrentTier, filterByProject } from '../session.js';
@@ -95,7 +91,7 @@ function renderStationLedgerTab(container) {
       statCard({ label: 'Stations With a Balance', value: String(outstandingCount), tone: outstandingCount ? 'warning' : 'good' }),
     ]));
 
-    renderTable(balancesContainer, {
+    renderTable(balancesContainer, {pageSize:50,
       // Eight figures fit one row at the compact size; short headings keep the full names in CSV and card labels.
       compactColumns: ['station', 'totalPrepaid', 'litresPurchased', 'litresSupplied', 'balanceDiesel', 'balanceFunds', 'creditOwed', 'status'],
       columns: [
@@ -114,7 +110,7 @@ function renderStationLedgerTab(container) {
     });
 
     const rows = store.get('dieselStationPrepayments').slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-    renderTable(prepaymentsContainer, {
+    renderTable(prepaymentsContainer, {pageSize:50,
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
         { key: 'station', label: 'Station' },
@@ -256,7 +252,7 @@ export function renderSiteDistributionTab(container, options={}) {
 
   function refresh() {
     const ledgerRows = siteDieselLedger(fromInput.value, toInput.value);
-    renderTable(ledgerContainer, {
+    renderTable(ledgerContainer, {pageSize:50,
       compactColumns: ["name","opening","newInRange","distributedInRange","closing"],
       columns: [
         { key: 'name', label: 'Site / Project' },
@@ -270,7 +266,7 @@ export function renderSiteDistributionTab(container, options={}) {
     });
 
     const supplies = filterByProject(allDieselReceipts(), 'project').filter(r => dateInRange(r.date, fromInput.value, toInput.value)).sort((a, b) => b.date.localeCompare(a.date));
-    renderTable(suppliesContainer, {
+    renderTable(suppliesContainer, {pageSize:50,
       compactColumns: ["date","station","litres","project","action"],
       columns: [
         { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
@@ -286,7 +282,7 @@ export function renderSiteDistributionTab(container, options={}) {
 
     const comparisons = filterByProject(siteFuelComparisons(store.get('dieselSiteDistributions'), store.get('operations')), 'project')
       .filter(r => dateInRange(r.date, fromInput.value, toInput.value)).sort((a, b) => b.date.localeCompare(a.date) || a.equipment.localeCompare(b.equipment));
-    renderTable(pendingContainer, {
+    renderTable(pendingContainer, {pageSize:50,
       compactColumns: ["date","project","equipment","reported","confirmed","difference","status","action"],
       columns: [
         { key: 'date', label: 'Date', render: r => formatDate(r.date) },
@@ -301,7 +297,7 @@ export function renderSiteDistributionTab(container, options={}) {
     });
     const rows = filterByProject(store.get('dieselSiteDistributions'), 'project').filter(r => dateInRange(r.date, fromInput.value, toInput.value))
       .filter(r => !(Number(r.litres) === 0 && /^\[Superseded:/i.test(String(r.notes || '')))).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-    renderTable(distributionsContainer, {
+    renderTable(distributionsContainer, {pageSize:50,
       compactColumns: ["date","equipment","purpose","litres","project","actions"],
       priorityColumns: ["date","equipment","litres","project","actions"],
       columns: [
@@ -679,7 +675,7 @@ export function renderDailyReconciliationTab(container, options={}) {
     result.appendChild(el('h3', { class: 'subsection-title' }, 'Dozer accountability'));
     result.appendChild(el('p', { class: 'section-subtitle' }, 'Reported closing can be auto-calculated in Daily Operations. Verify unusual figures with an actual tank reading and the work report. Site-count tolerance: 5 L or 2%, whichever is higher. Mark non-tank repair issues with “maintenance diesel” in the distribution notes and keep a supporting maintenance record.'));
     const table = el('div'); result.appendChild(table);
-    renderTable(table, {
+    renderTable(table, {pageSize:50,
       compactColumns: ["equipment","opening","issued","tankLoss","used","expected","reported","status"], columns: [
       { key: 'equipment', label: 'Dozer' },
       { key: 'opening', label: 'Opening in tank', render: (r) => r.opening === null ? '—' : `${r.opening.toLocaleString()} L` },
@@ -783,7 +779,7 @@ function renderDiscrepancyReportTab(container) {
 
   function refresh() {
     const rows = dozerDiscrepancies(fromInput.value, toInput.value, equipmentSelect.value);
-    renderTable(tableContainer, {
+    renderTable(tableContainer, {pageSize:50,
       compactColumns: ["name","distributed","used","closingExpected","closingReported","discrepancy","status"],
       columns: [
         { key: 'name', label: 'Dozer' },
@@ -817,7 +813,7 @@ export function renderDieselManagement(container) {
   container.innerHTML = '';
 
   const canViewFinance = ['Admin','Accounts'].includes(getCurrentTier());
-  let tab = canViewFinance ? 'station' : 'site';
+  let tab = canViewFinance ? 'station' : 'site', tabVersion = 0;
   const tabBar = el('div', { class: 'tab-bar' });
   const stationTabBtn = el('button', { class: 'tab-btn', type: 'button', onClick: () => setTab('station') }, 'Station Ledger');
   const siteTabBtn = el('button', { class: 'tab-btn', type: 'button', onClick: () => setTab('site') }, 'Site Distribution');
@@ -845,6 +841,7 @@ export function renderDieselManagement(container) {
   function setTab(next) {
     if (next === 'station' && !canViewFinance) return;
     tab = next;
+    const version = ++tabVersion;
     statementTab.classList.toggle('active',tab==='statement');
     workflowTabBtn.classList.toggle('active',tab==='workflow');
     stationTabBtn.classList.toggle('active', tab === 'station');
@@ -854,18 +851,22 @@ export function renderDieselManagement(container) {
     trackingTabBtn.classList.toggle('active', tab === 'tracking');
     vouchersTabBtn.classList.toggle('active', tab === 'vouchers');
     plannerTabBtn.classList.toggle('active', tab === 'planner');
-    if(tab==='statement') {
-      body.replaceChildren(el('p',{},'Loading diesel statement…'));
-      import('./projectWorkspace.js').then(m=>{if(tab==='statement'&&body.isConnected)m.renderProjectDieselStatement(body);}).catch(error=>{if(tab==='statement')body.replaceChildren(el('p',{},error.message));});
+    const loaders = {
+      statement: () => import('./projectWorkspace.js').then(m => m.renderProjectDieselStatement),
+      workflow: () => import('./fuelWorkflow.js').then(m => m.renderFuelWorkflow),
+      tracking: () => import('./dieselTracking.js').then(m => m.renderDieselTracking),
+      planner: () => import('./agoPlanner.js').then(m => m.renderAgoPlanner),
+      vouchers: () => import('./fuelingVouchers.js').then(m => m.renderFuelingVouchers),
+    };
+    if(loaders[tab]) {
+      body.replaceChildren(el('p', {role:'status'}, 'Loading…'));
+      loaders[tab]().then(render => { if(version === tabVersion && body.isConnected) render(body); })
+        .catch(() => { if(version === tabVersion && body.isConnected) body.replaceChildren(el('p', {}, 'Could not load this tab.'), el('button', {type:'button',class:'btn btn-ghost',onClick:()=>setTab(next)}, 'Retry')); });
     }
-    else if (tab==='workflow') renderFuelWorkflow(body);
     else if (tab === 'station') renderStationLedgerTab(body);
     else if (tab === 'site') renderSiteDistributionTab(body);
     else if (tab === 'reconcile') renderDailyReconciliationTab(body);
     else if (tab === 'report') renderDiscrepancyReportTab(body);
-    else if (tab === 'tracking') renderDieselTracking(body);
-    else if (tab === 'planner') renderAgoPlanner(body);
-    else renderFuelingVouchers(body);
   }
 
   setTab(tab);

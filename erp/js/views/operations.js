@@ -726,7 +726,7 @@ export function renderOperations(container) {
       statCard({ label: 'Ongoing Projects', value: String(ongoing) }),
       statCard({ label: 'Reports', value: String(groupActivityReports(rows).length) }),
     );
-    renderTable(milestoneSummary, {
+    renderTable(milestoneSummary, {pageSize:50,
       compactColumns: ['project', 'milestone', 'quantity', 'hours', 'fuel', 'reports'],
       columns: [
         { key: 'project', label: 'Project' }, { key: 'milestone', label: 'Milestone' },
@@ -737,7 +737,7 @@ export function renderOperations(container) {
       ], rows: milestones, emptyText: 'No milestones for the selected project and dates.',
     });
 
-    renderTable(tableContainer, {
+    renderTable(tableContainer, {pageSize:50,
       compactColumns: ["date","equipment","operationType","hoursWorked","quantity","fuelUsed","closingDiesel","dieselState","actions"],
       priorityColumns: ["date","equipment","operator","hoursWorked","quantity","status","actions"],
       mobileColumns: ["date","equipment","hoursWorked","quantity","status","actions"],
