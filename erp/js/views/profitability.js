@@ -257,7 +257,7 @@ export function computeProjectStats(project, from, to) {
   // the fuel purchase too would double-count the same fuel spend. Loan Repayment / Profit
   // Distribution is excluded too — it's money moving to/from lenders and owners, not operations
   // spend, so it never belongs in Daily Operations Profitability. Lump-sum "Salary and Allowance"
-  // payments to the 4 owned-fleet operators are excluded too — their pay is already counted in
+  // payments to eligible owned-fleet operators are excluded too — their pay is already counted in
   // full by Operator Allowance above on the days they actually worked, often weeks before the
   // lump payment date, so counting the payment too would double that same cost. Manager Sunday
   // Allowance is folded in here too — it's a fixed schedule computed from Daily Operations, not a logged Expense.

@@ -1,3 +1,4 @@
+import {operatorAllowanceForRows} from '../ownedOperatorAllowance.js';
 import { selectableProjects } from '../selectionOptions.js';
 import { store } from '../store.js';
 import { todayISOString, mondayOf, addDays } from '../dateUtils.js';
@@ -182,9 +183,8 @@ function computeExpectedRevenue(periodOps) {
 //   date-varying — if PMS price moves again, update this constant.
 // - Diesel Logistics: a flat ₦1,500 per 30 litres of diesel used this
 //   period — a standard delivery/handling rate, not a logged expense.
-// - Operator Cost: ₦30,000 per 8 hours worked, for Company and Partnership
-//   dozers only — a Rented dozer's day rate already includes the owner's
-//   own operator, so it doesn't get this on top.
+// - Operator Cost: shared eligible-fleet allowance calculation. Work earns
+//   the operator’s day rate, Sunday rate and overtime once per operator/day.
 function computeTentativeCost(periodOps, rosterNames) {
   const dieselCost = periodOps.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date, o.siteName), 0);
   const totalDieselLitres = periodOps.reduce((sum, o) => sum + (o.fuelUsed || 0), 0);
@@ -217,12 +217,7 @@ function computeTentativeCost(periodOps, rosterNames) {
   const siteLogistics = workingDays * 12300;
   const dieselLogistics = (totalDieselLitres / 30) * 1500;
 
-  const rosterByName = new Map(roster.map((i) => [i.name, i]));
-  const operatorCost = periodOps.reduce((sum, o) => {
-    const ownership = rosterByName.get(o.equipment)?.ownership || 'Company';
-    if (ownership === 'Rented') return sum;
-    return sum + ((o.hoursWorked || 0) / 8) * 30000;
-  }, 0);
+  const operatorCost = operatorAllowanceForRows(periodOps);
 
   return {
     rentalCost, dieselCost, siteLogistics, dieselLogistics, operatorCost,
@@ -433,7 +428,7 @@ function renderWeeklyPerformanceTab(container) {
         el('tr', {}, [el('td', {}, 'Diesel Cost'), el('td', {}, 'Fuel Used × the diesel rate in effect that day'), el('td', {}, formatCurrency(costData.dieselCost))]),
         el('tr', {}, [el('td', {}, 'Site Logistics'), el('td', {}, `₦12,300 × ${costData.workingDays} working day(s)`), el('td', {}, formatCurrency(costData.siteLogistics))]),
         el('tr', {}, [el('td', {}, 'Diesel Logistics'), el('td', {}, `₦1,500 per 30L × ${costData.totalDieselLitres.toLocaleString()}L`), el('td', {}, formatCurrency(costData.dieselLogistics))]),
-        el('tr', {}, [el('td', {}, 'Operator Cost'), el('td', {}, '₦30,000 per 8 hrs worked (Company & Partnership only)'), el('td', {}, formatCurrency(costData.operatorCost))]),
+        el('tr', {}, [el('td', {}, 'Operator Cost'), el('td', {}, 'Eligible company operators: day rate, Sunday rate and daily overtime'), el('td', {}, formatCurrency(costData.operatorCost))]),
         el('tr', { class: 'row-cumulative' }, [el('td', {}, el('strong', {}, 'Tentative Cost')), el('td', {}, ''), el('td', {}, el('strong', {}, formatCurrency(tentativeTotal)))]),
       ]),
     ])]));
