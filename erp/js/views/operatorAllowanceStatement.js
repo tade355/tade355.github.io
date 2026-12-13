@@ -31,7 +31,7 @@ export function buildOperatorAllowanceStatement(employeeId, from, to) {
   if (checkpoint && from <= checkpoint.date) from = addDays(checkpoint.date, 1);
   const events = [];
   if (checkpoint) events.push({date:checkpoint.date,hours:0,earned:0,paid:0,adjustment:0,openingAmount:checkpoint.amount,note:'Opening balance B/F — '+(checkpoint.line.sourceReference || 'approved record')});
-  let coveredThrough = '';
+  let coveredThrough = checkpoint?.date || '';
   store.get('dozerPayrollRuns').filter((run) => run.status !== 'Draft').forEach((run) => {
     (run.lines || []).filter((line) => line.employeeId === employeeId).forEach((line) => {
       if (checkpoint && run.periodEnd <= checkpoint.date) return;
