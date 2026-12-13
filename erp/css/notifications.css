@@ -1,4 +1,18 @@
 /* Notification rows use their own layout rather than generic button alignment. */
+.notification-request-group{min-width:0;border:1px solid var(--border);border-radius:10px;background:var(--surface-1);overflow:hidden}
+.notification-group-unread{border-left:3px solid var(--brand-emerald)}
+.notification-group-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px 0;font-size:.72rem;color:var(--text-secondary)}
+.notification-group-heading strong{color:var(--text-primary);font-size:.78rem}.notification-group-heading>span{font-size:.68rem}
+.notification-panel .notification-request-group>.notification-item{border:0;border-radius:0;padding:9px 14px 11px;background:transparent}
+.notification-panel .notification-request-group>.notification-item:hover{background:var(--page-plane)}
+.notification-request-history{margin:0 14px;border-top:1px solid var(--border);font-size:.75rem;line-height:1.5}
+.notification-request-history>summary{padding:10px 0;cursor:pointer;font-weight:600;color:var(--text-secondary)}
+.notification-history-events{display:grid;gap:0;padding:0 0 10px 8px;min-width:0}
+.notification-panel .notification-history-events>.notification-item{border:0;border-left:2px solid var(--border);border-radius:0;background:transparent;padding:9px 10px;gap:5px}
+.notification-panel .notification-history-events .notification-item-head strong{font-size:.78rem}.notification-panel .notification-history-events .notification-item-message{font-size:.76rem}.notification-panel .notification-history-events .notification-item-time{font-size:.67rem}
+.notification-history-events>p{font-size:.76rem;color:var(--text-secondary);margin:0;padding:8px}
+.notification-panel .notification-group-read{margin:0 14px 12px;font-size:.72rem;padding:7px 10px;min-height:34px}
+@media(max-width:600px){.notification-group-heading{padding:10px 12px 0}.notification-request-history{margin:0 12px}.notification-request-history>summary{min-height:44px;box-sizing:border-box;display:flex;align-items:center;gap:7px}.notification-request-history>summary::before{content:'';width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:5px solid currentColor}.notification-request-history[open]>summary::before{transform:rotate(90deg)}.notification-panel .notification-group-read{min-height:44px;margin:0 12px 10px}.notification-panel .notification-request-group>.notification-item{padding:9px 12px 11px}}
 .modal-dialog:has(.notification-panel){width:calc(100vw - 32px);max-width:760px}
 .modal-dialog:has(.notification-panel)>.modal-header{position:sticky;top:0;z-index:3;background:var(--surface-1);padding:14px 18px}
 .modal-dialog:has(.notification-panel)>.modal-header h3{font-size:1.1rem}

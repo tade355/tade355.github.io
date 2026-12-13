@@ -1,3 +1,4 @@
+import { groupNotifications, notificationRequestId } from './notificationGroups.js';
 import { supabase } from './supabaseClient.js';
 import { getCurrentUserId } from './session.js';
 import { el } from './utils.js';
@@ -22,7 +23,7 @@ export function initNotificationCenter(container) {
     const userId = getCurrentUserId();
     if (!userId) return;
     const [items, total, tasks, unreadTasks] = await Promise.all([
-      supabase.from('erp_notifications').select('id,title,message,target_path,created_at,read_at')
+      supabase.from('erp_notifications').select('id,event_key,title,message,target_path,created_at,read_at')
         .eq('recipient_id', userId).order('created_at', { ascending: false }).limit(100),
       supabase.from('erp_notifications').select('id', { count: 'exact', head: true })
         .eq('recipient_id', userId).is('read_at', null),
@@ -61,6 +62,7 @@ export function initNotificationCenter(container) {
     openCustomModal({ title: 'Notifications', wide: true, build(body, close) {
       body.classList.add('notification-panel');
       let filter = 'Unread';
+      const userId=getCurrentUserId(),expanded=new Set(),historyCache=new Map(),loading=new Map();
       const toolbar = el('div', { class: 'notification-toolbar' });
       const list = el('div', { class: 'notification-list' });
       const feedback = el('p', { class: 'notification-feedback', role: 'status' });
@@ -87,19 +89,26 @@ export function initNotificationCenter(container) {
       toolbar.append(...tabs, markAll);
       body.append(toolbar, feedback, list);
 
-      function render() {
-        tabs.forEach((tab) => {
-          tab.setAttribute('aria-pressed', String(tab.textContent === filter));
-          tab.classList.toggle('notification-filter-active', tab.textContent === filter);
-        });
-        markAll.disabled = unread === 0;
-        list.replaceChildren();
-        const visible = rows.filter((row) => filter === 'Unread' ? !row.read_at : !!row.read_at);
-        if (!visible.length) {
-          list.appendChild(el('p', {}, filter === 'Unread' ? 'You are all caught up.' : 'No read notifications in history.'));
-          return;
-        }
-        visible.forEach((row) => {
+      async function ensureHistory(requestId){
+        if(historyCache.has(requestId))return;
+        if(loading.has(requestId))return loading.get(requestId);
+        const promise=(async()=>{
+          const history=[];
+          for(let offset=0;;offset+=1000){
+            const result=await supabase.from('erp_notifications').select('id,event_key,title,message,target_path,created_at,read_at')
+              .eq('recipient_id',userId).or('event_key.like.fund:'+requestId+':*,title.ilike.*'+requestId+'*,message.ilike.*'+requestId+'*')
+              .order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+999);
+            if(result.error)throw new Error('Request history could not be loaded. Close and reopen the history to retry.');
+            history.push(...(result.data||[]).filter(row=>notificationRequestId(row)===requestId));
+            if((result.data||[]).length<1000)break;
+          }
+          historyCache.set(requestId,history);
+          rows=[...new Map([...rows,...history].map(row=>[row.id,row])).values()];
+        })();
+        loading.set(requestId,promise);
+        try{await promise;}finally{loading.delete(requestId);}
+      }
+      function eventButton(row){
           const link = el('button', { type: 'button', class: 'notification-item', onClick: async () => {
             if (!row.read_at) {
               const now = new Date().toISOString();
@@ -123,8 +132,54 @@ export function initNotificationCenter(container) {
             ]),
           ]);
           if (!row.read_at) link.classList.add('notification-item-unread');
-          list.appendChild(link);
+
+        return link;
+      }
+      async function markRequestRead(requestId,button){
+        button.disabled=true;feedback.textContent='';
+        try{
+          await ensureHistory(requestId);
+          const unreadRows=rows.filter(row=>notificationRequestId(row)===requestId&&!row.read_at),now=new Date().toISOString();
+          for(let offset=0;offset<unreadRows.length;offset+=100){
+            const batch=unreadRows.slice(offset,offset+100);
+            const result=await supabase.from('erp_notifications').update({read_at:now}).eq('recipient_id',userId).in('id',batch.map(row=>row.id));
+            if(result.error)throw new Error('Could not mark all updates for this request as read. Please retry.');
+            batch.forEach(row=>{row.read_at=now;});
+          }
+          await refresh();
+        }catch(error){feedback.textContent=error.message;}finally{button.disabled=false;render();}
+      }
+      function render() {
+        tabs.forEach((tab) => {
+          tab.setAttribute('aria-pressed', String(tab.textContent === filter));
+          tab.classList.toggle('notification-filter-active', tab.textContent === filter);
         });
+        markAll.disabled = unread === 0;
+        list.replaceChildren();
+        rows=[...new Map([...historyCache.values()].flat().concat(rows).map(row=>[row.id,row])).values()];
+        const groups=groupNotifications(rows).filter(group=>filter==='Unread'?group.unread>0:group.unread===0);
+        if(!groups.length){list.appendChild(el('p',{},filter==='Unread'?'You are all caught up.':'No read notifications in history.'));return;}
+        for(const group of groups){
+          if(!group.requestId){list.appendChild(eventButton(group.latest));continue;}
+          const card=el('article',{class:'notification-request-group'+(group.unread?' notification-group-unread':''),'data-request-id':group.requestId});
+          const read=el('button',{type:'button',class:'btn btn-ghost notification-group-read',onClick:()=>markRequestRead(group.requestId,read)},'Mark request as read');
+          card.append(el('div',{class:'notification-group-heading'},[el('strong',{},group.requestId),el('span',{},group.unread?group.unread+' unread update'+(group.unread===1?'':'s'):'Read')]),eventButton(group.latest));
+          const history=el('details',{class:'notification-request-history'},[el('summary',{},historyCache.has(group.requestId)?'Earlier updates ('+(group.rows.length-1)+')':'Recommendation, approval & payment history')]);
+          history.open=expanded.has(group.requestId);
+          const events=el('div',{class:'notification-history-events'});
+          if(group.rows.length>1)group.rows.slice(1).forEach(row=>events.append(eventButton(row)));
+          else events.append(el('p',{},historyCache.has(group.requestId)?'No earlier notifications recorded.':'Expand to load earlier notifications.'));
+          history.append(events);
+          history.addEventListener('toggle',async()=>{
+            if(!history.open){expanded.delete(group.requestId);return;}
+            expanded.add(group.requestId);
+            if(historyCache.has(group.requestId)||loading.has(group.requestId))return;
+            history.querySelector('summary').textContent='Loading request history…';
+            try{await ensureHistory(group.requestId);if(history.isConnected)render();}
+            catch(error){feedback.textContent=error.message;history.querySelector('summary').textContent='History unavailable — close and reopen to retry';}
+          });
+          card.append(history);if(group.unread)card.append(read);list.append(card);
+        }
       }
       render();
     } });

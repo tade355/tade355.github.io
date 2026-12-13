@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-13 (Codex): grouped request notifications by explicit FR reference; latest event leads, earlier recipient-scoped history loads on expansion, and request-level mark-read preserves other requests/tasks. Unread groups contain any unread update; history expansion performs no writes.
+  Waiting on the owner: nothing; no SQL or notification deletions.
+  Next agent: run notificationGroups.test.js and tools/notification_groups_smoke.cjs; history is paginated on demand beyond the recent 100 notifications.
+
 - 2026-12-13 (Codex): compact left-aligned notification panel; removed generic button classes from notification cards and added scoped phone/desktop light/dark styling. Existing notification history, recipient scoping, read marking and related-item handlers remain unchanged.
   Waiting on the owner: nothing; no SQL or notification-data changes.
   Next agent: run tools/notifications_layout_smoke.cjs for read history, scoped mark-all, task alerts and navigation.
@@ -131,10 +135,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-12 (Codex): combined daily AGO/PMS supply into one card with AGO first, PMS below and station breakdown rows; matched the downloaded HTML. Station rows use the same scoped collections and sold-diesel exclusions as existing totals.
   Waiting on the owner: nothing; no SQL or record changes.
   Next agent: preserve collection scope; dailyDashboardData.test.js verifies per-station totals, sale exclusion and HTML escaping.
-
-- 2026-12-12 (Codex): refined the Daily Dashboard diesel tables after visual feedback: dark headers, aligned figures, compact rows, closing emphasis, folded help and phone comparison controls. Preserved the concurrent compact-table and requests-width fixes.
-  Waiting on the owner: nothing for this visual release; no SQL or record edits. Owner confirmed the earlier messaging presence functions via query (31).csv.
-  Next agent: preserve diesel calculations and default activity ordering; run tools/diesel_register_visual_smoke.cjs for layout checks.
 
 ## Migrations
 
