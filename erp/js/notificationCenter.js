@@ -59,6 +59,7 @@ export function initNotificationCenter(container) {
   button.addEventListener('click', async () => {
     await refresh();
     openCustomModal({ title: 'Notifications', wide: true, build(body, close) {
+      body.classList.add('notification-panel');
       let filter = 'Unread';
       const toolbar = el('div', { class: 'notification-toolbar' });
       const list = el('div', { class: 'notification-list' });
@@ -99,7 +100,7 @@ export function initNotificationCenter(container) {
           return;
         }
         visible.forEach((row) => {
-          const link = el('button', { type: 'button', class: 'btn btn-ghost notification-item', onClick: async () => {
+          const link = el('button', { type: 'button', class: 'notification-item', onClick: async () => {
             if (!row.read_at) {
               const now = new Date().toISOString();
               const result = row.action_id
