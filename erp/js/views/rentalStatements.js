@@ -13,7 +13,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
  const saved=container._rentalStatementFilters||{from:'',to:todayISOString(),vendor:'',dozers:[]};
  const assets=rentalStatementAssets(store.get('inventory'),store.get('dozerRentalCredits'));
  const vendorNames=new Map(assets.map(a=>[a.vendorKey,a.vendor]));
- for(const c of store.get('dozerVendorCredits'))if(c.vendor)vendorNames.set(rentalVendorKey(c.vendor),c.vendor);
+ for(const c of [...store.get('dozerVendorCredits'),...store.get('rentalVendorCheckpoints')])if(c.vendor)vendorNames.set(rentalVendorKey(c.vendor),c.vendor);
  const vendor=el('select',{name:'rentalStatementVendor','aria-label':'Statement vendor'},[el('option',{value:''},'All vendors'),...[...vendorNames].sort((a,b)=>a[1].localeCompare(b[1])).map(([value,label])=>el('option',{value},label))]);vendor.value=saved.vendor;
  const from=el('input',{type:'date',name:'rentalStatementFrom','aria-label':'Statement from'});from.value=saved.from;
  const to=el('input',{type:'date',name:'rentalStatementTo','aria-label':'Statement through'});to.value=saved.to;
@@ -32,7 +32,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
   el('h3',{class:'subsection-title'},'Dozer balances'),dozersTable,
  ]);container.append(panel);
  const filterState=()=>({from:from.value,to:to.value,vendor:vendor.value,dozers:[...selected]});
- const context=()=>({inventory:store.get('inventory'),operations:store.get('operations'),credits:store.get('dozerRentalCredits'),vendorCredits:store.get('dozerVendorCredits'),fundRequests:store.get('fundRequests'),vendorCreditsUnavailable:!!store.getHealth().dozerVendorCredits?.optionalUnavailable,transfers:store.get('dozerRentalTransfers'),rateHistory:store.get('dozerRateHistory'),unallocatedPayments});
+ const context=()=>({inventory:store.get('inventory'),operations:store.get('operations'),credits:store.get('dozerRentalCredits'),vendorCredits:store.get('dozerVendorCredits'),fundRequests:store.get('fundRequests'),fundRequestPayments:store.get('fundRequestPayments'),expenses:store.get('expenses'),vendorCheckpoints:store.get('rentalVendorCheckpoints'),checkpointPayments:store.get('rentalVendorCheckpointPayments'),vendorCreditsUnavailable:!!store.getHealth().dozerVendorCredits?.optionalUnavailable,transfers:store.get('dozerRentalTransfers'),rateHistory:store.get('dozerRateHistory'),unallocatedPayments});
  let current;
  function refreshChoices(){
   const shown=assets.filter(a=>!vendor.value||a.vendorKey===vendor.value);
@@ -50,12 +50,13 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
    pdf.disabled=!current.vendors.length||!!current.issues.length;
    status.textContent=current.issues.length?current.issues.join(' '):current.unallocatedPayments>0
     ?'Some rental payments remain unallocated. Allocate them before confirming the tracked balances.'
-    :'Negative (debit): company owes vendor. Positive (credit): vendor owes company. '+current.vendorCreditNotice;
+    :'Negative (debit): company owes vendor. Positive (credit): vendor owes company. '+current.vendorCreditNotice+(current.acceptedBases.length?' Accepted vendor openings replace earlier accruals; individual dozer days remain unchanged.':'');
+   if(!current.issues.length&&current.acceptedBases.length)status.textContent+=' '+current.acceptedBases.map(b=>b.vendor+': accepted opening '+formatCurrency(b.openingAmount)+' owed as at '+b.asOf+'.').join(' ');
    summary.replaceChildren(...[['Company owes vendors (−)','owed',-1],['Company credit with vendors (+)','advance',1],['Separate vendor credit','vendorCredit',1]].map(([label,key,sign])=>statCard({label,value:current.issues.length?'Review records':formatCurrency(current.totals[key]*sign)})));
    const amount=(r,key)=>r.incomplete?'Review records':formatCurrency(r[key]);
    const balanceAmount=(r,key)=>r.incomplete?'Review records':el('strong',{class:r[key]<0?'text-critical':r[key]>0?'text-good':''},(r[key]>0?'+':'')+formatCurrency(r[key]));
    renderTable(vendorsTable,{priorityColumns:['vendor','balance','balanceStatus'],compactColumns:['vendor','openingBalance','accrued','paid','vendorCredit','balance','balanceStatus'],columns:[
-    {key:'vendor',label:'Vendor'},{key:'openingBalance',label:'Opening balance',render:r=>balanceAmount(r,'openingBalance')},
+    {key:'vendor',label:'Vendor'},{key:'acceptedAsOf',label:'Accepted balance as of'},{key:'openingBalance',label:'Opening balance',render:r=>balanceAmount(r,'openingBalance')},
     {key:'accrued',label:'Rental accrued',render:r=>amount(r,'accrued')},{key:'paid',label:'Payments allocated',render:r=>amount(r,'paid')},
     {key:'vendorCredit',label:'Separate vendor credit',render:r=>amount(r,'vendorCredit')},
     {key:'balance',label:'Balance (− debit / + credit)',render:r=>balanceAmount(r,'balance')},{key:'balanceStatus',label:'Balance meaning',wrap:true},

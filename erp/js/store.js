@@ -43,6 +43,8 @@ const CONFIG = {
   dozerPayrollRuns: { table: 'dozer_payroll_runs', prefix: 'DPR', child: { key: 'lines', table: 'dozer_payroll_lines', fk: 'dozer_payroll_run_id' } },
   dozerOwnerSettlements: { table: 'dozer_owner_settlements', prefix: 'DOS' },
   dozerRentalCredits: { table: 'dozer_rental_credits', prefix: 'DRC', optional: true, orderBy: 'payment_date' },
+  rentalVendorCheckpoints: { table:'rental_vendor_checkpoints',prefix:'RVC',optional:true,orderBy:'as_of',direct:true },
+  rentalVendorCheckpointPayments: { table:'rental_vendor_checkpoint_payments',prefix:'RVCP',optional:true,orderBy:'payment_date',direct:true },
   dozerVendorCredits: { table: 'dozer_vendor_credits', prefix: 'DVC', optional: true, orderBy: 'payment_date', direct: true },
   dozerRentalTransfers: { table: 'dozer_rental_transfers', prefix: 'DRT', optional: true, orderBy: 'transfer_date' },
   staffMemos: { table: 'staff_memos', prefix: 'MEMO' },
@@ -378,10 +380,10 @@ export const store = {
   async addRentalCreditBatch(records) {
     if(!records.length)throw new Error('Add at least one dozer.');
     // Re-read the payment and allocations before committing a single atomic INSERT.
-    await Promise.all([store.refreshCollection('fundRequests'),store.refreshCollection('dozerRentalCredits'),store.refreshCollection('dozerVendorCredits')]);
+    await Promise.all([store.refreshCollection('fundRequests'),store.refreshCollection('dozerRentalCredits'),store.refreshCollection('dozerVendorCredits'),store.refreshCollection('rentalVendorCheckpointPayments')]);
     const request=store.find('fundRequests',records[0].fundRequestId);
     if(records.some(r=>r.fundRequestId!==request?.id))throw new Error('Select one payment for this breakdown.');
-    const validated=rentalAllocationPlan({request,credits:state.dozerRentalCredits,vendorCredits:state.dozerVendorCredits,inventory:state.inventory,lines:records,
+    const validated=rentalAllocationPlan({request,credits:state.dozerRentalCredits,vendorCredits:state.dozerVendorCredits,checkpointPayments:state.rentalVendorCheckpointPayments,inventory:state.inventory,lines:records,
       vendor:rentalVendorKey(records[0].vendor),paymentDate:records[0].paymentDate,paymentReference:records[0].paymentReference,createdBy:records[0].createdBy});
     const payload=[];
     for(const record of validated)payload.push(rowToDb({...record,id:await unusedId('dozerRentalCredits')}));
