@@ -2362,3 +2362,5 @@ a.btn { text-decoration: none; }
 .rental-statement-dozers label {display:flex;gap:8px;align-items:center;min-height:44px;margin:0;}
 .rental-statement-dozers input {width:18px;height:18px;margin:0;flex:0 0 18px;}
 @media(max-width:600px){.rental-statements-panel .filter-bar {display:grid;grid-template-columns:1fr;}.rental-statements-panel .toolbar-actions {display:flex;flex-wrap:wrap;gap:8px;}.rental-statement-picker {min-width:0;}}
+
+.rental-allocation-line{border:1px solid var(--border);border-radius:12px;padding:14px;margin:12px 0}.rental-allocation-line .field{min-width:0}.rental-allocation-line select,.rental-allocation-line input{width:100%;min-height:44px}.rental-allocation-lines{max-width:100%}

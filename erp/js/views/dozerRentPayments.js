@@ -1,3 +1,4 @@
+import {openRentalPaymentSplit} from './rentalPaymentSplit.js';
 import {renderRentalStatements} from './rentalStatements.js';
 import { requireFinanceAccess } from './financeGuard.js';
 import { store } from '../store.js';
@@ -44,77 +45,15 @@ function rentalLedgerRow(dozer) {
 function paidRentalRequests() {
   const allocated = new Map();
   store.get('dozerRentalCredits').forEach((row) => allocated.set(row.fundRequestId, (allocated.get(row.fundRequestId) || 0) + Number(row.amountPaid || 0)));
-  return store.get('fundRequests').filter((row) => row.status === 'Paid' && /rent|rental|dozer/i.test([row.costHead, row.description, ...(row.items || []).map((item) => item.description)].join(' ')))
+  return store.get('fundRequests').filter((row) => (row.status === 'Paid' || Number(row.paidAmount)>0) && /rent|rental|dozer/i.test([row.costHead, row.description, ...(row.items || []).map((item) => item.description)].join(' ')))
     .map((row) => {
-      const paid = Number(row.paidAmount || row.approvedAmount || (row.items || []).reduce((sum, item) => sum + Number(item.amount || 0), 0));
+      const paid = Number(row.paidAmount || (row.status === 'Paid' ? row.approvedAmount || (row.items || []).reduce((sum, item) => sum + Number(item.amount || 0), 0) : 0));
       return { ...row, availableToAllocate: Math.max(0, paid - (allocated.get(row.id) || 0)) };
     }).filter((row) => row.availableToAllocate > 0);
 }
 
 function openRentalCreditForm(refresh) {
-  const dozers = rentedDozers();
-  const requests = paidRentalRequests();
-  if (!dozers.length) { window.alert('No rented dozer is configured in Fleet Management.'); return; }
-  openCustomModal({
-    title: 'Allocate Paid Rental to a Dozer', wide: true,
-    build: (container) => {
-      const requestField = selectField('fundRequestId', 'Paid fund request', [
-        { value: '', label: '— Select recorded payment —' },
-        ...requests.map((r) => ({ value: r.id, label: r.id + ' · ' + formatCurrency(r.availableToAllocate) + ' available · ' + (r.description || 'Rental') })),
-      ]);
-      const dozerField = selectField('equipment', 'Rented dozer', dozers.map((d) => ({ value: d.name, label: d.name + ' · ' + (d.ownerName || 'No vendor') })));
-      const dateField = textField('paymentDate', 'Payment date', 'date', todayISOString(), true);
-      const daysField = textField('daysPaid', 'Number of days paid for', 'number', '', true);
-      const rateField = textField('dailyRate', 'Daily rental rate (₦)', 'number', 400000, true);
-      const amountField = textField('amountPaid', 'Amount allocated (₦)', 'number', '', true);
-      const refField = textField('paymentReference', 'Payment reference', 'text', '', false);
-      const notes = el('textarea', { rows: 2, placeholder: 'Optional note about this allocation' });
-      const notesField = el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Notes'), notes]);
-      const sync = () => {
-        const days = Number(daysField.querySelector('input').value || 0);
-        const rate = Number(rateField.querySelector('input').value || 0);
-        if (days && rate) amountField.querySelector('input').value = days * rate;
-      };
-      daysField.querySelector('input').step = '0.25';
-      [daysField, rateField].forEach((field) => field.querySelector('input').addEventListener('input', sync));
-      requestField.querySelector('select').addEventListener('change', () => {
-        const request = requests.find((r) => r.id === requestField.querySelector('select').value);
-        if (!request) return;
-        dateField.querySelector('input').value = request.paidAt || request.date || todayISOString();
-        refField.querySelector('input').value = request.paymentReference || '';
-        amountField.querySelector('input').value = request.availableToAllocate;
-        const rate = Number(rateField.querySelector('input').value || 0);
-        if (rate) daysField.querySelector('input').value = request.availableToAllocate / rate;
-      });
-      const submit = el('button', { type: 'button', class: 'btn btn-primary' }, 'Save Rental Credit');
-      submit.addEventListener('click', async () => {
-        const request = requests.find((r) => r.id === requestField.querySelector('select').value);
-        const dozer = dozers.find((d) => d.name === dozerField.querySelector('select').value);
-        const daysPaid = Number(daysField.querySelector('input').value || 0);
-        const dailyRate = Number(rateField.querySelector('input').value || 0);
-        const amountPaid = Number(amountField.querySelector('input').value || 0);
-        if (!request) { window.alert('Select the recorded fund-request payment first.'); return; }
-        if (!dozer || daysPaid <= 0 || dailyRate <= 0 || amountPaid <= 0) { window.alert('Dozer, days, rate and amount are required.'); return; }
-        if (amountPaid > request.availableToAllocate + 0.01) { window.alert('This allocation is more than the recorded payment available on ' + request.id + '.'); return; }
-        try {
-          submit.disabled = true;
-          await store.add('dozerRentalCredits', {
-            vendor: dozer.ownerName || 'Unknown vendor', equipment: dozer.name,
-            paymentDate: dateField.querySelector('input').value, daysPaid, dailyRate, amountPaid,
-            fundRequestId: request.id, paymentReference: refField.querySelector('input').value,
-            notes: notes.value, createdBy: getCurrentUserId(),
-          });
-          closeModal(); refresh();
-        } catch (err) { window.alert(err.message || 'Could not save the rental credit.'); submit.disabled = false; }
-      });
-      container.append(
-        el('p', { class: 'section-subtitle' }, 'Only payments already recorded as Paid can be allocated. One payment may be split between dozers, but the allocations cannot exceed the paid amount.'),
-        el('div', { class: 'form-grid-2' }, [requestField, dozerField, dateField, daysField, rateField, amountField, refField]),
-        notesField,
-        el('div', { class: 'modal-actions' }, [el('button', { type: 'button', class: 'btn btn-ghost', onClick: closeModal }, 'Cancel'), submit]),
-      );
-    },
-  });
+  openRentalPaymentSplit(paidRentalRequests(),refresh);
 }
 
 function openRentalCreditCorrection(record, refresh) {
