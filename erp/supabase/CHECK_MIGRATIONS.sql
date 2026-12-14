@@ -244,7 +244,10 @@ with probe(pos, migration, object, kind, present) as (values
   (110, '20261212_message_presence.sql', 'table erp_chat_preferences', 'check', to_regclass('public.erp_chat_preferences') is not null),
   (110, '20261212_message_presence.sql', 'table erp_chat_sessions', 'check', to_regclass('public.erp_chat_sessions') is not null),
   (110, '20261212_message_presence.sql', 'function erp_chat_heartbeat', 'check', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='erp_chat_heartbeat')),
-  (110, '20261212_message_presence.sql', 'function erp_chat_signals', 'check', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='erp_chat_signals'))
+  (110, '20261212_message_presence.sql', 'function erp_chat_signals', 'check', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='erp_chat_signals')),
+  (111, '20261213_operator_allowance_fleet.sql', 'function operator_allowance_equipment', 'check', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='operator_allowance_equipment')),
+  (112, '20261214_rental_credit_precision.sql', 'nothing to look for', 'none', true),
+  (113, '20261214_dozer_vendor_credits.sql', 'table dozer_vendor_credits', 'check', to_regclass('public.dozer_vendor_credits') is not null)
 )
 select pos, migration,
        case when count(*) filter (where kind = 'check') = 0 then 'cannot tell'
