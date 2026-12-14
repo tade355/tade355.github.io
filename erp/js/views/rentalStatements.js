@@ -5,7 +5,7 @@ import {todayISOString} from '../dateUtils.js';
 import {el,formatCurrency} from '../utils.js';
 import {sectionHeader,renderTable,statCard} from '../ui.js';
 import {printHtmlReport} from '../print.js';
-import {buildRentalStatement,rentalStatementAssets} from '../rentalStatement.js';
+import {buildRentalStatement,rentalStatementAssets,rentalVendorKey} from '../rentalStatement.js';
 import {buildRentalStatementHtml,rentalStatementBodyHtml} from '../rentalStatementHtml.js';
 
 export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
@@ -13,6 +13,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
  const saved=container._rentalStatementFilters||{from:'',to:todayISOString(),vendor:'',dozers:[]};
  const assets=rentalStatementAssets(store.get('inventory'),store.get('dozerRentalCredits'));
  const vendorNames=new Map(assets.map(a=>[a.vendorKey,a.vendor]));
+ for(const c of store.get('dozerVendorCredits'))if(c.vendor)vendorNames.set(rentalVendorKey(c.vendor),c.vendor);
  const vendor=el('select',{name:'rentalStatementVendor','aria-label':'Statement vendor'},[el('option',{value:''},'All vendors'),...[...vendorNames].sort((a,b)=>a[1].localeCompare(b[1])).map(([value,label])=>el('option',{value},label))]);vendor.value=saved.vendor;
  const from=el('input',{type:'date',name:'rentalStatementFrom','aria-label':'Statement from'});from.value=saved.from;
  const to=el('input',{type:'date',name:'rentalStatementTo','aria-label':'Statement through'});to.value=saved.to;
@@ -31,7 +32,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
   el('h3',{class:'subsection-title'},'Dozer balances'),dozersTable,
  ]);container.append(panel);
  const filterState=()=>({from:from.value,to:to.value,vendor:vendor.value,dozers:[...selected]});
- const context=()=>({inventory:store.get('inventory'),operations:store.get('operations'),credits:store.get('dozerRentalCredits'),transfers:store.get('dozerRentalTransfers'),rateHistory:store.get('dozerRateHistory'),unallocatedPayments});
+ const context=()=>({inventory:store.get('inventory'),operations:store.get('operations'),credits:store.get('dozerRentalCredits'),vendorCredits:store.get('dozerVendorCredits'),fundRequests:store.get('fundRequests'),vendorCreditsUnavailable:!!store.getHealth().dozerVendorCredits?.optionalUnavailable,transfers:store.get('dozerRentalTransfers'),rateHistory:store.get('dozerRateHistory'),unallocatedPayments});
  let current;
  function refreshChoices(){
   const shown=assets.filter(a=>!vendor.value||a.vendorKey===vendor.value);
@@ -46,30 +47,32 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
   container._rentalStatementFilters=filterState();selection.textContent=selected.size?' — '+selected.size+' selected':' — All';
   try{
    store.assertComplete();current=buildRentalStatement(context(),filterState());
-   pdf.disabled=!current.rows.length||!!current.issues.length;
+   pdf.disabled=!current.vendors.length||!!current.issues.length;
    status.textContent=current.issues.length?current.issues.join(' '):current.unallocatedPayments>0
     ?'Some rental payments remain unallocated. Allocate them before confirming the tracked balances.'
-    :'Balances use owner hours and allocated rental payments. Earlier balances are carried forward from each configured rental cycle.';
-   summary.replaceChildren(...[['Tracked amount owed','owed'],['Advance credit','advance'],['Rental in period','accrued']].map(([label,key])=>statCard({label,value:current.issues.length?'Review records':formatCurrency(current.totals[key])})));
+    :'Negative (debit): company owes vendor. Positive (credit): vendor owes company. '+current.vendorCreditNotice;
+   summary.replaceChildren(...[['Company owes vendors (−)','owed',-1],['Company credit with vendors (+)','advance',1],['Separate vendor credit','vendorCredit',1]].map(([label,key,sign])=>statCard({label,value:current.issues.length?'Review records':formatCurrency(current.totals[key]*sign)})));
    const amount=(r,key)=>r.incomplete?'Review records':formatCurrency(r[key]);
-   renderTable(vendorsTable,{priorityColumns:['vendor','owed','advance'],compactColumns:['vendor','opening','accrued','paid','owed','advance'],columns:[
-    {key:'vendor',label:'Vendor'},{key:'opening',label:'Opening (+ owed / − advance)',render:r=>amount(r,'opening')},
+   const balanceAmount=(r,key)=>r.incomplete?'Review records':el('strong',{class:r[key]<0?'text-critical':r[key]>0?'text-good':''},(r[key]>0?'+':'')+formatCurrency(r[key]));
+   renderTable(vendorsTable,{priorityColumns:['vendor','balance','balanceStatus'],compactColumns:['vendor','openingBalance','accrued','paid','vendorCredit','balance','balanceStatus'],columns:[
+    {key:'vendor',label:'Vendor'},{key:'openingBalance',label:'Opening balance',render:r=>balanceAmount(r,'openingBalance')},
     {key:'accrued',label:'Rental accrued',render:r=>amount(r,'accrued')},{key:'paid',label:'Payments allocated',render:r=>amount(r,'paid')},
-    {key:'owed',label:'Amount owed',render:r=>amount(r,'owed')},{key:'advance',label:'Advance credit',render:r=>amount(r,'advance')},
+    {key:'vendorCredit',label:'Separate vendor credit',render:r=>amount(r,'vendorCredit')},
+    {key:'balance',label:'Balance (− debit / + credit)',render:r=>balanceAmount(r,'balance')},{key:'balanceStatus',label:'Balance meaning',wrap:true},
    ],rows:current.vendors,emptyText:'No rented dozers match these filters.'});
-   renderTable(dozersTable,{priorityColumns:['equipment','vendor','closing'],compactColumns:['equipment','vendor','hours','days','closing'],columns:[
+   renderTable(dozersTable,{priorityColumns:['equipment','vendor','balance'],compactColumns:['equipment','vendor','hours','days','balance'],columns:[
     {key:'equipment',label:'Dozer'},{key:'vendor',label:'Vendor'},{key:'hours',label:'Owner hours',render:r=>r.hours.toFixed(2)},
-    {key:'days',label:'8-hour days',render:r=>r.days.toFixed(2)},{key:'opening',label:'Opening',render:r=>amount(r,'opening')},
+    {key:'days',label:'8-hour days',render:r=>r.days.toFixed(2)},{key:'openingBalance',label:'Opening',render:r=>balanceAmount(r,'openingBalance')},
     {key:'accrued',label:'Rental accrued',render:r=>amount(r,'accrued')},{key:'paid',label:'Payments allocated',render:r=>amount(r,'paid')},
     {key:'transferIn',label:'Credit moved in',render:r=>amount(r,'transferIn')},{key:'transferOut',label:'Credit moved out',render:r=>amount(r,'transferOut')},
-    {key:'closing',label:'Closing (+ owed / − advance)',render:r=>amount(r,'closing')},
+    {key:'balance',label:'Balance (− debit / + credit)',render:r=>balanceAmount(r,'balance')},
    ],rows:current.rows});
   }catch(error){current=null;status.textContent=error.message;summary.replaceChildren();vendorsTable.replaceChildren();dozersTable.replaceChildren();pdf.disabled=true;}
  }
  const exportModel=()=>{
   if(!hasFinanceAccess(getCurrentUser()))throw new Error('Finance access is required.');
   store.assertComplete();const model=buildRentalStatement(context(),filterState());
-  if(!model.rows.length)throw new Error('Choose at least one rented dozer.');
+  if(!model.vendors.length)throw new Error('Choose a vendor or rented dozer.');
   if(model.issues.length)throw new Error(model.issues.join(' '));
   return model;
  };

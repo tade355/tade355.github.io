@@ -330,7 +330,7 @@ export function printDozerSettlement(settlement, ownerName) {
         <tr><td>Repairs Cost</td><td>-${formatCurrency(settlement.repairsCost)}</td></tr>
         <tr><td>Amount Already Paid</td><td>-${formatCurrency(settlement.amountPaidToOwner)}</td></tr>
       </tbody>
-      <tfoot><tr><td>Balance Payable to Owner</td><td>${formatCurrency(balance)}</td></tr></tfoot>
+      <tfoot><tr><td>Balance (− company owes owner / + company credit)</td><td>${formatCurrency(-balance)}</td></tr></tfoot>
     </table>
     ${signatureBlock(['Prepared By', 'Owner Acknowledgement'])}
   `;

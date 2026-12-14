@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-14 (Codex): rental vendor/settlement balances display company debit negative and company credit positive on screens, CSV and PDF/HTML. Separate vendor reserves load read-only, enter vendor summaries once, remain outside machine-day filters, and are excluded from allocatable cash. Latest split-payment and WhatsApp changes are preserved.
+  Waiting on the owner: no additional SQL if dozer_vendor_credits already exists from an authorized reconciliation. Generic optional setup is 20261214_dozer_vendor_credits.sql; no migration or financial data was executed by this code release.
+  Next agent: 619 unit tests and rental_statement, rental_payment_split and rental_owner_message phone/desktop smokes pass. Preserve source-payment capacity checks, cross-vendor separation, full-data exports and positive credit / negative debit labels. Private reconciliation files stay outside the public repository.
+
 - 2026-12-14 (Codex): added vendor/date WhatsApp rental owner message previews under Rent Payments. WeeWood has separate English and Chinese copy actions/notes; other vendors use English. Messages use the existing capped owner-hour ledger, allocated days, transfers and configured cycle through the selected date, distinguishing pending reports from explicit no-work reports. No automatic sending or financial writes.
   Waiting on the owner: nothing for message generation; prior private receipt/precision setup remains separate and unconfirmed.
   Next agent: run rentalOwnerMessage.test.js and rental_owner_message_smoke.cjs. Preserve owner-only content: no private business hours, payments, financial margins or internal remarks.
@@ -133,18 +137,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-13 (Codex): compact left-aligned notification panel; removed generic button classes from notification cards and added scoped phone/desktop light/dark styling. Existing notification history, recipient scoping, read marking and related-item handlers remain unchanged.
   Waiting on the owner: nothing; no SQL or notification-data changes.
   Next agent: run tools/notifications_layout_smoke.cjs for read history, scoped mark-all, task alerts and navigation.
-
-- 2026-12-13 (Codex): reordered public Maintenance Manager application enquiry contacts so Victoria appears before Davidson; email links remain the same.
-  Waiting on the owner: nothing; no SQL or application-record changes.
-  Next agent: keep Victoria first in the application footer.
-
-- 2026-12-13 (Codex): removed the ERP trial reminder banner, expiry dialog and recurring notice timer. No separate trial-based lockout was found; role permissions, approval controls and data-completeness checks are unchanged.
-  Waiting on the owner: nothing; no SQL or data changes.
-  Next agent: verify sign-in opens My Work Today without a trial dialog or banner; preserve normal access rules.
-
-- 2026-12-12 (Codex): compact HR workspace and monthly/day-rate payroll, grouped employee forms, labelled pay fields, responsive summaries/registers and personal pay page. Existing approval, payment, draft and calculation handlers retained.
-  Waiting on the owner: nothing; no SQL or financial record changes.
-  Next agent: run tools/hr_payroll_layout_smoke.cjs for employee FormData, HR tabs, net-pay updates, CEO controls, payment limit and phone/desktop light/dark layouts.
 
 ## Migrations
 

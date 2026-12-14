@@ -87,6 +87,10 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
   rows.inventory=[{name:'A',ownership:'Rented',owner_name:'Vendor'},{name:'B',ownership:'Rented',owner_name:'Vendor'}];
   referenceData=null;referenceError=null;await store.refreshCollection('inventory');
   const breakdown=[{vendor:'Vendor',equipment:'A',daysPaid:2,dailyRate:440000,amountPaid:880000,fundRequestId:'FR-TEST',paymentDate:'2026-12-14'},{vendor:'Vendor',equipment:'B',daysPaid:1,dailyRate:440000,amountPaid:440000,fundRequestId:'FR-TEST',paymentDate:'2026-12-14'}];
+  rows.dozer_vendor_credits=[{id:'VC-TEST',vendor:'Vendor',fund_request_id:'FR-TEST',amount:1,payment_date:'2026-12-14'}];
+  await assert.rejects(()=>store.addRentalCreditBatch(breakdown),/reserved vendor credit/);
+  assert.equal(store.get('dozerVendorCredits')[0].fundRequestId,'FR-TEST','fresh vendor reserves are mapped and checked before insertion');
+  rows.dozer_vendor_credits=[];
   failInsert=true;await assert.rejects(()=>store.addRentalCreditBatch(breakdown),/Rejected/);
   assert.equal(store.get('dozerRentalCredits').length,0,'failed batch saves no cached allocations');
   failInsert=false;await store.addRentalCreditBatch(breakdown);

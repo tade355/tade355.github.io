@@ -42,3 +42,33 @@ test('export escapes vendor/transaction text and includes vendor summary and tot
  const m=buildRentalStatement({inventory:[asset('A','<script>alert(1)</script>')],operations:[work('W','A','2026-12-01',8)]},{to:'2026-12-02'});
  const html=buildRentalStatementHtml(m);assert.doesNotMatch(html,/<script>/);assert.match(html,/&lt;script&gt;/);assert.match(html,/Vendor summary/);assert.match(html,/<tfoot>/);assert.match(html,/440,000.00/);
 });
+
+test('company debit is negative, company credit positive and zero settled',()=>{
+ const ctx={inventory:[asset('A','Vendor',100)],operations:[work('w','A','2026-12-02',8)]};
+ const debit=buildRentalStatement(ctx,{to:'2026-12-02'});
+ assert.equal(debit.rows[0].balance,-100);assert.equal(debit.vendors[0].balance,-100);assert.match(debit.vendors[0].balanceStatus,/Debit/);
+ const settled=buildRentalStatement({...ctx,credits:[credit('c','A','2026-12-01',100,1,'Vendor')]},{to:'2026-12-02'});
+ assert.equal(settled.vendors[0].balance,0);assert.equal(settled.vendors[0].balanceStatus,'Settled');
+ const advance=buildRentalStatement({...ctx,credits:[credit('c','A','2026-12-01',200,2,'Vendor')]},{to:'2026-12-02'});
+ assert.equal(advance.vendors[0].balance,100);assert.match(advance.vendors[0].balanceStatus,/Credit/);
+ assert.match(buildRentalStatementHtml(advance),/\+₦100\.00/);assert.match(buildRentalStatementHtml(debit),/₦-100\.00/);
+});
+
+test('separate vendor credit enters once, carries forward, stays out of dozer filters and uses no paid days',()=>{
+ const ctx={inventory:[asset('A','Vendor',100),asset('B','Other',100)],operations:[work('w','A','2026-12-02',8)],
+ credits:[credit('c','A','2026-12-01',100,1,'Vendor')],
+ vendorCredits:[{id:'v',vendor:'Vendor Ltd',paymentDate:'2026-12-01',amount:50,fundRequestId:'FR-source'}],fundRequests:[{id:'FR-source',paidAmount:50}]};
+ ctx.vendorCredits.push(ctx.vendorCredits[0]);
+ const all=buildRentalStatement(ctx,{from:'2026-12-02',to:'2026-12-03'}),v=all.vendors.find(v=>v.vendorKey==='vendor');
+ assert.deepEqual(all.issues,[]);assert.equal(v.openingBalance,150);assert.equal(v.balance,50);assert.equal(v.vendorCredit,50);assert.equal(v.vendorCreditAdded,0);
+ assert.equal(all.rows.find(r=>r.equipment==='A').balance,0);assert.equal(all.totals.paid,0);
+ assert.equal(buildRentalStatement(ctx,{to:'2026-11-30'}).totals.vendorCredit,0);
+ const subset=buildRentalStatement(ctx,{to:'2026-12-03',dozers:['A']});assert.equal(subset.totals.vendorCredit,0);assert.equal(subset.totals.balance,0);assert.match(subset.vendorCreditNotice,/excluded/);
+ assert.equal(buildRentalStatement(ctx,{to:'2026-12-03',vendor:'other'}).totals.vendorCredit,0);
+ const overspent=buildRentalStatement({...ctx,fundRequests:[{id:'FR-source',paidAmount:40}]},{to:'2026-12-03'});assert.match(overspent.issues.join(' '),/source payment/);assert.throws(()=>buildRentalStatementHtml(overspent),/Resolve/);
+});
+
+test('vendor-only credit remains visible without assigning a fake machine',()=>{
+ const m=buildRentalStatement({vendorCredits:[{id:'v',vendor:'Vendor',paymentDate:'2026-12-01',amount:50,fundRequestId:'FR-source'}],fundRequests:[{id:'FR-source',paidAmount:50}]},{to:'2026-12-02'});
+ assert.equal(m.rows.length,0);assert.equal(m.vendors.length,1);assert.equal(m.totals.balance,50);assert.equal(m.totals.vendorCreditAdded,50);assert.doesNotThrow(()=>buildRentalStatementHtml(m));
+});

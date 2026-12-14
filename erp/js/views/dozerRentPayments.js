@@ -46,6 +46,7 @@ function rentalLedgerRow(dozer) {
 function paidRentalRequests() {
   const allocated = new Map();
   store.get('dozerRentalCredits').forEach((row) => allocated.set(row.fundRequestId, (allocated.get(row.fundRequestId) || 0) + Number(row.amountPaid || 0)));
+  store.get('dozerVendorCredits').forEach((row) => allocated.set(row.fundRequestId, (allocated.get(row.fundRequestId) || 0) + Number(row.amount || 0)));
   return store.get('fundRequests').filter((row) => (row.status === 'Paid' || Number(row.paidAmount)>0) && /rent|rental|dozer/i.test([row.costHead, row.description, ...(row.items || []).map((item) => item.description)].join(' ')))
     .map((row) => {
       const paid = Number(row.paidAmount || (row.status === 'Paid' ? row.approvedAmount || (row.items || []).reduce((sum, item) => sum + Number(item.amount || 0), 0) : 0));
@@ -301,7 +302,7 @@ function openSettlementForm(record, refresh) {
       const numbersGrid = el('div', { class: 'form-grid-2' }, [daysField, rentalField, feeField, repairsField, paidField]);
 
       const balanceDisplay = el('strong', {}, formatCurrency(0));
-      const balanceRow = el('div', { class: 'line-items-total' }, [el('span', {}, 'Balance Owed to Owner:'), balanceDisplay]);
+      const balanceRow = el('div', { class: 'line-items-total' }, [el('span', {}, 'Balance (− company owes / + company credit):'), balanceDisplay]);
 
       function recomputeBalance() {
         const days = Number(daysField.querySelector('input').value) || 0;
@@ -309,7 +310,7 @@ function openSettlementForm(record, refresh) {
         const fee = Number(feeField.querySelector('input').value) || 0;
         const repairs = Number(repairsField.querySelector('input').value) || 0;
         const paid = Number(paidField.querySelector('input').value) || 0;
-        balanceDisplay.textContent = formatCurrency((days * rental) - (days * fee) - repairs - paid);
+        balanceDisplay.textContent = formatCurrency(-((days * rental) - (days * fee) - repairs - paid));
       }
       [daysField, rentalField, feeField, repairsField, paidField].forEach((f) => f.querySelector('input').addEventListener('input', recomputeBalance));
 
@@ -425,7 +426,7 @@ export function renderDozerRentPayments(container) {
 
     container.appendChild(sectionHeader('Dozer Rent Payments', 'Formal, owner-shareable record of days worked, rental earned, management fee retained (0 for Rented dozers), repairs, and amount paid — Partnership and Rented dozers', el('button', { class: 'btn btn-primary', onClick: () => openSettlementForm(null, refresh) }, '+ New Settlement')));
 
-    const balanceRows = ownerSettlementBalances();
+    const balanceRows = ownerSettlementBalances().map(r=>({...r,accountBalance:-r.balance}));
 
     const summaryContainer = el('div');
     container.appendChild(summaryContainer);
@@ -439,7 +440,7 @@ export function renderDozerRentPayments(container) {
         { key: 'retained', label: 'Management Retained', render: (r) => formatCurrency(r.retained) },
         { key: 'repairs', label: 'Repairs Cost', render: (r) => formatCurrency(r.repairs) },
         { key: 'paid', label: 'Already Paid', render: (r) => formatCurrency(r.paid) },
-        { key: 'balance', label: 'Balance Owed', render: (r) => el('strong', { class: r.balance >= 0 ? 'text-critical' : 'text-good' }, formatCurrency(r.balance)) },
+        { key: 'accountBalance', label: 'Balance (− debit / + credit)', render: (r) => el('strong', { class: r.accountBalance < 0 ? 'text-critical' : 'text-good' }, formatCurrency(r.accountBalance)) },
       ],
       rows: balanceRows,
       emptyText: 'No Partnership or Rented dozers in the fleet yet.',
@@ -460,7 +461,7 @@ export function renderDozerRentPayments(container) {
         { key: 'managementFeePerDay', label: 'Mgmt Fee/Day', render: (r) => formatCurrency(r.managementFeePerDay) },
         { key: 'repairsCost', label: 'Repairs', render: (r) => formatCurrency(r.repairsCost) },
         { key: 'amountPaidToOwner', label: 'Paid to Owner', render: (r) => formatCurrency(r.amountPaidToOwner) },
-        { key: 'balance', label: 'Balance', render: (r) => formatCurrency(settlementBalance(r)) },
+        { key: 'accountBalance', label: 'Balance (− debit / + credit)', render: (r) => formatCurrency(r.accountBalance) },
         {
           key: 'actions',
           label: '',
@@ -479,7 +480,7 @@ export function renderDozerRentPayments(container) {
           }),
         },
       ],
-      rows: settlements,
+      rows: settlements.map(r=>({...r,accountBalance:-settlementBalance(r)})),
       emptyText: 'No settlements recorded yet.',
     });
   }

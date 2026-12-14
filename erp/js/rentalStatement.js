@@ -5,6 +5,7 @@ const money=value=>Math.round((value+Number.EPSILON)*100)/100;
 const unique=rows=>{const seen=new Set();return (rows||[]).filter(row=>{if(!row.id)return true;if(seen.has(row.id))return false;seen.add(row.id);return true;});};
 const canonical=name=>({'Ogbomo (Saheed)':'Saheed (Osaro)','Ogbomo Dozer (Pastor)':'Pastor (Osaro)'})[name]||String(name||'').trim();
 export const rentalVendorKey=name=>String(name||'').toLowerCase().replace(/\b(ltd|limited|plc|inc)\b/g,'').replace(/[^a-z0-9]/g,'');
+export const rentalBalanceStatus=value=>value<0?'Debit — company owes vendor':value>0?'Credit — vendor owes company':'Settled';
 
 export function rentalStatementAssets(inventory,credits=[]) {
  const assets=new Map();
@@ -74,7 +75,7 @@ export function buildRentalStatement(ctx,{from='',to,vendor='',dozers=[]}={}) {
   let balance=opening;
   const transactions=period.map(e=>({...e,balance:balance=money(balance+change(e))}));
   return {equipment:asset.name,vendor:asset.vendor,vendorKey:asset.vendorKey,cycleFrom:start,incomplete,
-   opening,accrued:sum('accrued'),paid:sum('paid'),transferIn:sum('transferIn'),transferOut:sum('transferOut'),
+   opening,openingBalance:money(-opening),balance:money(-balance),balanceStatus:rentalBalanceStatus(-balance),accrued:sum('accrued'),paid:sum('paid'),transferIn:sum('transferIn'),transferOut:sum('transferOut'),
    hours:sum('hours'),days:sum('hours')/8,closing:balance,owed:Math.max(0,balance),advance:Math.max(0,-balance),transactions};
  });
  const grouped=new Map();
@@ -84,9 +85,28 @@ export function buildRentalStatement(ctx,{from='',to,vendor='',dozers=[]}={}) {
   const entry=grouped.get(key);entry.dozers.push(row.equipment);entry.incomplete ||=row.incomplete;
   for(const field of ['opening','accrued','paid','transferIn','transferOut','closing'])entry[field]=money(entry[field]+row[field]);
  }
- const vendors=[...grouped.values()].map(v=>({...v,owed:Math.max(0,v.closing),advance:Math.max(0,-v.closing)})).sort((a,b)=>a.vendor.localeCompare(b.vendor));
+ // A vendor's unassigned credit is cash already in the source request. It is
+ // not another payment and never changes a dozer's paid days. Exclude it when
+ // filtering individual machines, since no machine owns that vendor credit.
+ const vendorCredits=unique(ctx.vendorCredits),vendorCreditTransactions=[];
+ if(!dozers.length)for(const c of vendorCredits.filter(c=>c.paymentDate<=to&&(!vendor||rentalVendorKey(c.vendor)===vendor))){
+  const key=rentalVendorKey(c.vendor),amount=number(c.amount);
+  const source=(ctx.fundRequests||[]).find(r=>r.id===c.fundRequestId);
+  const assigned=credits.filter(r=>r.fundRequestId===c.fundRequestId).reduce((s,r)=>s+number(r.amountPaid),0);
+  const reserved=vendorCredits.filter(r=>r.fundRequestId===c.fundRequestId).reduce((s,r)=>s+number(r.amount),0);
+  if(!key||!(amount>0)||!source||money(assigned+reserved)>money(number(source.paidAmount))){
+   issues.push('Vendor credit '+(c.id||'')+': reconcile its source payment and dozer allocations.');continue;
+  }
+  if(!grouped.has(key))grouped.set(key,{vendor:c.vendor,vendorKey:key,dozers:[],opening:0,accrued:0,paid:0,transferIn:0,transferOut:0,closing:0,incomplete:false});
+  const v=grouped.get(key);v.vendorCredit=money((v.vendorCredit||0)+amount);
+  v.closing=money(v.closing-amount);
+  if(from&&c.paymentDate<from)v.opening=money(v.opening-amount);
+  else {v.vendorCreditAdded=money((v.vendorCreditAdded||0)+amount);vendorCreditTransactions.push({date:c.paymentDate,equipment:'Vendor account',vendor:c.vendor,type:'Separate vendor credit',reference:c.fundRequestId,description:'Already recorded cash held by vendor; no new payment',accrued:0,paid:amount,transferIn:0,transferOut:0});}
+ }
+ const vendors=[...grouped.values()].map(v=>({...v,vendorCredit:v.vendorCredit||0,vendorCreditAdded:v.vendorCreditAdded||0,openingBalance:money(-v.opening),balance:money(-v.closing),balanceStatus:rentalBalanceStatus(-v.closing),owed:Math.max(0,v.closing),advance:Math.max(0,-v.closing)})).sort((a,b)=>a.vendor.localeCompare(b.vendor));
  const total=field=>money(vendors.reduce((s,v)=>s+v[field],0));
  return {from,to,vendor,selectedDozers:dozers,rows:rows.sort((a,b)=>a.vendor.localeCompare(b.vendor)||a.equipment.localeCompare(b.equipment)),vendors,
-  totals:{opening:total('opening'),accrued:total('accrued'),paid:total('paid'),transferIn:total('transferIn'),transferOut:total('transferOut'),closing:total('closing'),owed:total('owed'),advance:total('advance')},
-  issues:[...new Set(issues)],unallocatedPayments:money(number(ctx.unallocatedPayments))};
+  totals:{opening:total('opening'),openingBalance:total('openingBalance'),balance:total('balance'),vendorCredit:total('vendorCredit'),vendorCreditAdded:total('vendorCreditAdded'),accrued:total('accrued'),paid:total('paid'),transferIn:total('transferIn'),transferOut:total('transferOut'),closing:total('closing'),owed:total('owed'),advance:total('advance')},
+  vendorCreditNotice:dozers.length?'Vendor-level credit is excluded from a selected-dozer statement.':ctx.vendorCreditsUnavailable?'Separate vendor credits are unavailable; this statement includes allocated dozer balances only.':'Separate vendor credit is included once and does not increase paid rental days.',
+  vendorCreditTransactions,issues:[...new Set(issues)],unallocatedPayments:money(number(ctx.unallocatedPayments))};
 }
