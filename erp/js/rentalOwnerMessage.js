@@ -29,11 +29,10 @@ export function buildRentalOwnerMessage(ctx,{vendor,date,language='en',note='',d
  }).sort((a,b)=>a.name.localeCompare(b.name));
  const zh=language==='zh',[y,m,d]=date.split('-'),vendorName=safe(assets[0].vendor);
  const out=[zh?'*工作报告 – '+d+'/'+m+'/'+y+'*':'*DAILY RENTAL REPORT – '+d+'/'+m+'/'+y+'*',vendorName,'',zh?'*今日工作（租赁工时）*':'*Today’s work (rental hours)*'];
- for(const r of rows)out.push('• '+r.name+' '+(r.hours>0?'✅ – '+r.hours+(zh?'小时':' hrs'):r.notStarted?'– '+(zh?'租赁周期尚未开始':'Rental cycle not started'):r.reported?'❌ – '+(zh?'已记录未工作':'No work recorded'):'⏳ – '+(zh?'等待工作报告':'Report pending')));
+ for(const r of rows)out.push('• '+r.name+' '+(r.hours>0?'✅ – '+r.hours+(zh?'小时':' hrs'):r.notStarted?'– '+(zh?'租赁周期尚未开始':'Rental cycle not started'):'❌ – '+(zh?'未工作':'No work')));
  const added=rows.filter(r=>r.added>0);if(added.length){out.push('',zh?'*今日付款分配增加的租赁期*':'*Rental credit added today*');for(const r of added)out.push('• '+r.name+' ➝ +'+rentalDayLabel(r.added,language));}
  out.push('',zh?'*当日结束剩余预付租赁期*':'*Prepaid rental remaining at day end*');for(const r of rows)out.push('• '+r.name+' ➝ '+(r.notStarted?(zh?'周期尚未开始':'Cycle not started'):rentalDayLabel(r.balance,language)));
  if(note.trim())out.push('',safe(note).slice(0,500));
- if(rows.some(r=>!r.reported&&!r.notStarted))out.push('',zh?'未收到报告的推土机余额暂未扣除今日工时。':'Balances for pending reports exclude unreported work today.');
  out.push('',zh?'按已分配付款及已记录工时计算；8个租赁工时 = 1天。':'Based on allocated payments and recorded work; 8 rental hours = 1 day.');
  return out.join('\n');
 }

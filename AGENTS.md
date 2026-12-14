@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-14 (Codex): daily rental owner updates now say No work instead of Report pending, with matching Chinese wording and no pending-report footer. This is display wording only; no hours, paid days, cycle boundaries or records changed.
+  Waiting on the owner: nothing; no SQL required.
+  Next agent: rentalOwnerMessage tests and phone/desktop rental_owner_message_smoke pass. Preserve vendor isolation and private-business exclusions.
+
 - 2026-12-14 (Codex): rental vendor/settlement balances display company debit negative and company credit positive on screens, CSV and PDF/HTML. Separate vendor reserves load read-only, enter vendor summaries once, remain outside machine-day filters, and are excluded from allocatable cash. Latest split-payment and WhatsApp changes are preserved.
   Waiting on the owner: no additional SQL if dozer_vendor_credits already exists from an authorized reconciliation. Generic optional setup is 20261214_dozer_vendor_credits.sql; no migration or financial data was executed by this code release.
   Next agent: 619 unit tests and rental_statement, rental_payment_split and rental_owner_message phone/desktop smokes pass. Preserve source-payment capacity checks, cross-vendor separation, full-data exports and positive credit / negative debit labels. Private reconciliation files stay outside the public repository.
@@ -133,10 +137,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-13 (Codex): grouped request notifications by explicit FR reference; latest event leads, earlier recipient-scoped history loads on expansion, and request-level mark-read preserves other requests/tasks. Unread groups contain any unread update; history expansion performs no writes.
   Waiting on the owner: nothing; no SQL or notification deletions.
   Next agent: run notificationGroups.test.js and tools/notification_groups_smoke.cjs; history is paginated on demand beyond the recent 100 notifications.
-
-- 2026-12-13 (Codex): compact left-aligned notification panel; removed generic button classes from notification cards and added scoped phone/desktop light/dark styling. Existing notification history, recipient scoping, read marking and related-item handlers remain unchanged.
-  Waiting on the owner: nothing; no SQL or notification-data changes.
-  Next agent: run tools/notifications_layout_smoke.cjs for read history, scoped mark-all, task alerts and navigation.
 
 ## Migrations
 
