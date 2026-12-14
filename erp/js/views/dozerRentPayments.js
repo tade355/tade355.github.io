@@ -1,3 +1,4 @@
+import {renderRentalOwnerMessages} from './rentalOwnerMessages.js';
 import {openRentalPaymentSplit} from './rentalPaymentSplit.js';
 import {renderRentalStatements} from './rentalStatements.js';
 import { requireFinanceAccess } from './financeGuard.js';
@@ -419,6 +420,7 @@ export function renderDozerRentPayments(container) {
     const settlements = store.get('dozerOwnerSettlements').slice().sort((a, b) => (a.periodStart < b.periodStart ? 1 : -1));
 
     renderRentalStatements(container, {unallocatedPayments:paidRentalRequests().reduce((sum,row)=>sum+row.availableToAllocate,0)});
+    renderRentalOwnerMessages(container,{unallocatedPayments:paidRentalRequests().reduce((sum,row)=>sum+row.availableToAllocate,0)});
     renderRentalCreditLedger(container, refresh);
 
     container.appendChild(sectionHeader('Dozer Rent Payments', 'Formal, owner-shareable record of days worked, rental earned, management fee retained (0 for Rented dozers), repairs, and amount paid — Partnership and Rented dozers', el('button', { class: 'btn btn-primary', onClick: () => openSettlementForm(null, refresh) }, '+ New Settlement')));
