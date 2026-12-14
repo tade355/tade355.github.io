@@ -96,6 +96,11 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-14 (Codex): rental payment allocation now accepts multiple dozers with unequal days, dated daily rates, calculated amounts and an unallocated balance. Uses the existing Accounts payment once, a fresh cap check and a single atomic multi-row insert; no new expense or payment is created. Statements read the same credits.
+  Waiting on the owner: nothing for the split form; no live financial records or schema were changed. The separate rental-credit precision migration in the prior note remains unconfirmed.
+  Next agent: test rental_payment_split_smoke.cjs, rentalAllocation tests and store.integration.test.js. The form supports two-decimal days on the existing schema; preserve prior private receipt work and financial access.
+
+
 - 2026-12-14 (Codex): prepared generic rental-credit/transfer day precision migration; existing money and entitlements are unchanged. Private receipt bookkeeping is outside the public repo and uses current signed payment RPCs, separate mobilization/prior debt/current credits, strict duplicate guards and a repeat-safe transaction.
   Waiting on the owner: run the private receipt script (it includes 20261214_rental_credit_precision.sql), then share the result tables; neither schema nor financial data has been changed live.
   Next agent: preserve the new rental statements and allowance-fleet changes already on master. Recheck partial-day credits against currency, source receipt totals and unmatched payments after the owner runs the script; never publish the private payment file.

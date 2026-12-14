@@ -1,3 +1,5 @@
+import {rentalVendorKey} from './rentalStatement.js';
+import {rentalAllocationPlan} from './rentalAllocation.js';
 import { uniqueFinancialRecords } from './requestDuplicates.js';
 import { supabase } from './supabaseClient.js';
 import { fetchAllPages, isStale } from './storeHelpers.js';
@@ -371,6 +373,23 @@ export const store = {
     emitRecordAction('created', collection);
     await store.refreshDieselBalances(collection);
     return store.find(collection, id);
+  },
+  async addRentalCreditBatch(records) {
+    if(!records.length)throw new Error('Add at least one dozer.');
+    // Re-read the payment and allocations before committing a single atomic INSERT.
+    await Promise.all([store.refreshCollection('fundRequests'),store.refreshCollection('dozerRentalCredits')]);
+    const request=store.find('fundRequests',records[0].fundRequestId);
+    if(records.some(r=>r.fundRequestId!==request?.id))throw new Error('Select one payment for this breakdown.');
+    const validated=rentalAllocationPlan({request,credits:state.dozerRentalCredits,inventory:state.inventory,lines:records,
+      vendor:rentalVendorKey(records[0].vendor),paymentDate:records[0].paymentDate,paymentReference:records[0].paymentReference,createdBy:records[0].createdBy});
+    const payload=[];
+    for(const record of validated)payload.push(rowToDb({...record,id:await unusedId('dozerRentalCredits')}));
+    const {data,error}=await supabase.from(CONFIG.dozerRentalCredits.table).insert(payload).select('*');
+    if(error)throw new Error('Could not confirm the allocation ('+error.message+'). Refresh and review the payment before trying again.');
+    const saved=data.map(rowFromDb);
+    state.dozerRentalCredits=[...state.dozerRentalCredits,...saved];
+    emitRecordAction('created','dozerRentalCredits');
+    return saved;
   },
   async addDieselDistributionBatch(records) {
     if (!records.length) throw new Error('Select at least one dozer.');

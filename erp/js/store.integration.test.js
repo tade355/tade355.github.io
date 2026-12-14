@@ -7,7 +7,7 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
     expenses: [{ id: 'EXP-1', amount: 100, updated_at: '2026-11-01T00:00:00Z' }],
     erp_module_status: [{ module_key: 'operations', label: 'Field Operations', status: 'Active' }],
   };
-  const calls = [];
+  const calls = []; const inserts = []; let failInsert=false;
   let referenceData = null; let referenceError = null; const rawReads = [];
   let failedTable = null; let stale = false; let stampFailure = false; let next = 0;
   globalThis.localStorage = { setItem() {}, getItem() { return null; } };
@@ -15,13 +15,14 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
     from(table) {
       rawReads.push(table);
       const query = { field: null, id: null, one: false, sortColumn: null,
-        select(field) { this.field = field; return this; }, order(column) { this.sortColumn = column; return this; }, range() { return this; },
+        select(field) { this.field = field; return this; }, insert(payload) { this.payload=payload; return this; }, order(column) { this.sortColumn = column; return this; }, range() { return this; },
         eq(key, value) { if (key === 'id') this.id = value; return this; }, maybeSingle() { this.one = true; return this; },
         then(resolve, reject) {
           const error = table === failedTable ? { message: 'Unavailable' }
             : table === 'erp_module_status' && this.sortColumn && this.sortColumn !== 'module_key'
               ? { code: '42703', message: `column erp_module_status.${this.sortColumn} does not exist` }
               : stampFailure && this.field === 'updated_at' ? { code: 'NETWORK', message: 'Temporary failure' } : null;
+          if(this.payload){inserts.push({table,payload:this.payload});if(failInsert)return Promise.resolve({data:null,error:{message:'Rejected'}}).then(resolve,reject);rows[table]=[...(rows[table]||[]),...this.payload];return Promise.resolve({data:this.payload,error:null}).then(resolve,reject);}
           let data = (rows[table] || []).filter((r) => !this.id || r.id === this.id);
           if (this.one) data = data[0] || null;
           return Promise.resolve({ data, error }).then(resolve, reject);
@@ -41,7 +42,7 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
   };
   let source = await readFile(new URL('./store.js', import.meta.url), 'utf8');
   source = source.replace("import { supabase } from './supabaseClient.js';", 'const supabase = globalThis.__storeTestClient;');
-  for (const helper of ['storeHelpers.js', 'backupSafety.js', 'requestDuplicates.js']) source = source.replace(`'./${helper}'`, JSON.stringify(new URL(helper, import.meta.url).href));
+  for (const helper of ['storeHelpers.js', 'backupSafety.js', 'requestDuplicates.js', 'rentalAllocation.js', 'rentalStatement.js']) source = source.replace(`'./${helper}'`, JSON.stringify(new URL(helper, import.meta.url).href));
   const { store, COLLECTIONS } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
   await store.init();
   assert.equal(store.getHealth().moduleStatuses.ok, true, 'readiness rows load using module_key, not a nonexistent id');
@@ -82,6 +83,16 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
   assert.equal(rawReads.includes('projects'), false, 'a failed projection never falls back to raw finance rows');
   assert.equal(new Set(COLLECTIONS).size, COLLECTIONS.length);
   for(const key of ['employees','expenses','payrollRuns','attendanceLogs','fuelingVouchers','fuelWorkflows']) assert.ok(COLLECTIONS.includes(key),key);
+  rows.fund_requests=[{id:'FR-TEST',status:'Paid',paid_amount:1320000}];
+  rows.inventory=[{name:'A',ownership:'Rented',owner_name:'Vendor'},{name:'B',ownership:'Rented',owner_name:'Vendor'}];
+  referenceData=null;referenceError=null;await store.refreshCollection('inventory');
+  const breakdown=[{vendor:'Vendor',equipment:'A',daysPaid:2,dailyRate:440000,amountPaid:880000,fundRequestId:'FR-TEST',paymentDate:'2026-12-14'},{vendor:'Vendor',equipment:'B',daysPaid:1,dailyRate:440000,amountPaid:440000,fundRequestId:'FR-TEST',paymentDate:'2026-12-14'}];
+  failInsert=true;await assert.rejects(()=>store.addRentalCreditBatch(breakdown),/Rejected/);
+  assert.equal(store.get('dozerRentalCredits').length,0,'failed batch saves no cached allocations');
+  failInsert=false;await store.addRentalCreditBatch(breakdown);
+  assert.equal(inserts.at(-1).payload.length,2,'both allocations use one INSERT');
+  assert.equal(store.get('dozerRentalCredits').length,2);
+  await assert.rejects(()=>store.addRentalCreditBatch(breakdown),/exceeds/);
   delete globalThis.__storeTestClient;
 });
 
