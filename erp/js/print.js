@@ -1118,3 +1118,6 @@ export function printDozerRentalStatement(row) {
   `;
   render(html);
 }
+
+// Reuse the image/font-ready print path for filtered rental statements.
+export function printHtmlReport(html) { return render(html); }

@@ -1,0 +1,92 @@
+import {matchesRentalEquipment,officeRentalUsage,rentalLedgerStart} from './rentalHours.js';
+
+const number=value=>Number.isFinite(Number(value))?Number(value):0;
+const money=value=>Math.round((value+Number.EPSILON)*100)/100;
+const unique=rows=>{const seen=new Set();return (rows||[]).filter(row=>{if(!row.id)return true;if(seen.has(row.id))return false;seen.add(row.id);return true;});};
+const canonical=name=>({'Ogbomo (Saheed)':'Saheed (Osaro)','Ogbomo Dozer (Pastor)':'Pastor (Osaro)'})[name]||String(name||'').trim();
+export const rentalVendorKey=name=>String(name||'').toLowerCase().replace(/\b(ltd|limited|plc|inc)\b/g,'').replace(/[^a-z0-9]/g,'');
+
+export function rentalStatementAssets(inventory,credits=[]) {
+ const assets=new Map();
+ for(const asset of inventory||[]) {
+  if(asset.ownership!=='Rented')continue;
+  const name=canonical(asset.name),previous=assets.get(name);
+  if(!previous || asset.name===name)assets.set(name,{...asset,name});
+ }
+ return [...assets.values()].map(asset=>{
+  const latest=credits.filter(c=>matchesRentalEquipment(c.equipment,asset.name)).sort((a,b)=>String(b.paymentDate).localeCompare(String(a.paymentDate)))[0];
+  const vendor=String(asset.ownerName||latest?.vendor||'Unassigned vendor').trim();
+  return {...asset,vendor,vendorKey:rentalVendorKey(vendor)};
+ });
+}
+
+// Rental tracking is one ledger: office-hour accruals less allocated payment
+// credits. Do not add the same Fund Request, expense or settlement payment.
+// Transfers are internal allocations, valued at the donor's dated daily rate
+// on BOTH sides, so a vendor's total cannot change just by moving paid days.
+export function buildRentalStatement(ctx,{from='',to,vendor='',dozers=[]}={}) {
+ if(!to || !/^\d{4}-\d{2}-\d{2}$/.test(to) || (from && (!/^\d{4}-\d{2}-\d{2}$/.test(from)||from>to)))throw new Error('Choose a valid period. From cannot be after To.');
+ const operations=unique(ctx.operations),credits=unique(ctx.credits),transfers=unique(ctx.transfers);
+ const assets=rentalStatementAssets(ctx.inventory,credits),issues=[];
+ const rateFor=(asset,date)=>{
+  if(!asset)return 0;
+  const history=(ctx.rateHistory||[]).filter(r=>matchesRentalEquipment(r.equipment,asset.name)&&r.effectiveDate<=date)
+   .sort((a,b)=>String(b.effectiveDate).localeCompare(String(a.effectiveDate)))[0];
+  const paid=credits.filter(r=>matchesRentalEquipment(r.equipment,asset.name)&&r.paymentDate<=date)
+   .sort((a,b)=>String(b.paymentDate).localeCompare(String(a.paymentDate)))[0];
+  return number(history?.rentalRatePerDay)||number(paid?.dailyRate)||number(asset.rentalRatePerDay)||number(history?.hourlyRate||asset.hourlyRate)*8;
+ };
+ const selected=assets.filter(a=>(!vendor||a.vendorKey===vendor)&&(!dozers.length||dozers.some(name=>matchesRentalEquipment(name,a.name))));
+ const rows=selected.map(asset=>{
+  const start=rentalLedgerStart(operations,credits,transfers,asset.name,asset.rentalCreditFrom)||to;
+  const events=[];let incomplete=false;
+  const problem=text=>{incomplete=true;issues.push(asset.name+': '+text);};
+  if(asset.vendor==='Unassigned vendor')problem('assign the vendor in Fleet Management.');
+  for(const day of officeRentalUsage(operations,asset.name,start,to).work) {
+   const rate=rateFor(asset,day.date);if(!(rate>0))problem('missing rental rate on '+day.date+'.');
+   events.push({date:day.date,equipment:asset.name,vendor:asset.vendor,type:'Rental accrued',reference:'',
+    description:day.project||'Recorded office work',hours:day.hoursWorked,days:day.daysUsed,rate,
+    accrued:money(day.daysUsed*rate),paid:0,transferIn:0,transferOut:0});
+  }
+  for(const credit of credits.filter(c=>matchesRentalEquipment(c.equipment,asset.name)&&c.paymentDate>=start&&c.paymentDate<=to)) {
+   if(credit.vendor && rentalVendorKey(credit.vendor)!==asset.vendorKey)problem('payment '+(credit.id||credit.fundRequestId||'')+' has a different vendor; reconcile its allocation.');
+   const amount=number(credit.amountPaid);
+   if(!(amount>0))problem('invalid payment allocation '+(credit.id||'')+'.');
+   events.push({date:credit.paymentDate,equipment:asset.name,vendor:asset.vendor,type:'Payment allocated',
+    reference:credit.paymentReference||credit.fundRequestId||credit.id||'',description:'Rental payment',
+    hours:0,days:number(credit.daysPaid),rate:number(credit.dailyRate),accrued:0,paid:amount,transferIn:0,transferOut:0});
+  }
+  for(const t of transfers.filter(t=>t.transferDate>=start&&t.transferDate<=to && (matchesRentalEquipment(t.fromEquipment,asset.name)||matchesRentalEquipment(t.toEquipment,asset.name)))) {
+   const donor=assets.find(a=>matchesRentalEquipment(a.name,t.fromEquipment)),recipient=assets.find(a=>matchesRentalEquipment(a.name,t.toEquipment));
+   const incoming=matchesRentalEquipment(t.toEquipment,asset.name),rate=rateFor(donor,t.transferDate);
+   if(!donor||!recipient||donor.vendorKey!==recipient.vendorKey || rentalVendorKey(t.vendor)!==asset.vendorKey)problem('transfer '+(t.id||'')+' needs matching vendor records.');
+   if(!(rate>0))problem('missing donor rate for transfer '+(t.id||'')+'.');
+   const amount=money(number(t.daysTransferred)*rate);
+   events.push({date:t.transferDate,equipment:asset.name,vendor:asset.vendor,type:incoming?'Credit transferred in':'Credit transferred out',
+    reference:t.id||'',description:(incoming?'From ':'To ')+(incoming?t.fromEquipment:t.toEquipment),hours:0,days:number(t.daysTransferred),rate,
+    accrued:0,paid:0,transferIn:incoming?amount:0,transferOut:incoming?0:amount});
+  }
+  events.sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type)||a.reference.localeCompare(b.reference));
+  const change=e=>e.accrued-e.paid-e.transferIn+e.transferOut;
+  const before=events.filter(e=>from&&e.date<from),period=events.filter(e=>!from||e.date>=from);
+  const sum=key=>money(period.reduce((s,e)=>s+number(e[key]),0));
+  const opening=money(before.reduce((s,e)=>s+change(e),0));
+  let balance=opening;
+  const transactions=period.map(e=>({...e,balance:balance=money(balance+change(e))}));
+  return {equipment:asset.name,vendor:asset.vendor,vendorKey:asset.vendorKey,cycleFrom:start,incomplete,
+   opening,accrued:sum('accrued'),paid:sum('paid'),transferIn:sum('transferIn'),transferOut:sum('transferOut'),
+   hours:sum('hours'),days:sum('hours')/8,closing:balance,owed:Math.max(0,balance),advance:Math.max(0,-balance),transactions};
+ });
+ const grouped=new Map();
+ for(const row of rows) {
+  const key=row.vendor==='Unassigned vendor'?'unassigned:'+row.equipment:row.vendorKey;
+  if(!grouped.has(key))grouped.set(key,{vendor:row.vendor,vendorKey:key,dozers:[],opening:0,accrued:0,paid:0,transferIn:0,transferOut:0,closing:0,incomplete:false});
+  const entry=grouped.get(key);entry.dozers.push(row.equipment);entry.incomplete ||=row.incomplete;
+  for(const field of ['opening','accrued','paid','transferIn','transferOut','closing'])entry[field]=money(entry[field]+row[field]);
+ }
+ const vendors=[...grouped.values()].map(v=>({...v,owed:Math.max(0,v.closing),advance:Math.max(0,-v.closing)})).sort((a,b)=>a.vendor.localeCompare(b.vendor));
+ const total=field=>money(vendors.reduce((s,v)=>s+v[field],0));
+ return {from,to,vendor,selectedDozers:dozers,rows:rows.sort((a,b)=>a.vendor.localeCompare(b.vendor)||a.equipment.localeCompare(b.equipment)),vendors,
+  totals:{opening:total('opening'),accrued:total('accrued'),paid:total('paid'),transferIn:total('transferIn'),transferOut:total('transferOut'),closing:total('closing'),owed:total('owed'),advance:total('advance')},
+  issues:[...new Set(issues)],unallocatedPayments:money(number(ctx.unallocatedPayments))};
+}
