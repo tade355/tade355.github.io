@@ -47,10 +47,11 @@ function paidRentalRequests() {
   const allocated = new Map();
   store.get('dozerRentalCredits').forEach((row) => allocated.set(row.fundRequestId, (allocated.get(row.fundRequestId) || 0) + Number(row.amountPaid || 0)));
   store.get('dozerVendorCredits').forEach((row) => allocated.set(row.fundRequestId, (allocated.get(row.fundRequestId) || 0) + Number(row.amount || 0)));
+  const linked=new Map();store.get('rentalVendorCheckpointPayments').forEach(r=>linked.set(r.fundRequestId,(linked.get(r.fundRequestId)||0)+Number(r.amount||0)));
   return store.get('fundRequests').filter((row) => (row.status === 'Paid' || Number(row.paidAmount)>0) && /rent|rental|dozer/i.test([row.costHead, row.description, ...(row.items || []).map((item) => item.description)].join(' ')))
     .map((row) => {
       const paid = Number(row.paidAmount || (row.status === 'Paid' ? row.approvedAmount || (row.items || []).reduce((sum, item) => sum + Number(item.amount || 0), 0) : 0));
-      return { ...row, availableToAllocate: Math.max(0, paid - (allocated.get(row.id) || 0)) };
+      return { ...row, availableToAllocate: Math.max(0, paid - Math.max(allocated.get(row.id)||0,linked.get(row.id)||0)) };
     }).filter((row) => row.availableToAllocate > 0);
 }
 

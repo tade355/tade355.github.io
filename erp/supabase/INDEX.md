@@ -108,3 +108,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 - `20261214_rental_credit_precision.sql` — widens paid/transferred rental days to ten decimal places so partial-day credits reconcile to exact currency allocations. No existing amounts or entitlements change. Run manually after `0081_dozer_rental_credit_ledger.sql`; the private receipt-reconciliation script includes this same migration.
 
 - `20261214_dozer_vendor_credits.sql` — optional read-protected vendor credit ledger linked to existing paid requests, separate from dozer paid days. No financial data is inserted. Run manually if this table was not already created by an owner-authorized reconciliation; see `../RENTAL_VENDOR_BALANCES.md`.
+
+- `20261214_rental_vendor_checkpoints.sql` — optional vendor-level accepted openings and linked existing receipts; finance read only. No business data inserted. Private accepted-balance SQL includes this setup.
