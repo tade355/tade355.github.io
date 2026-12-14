@@ -9,7 +9,7 @@ This repository is a static website (GitHub Pages) plus the Emagrims Ltd ERP in 
 | Live ERP | https://tade355.github.io/erp/ |
 | Repo | `tade355/tade355.github.io`, GitHub Pages is served from `master` (pushing to `master` deploys in about a minute) |
 | Working branch | `claude/emagrims-erp-build-v7cfod`; it is merged or pushed to `master` after every change |
-| Tests | `npm test` (`node --test erp/js/*.test.js`, about 580 tests, no dependencies); `node tools/smoke_test.cjs` opens every page offline at desktop and phone width |
+| Tests | `npm test` (`node --test erp/js/*.test.js`, about 620 tests, no dependencies); `node tools/smoke_test.cjs` opens every page offline at desktop and phone width |
 | Database | Supabase project URL and anon key are in `erp/js/supabaseClient.js`; row level security allows signed-in users only |
 | ERP login used for scripts | user `olumide` (email `olumide@emagrims-erp.app`), password from the `ERP_PW` environment variable |
 | Manual | `erp/MANUAL.md` |
@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-14 (Claude): layout and safety pass, all on master (done 12 Dec). Daily Operations Dashboard, Station Ledger and Operations tables use the compact register style with right-aligned figure headings (`renderTable` now takes `column.numeric` and `column.shortLabel`; `.compact-record-table td.cell-wrap` is narrower); diesel and overtime rates have one source in `rules.js` (`rules.test.js` fails if a copy drifts); removed the unused `views/dashboard.js` and `views/dashboardFleet.js` and the duplicate sidebar entry; added `erp/supabase/RUN_ORDER.md` (order for 0041 onward, files that must never be re-run); `tools/smoke_test.cjs` now fails when a page is redirected to home.
+  Waiting on the owner: which migrations 0041 to 0084 and the dated files are live (fill in the table at the bottom of RUN_ORDER.md); whether the diesel chain should always start 10 Oct 2026 (for non-REX projects it starts at the dashboard's "Cumulative since" date, `dailyDashboardData.js:65`); the October decisions (duplicate oil requests FR-78 and FR-112, Gladness's 19 Oct oil request).
+  Next agent: read-only review found privacy gaps that depend on which migrations are live (payroll run headers readable by Staff, `remote_sync_queue` open to all signed-in users, `fuel_workflows` data readable by any employee on the project, anon can call `next_record_id`) and no tests for `computeProjectStats` in `views/profitability.js`. The full `tools/smoke_test.cjs` run takes about 8 minutes: do not pipe it through `tail` with a short timeout. In your own screenshot scripts wait for the My Work Today heading before changing the hash, or the router sends the page home.
+
 - 2026-12-14 (Codex): daily rental owner updates now say No work instead of Report pending, with matching Chinese wording and no pending-report footer. This is display wording only; no hours, paid days, cycle boundaries or records changed.
   Waiting on the owner: nothing; no SQL required.
   Next agent: rentalOwnerMessage tests and phone/desktop rental_owner_message_smoke pass. Preserve vendor isolation and private-business exclusions.
@@ -133,10 +137,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-13 (Codex): verified employees first, opened Home before full background data refresh, and preloaded Home code when no hash is supplied. Non-home routes await readiness and still assert complete data; pending counts stay unknown. Only the fresh employee snapshot is reused.
   Waiting on the owner: nothing; no SQL or record changes.
   Next agent: run tools/startup_readiness_smoke.cjs and tools/role_home_layout_smoke.cjs; controlled 4-second slow-table test reduced Home readiness from about 4.8 seconds to 0.5–0.6 seconds, with failure and stale-navigation checks.
-
-- 2026-12-13 (Codex): grouped request notifications by explicit FR reference; latest event leads, earlier recipient-scoped history loads on expansion, and request-level mark-read preserves other requests/tasks. Unread groups contain any unread update; history expansion performs no writes.
-  Waiting on the owner: nothing; no SQL or notification deletions.
-  Next agent: run notificationGroups.test.js and tools/notification_groups_smoke.cjs; history is paginated on demand beyond the recent 100 notifications.
 
 ## Migrations
 
