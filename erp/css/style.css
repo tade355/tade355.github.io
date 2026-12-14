@@ -2364,3 +2364,5 @@ a.btn { text-decoration: none; }
 @media(max-width:600px){.rental-statements-panel .filter-bar {display:grid;grid-template-columns:1fr;}.rental-statements-panel .toolbar-actions {display:flex;flex-wrap:wrap;gap:8px;}.rental-statement-picker {min-width:0;}}
 
 .rental-allocation-line{border:1px solid var(--border);border-radius:12px;padding:14px;margin:12px 0}.rental-allocation-line .field{min-width:0}.rental-allocation-line select,.rental-allocation-line input{width:100%;min-height:44px}.rental-allocation-lines{max-width:100%}
+
+.rental-owner-messages>summary{font-weight:700;cursor:pointer;padding:8px 0}.rental-owner-previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}.rental-owner-preview{min-width:0}.rental-owner-preview textarea{width:100%;box-sizing:border-box;min-height:300px;white-space:pre-wrap;line-height:1.6;font:inherit;padding:12px}.rental-owner-preview button{min-height:44px;margin-top:8px}.rental-owner-messages .filter-field{min-width:0}
