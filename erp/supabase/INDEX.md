@@ -104,3 +104,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 - `20261212_message_presence.sql` — availability states, independent browser-session heartbeats and short-lived typing indicators; run manually after `20261211_private_messages.sql`. Existing messaging remains usable before setup.
 
 - `20261213_operator_allowance_fleet.sql` — include EMG-001/002/003 in private allowance/pay projections, preserving access and existing ledgers.
+
+- `20261214_rental_credit_precision.sql` — widens paid/transferred rental days to ten decimal places so partial-day credits reconcile to exact currency allocations. No existing amounts or entitlements change. Run manually after `0081_dozer_rental_credit_ledger.sql`; the private receipt-reconciliation script includes this same migration.
