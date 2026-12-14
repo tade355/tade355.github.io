@@ -4,14 +4,14 @@
 
 ## Before you run anything
 
-1. Check what is already live: `select * from erp_schema_migrations order by 1;` (only about a third of the files record themselves there, so absence is not proof).
+1. Check what is already live: paste `CHECK_MIGRATIONS.sql` into the Supabase SQL editor and run it. It is read-only and lists every file in run order as present, PARTLY, MISSING or cannot tell (for files that only change a policy or a function body). A gap (a later file present while an earlier one is MISSING) is what to look for. Also `select * from erp_schema_migrations order by 1;` (only about a third of the files record themselves there, so absence is not proof). After adding a migration, list it below and run `python tools/gen_migration_check.py` to regenerate the check.
 2. Run only files you are sure have not been run. **Do not re-run a migration to be safe.** Several are not safe to repeat (see below).
 3. Run files one at a time, in the order below, and read the result before the next.
 4. Add every file you run to the "Run on live" column of the log at the bottom of this file.
 
 ## Order
 
-Files before `0041` run in plain number order (`schema.sql` already contains 0010 to 0032). From 0041 the numbered and dated files interleave, so use this list, not an alphabetical sort:
+On a fresh database run `schema.sql`, then `0024` and `0034` to `0040`; the other files before `0041` are already in `schema.sql` (a local replay of the older files against it only failed on `003` and `007`, which conflict with it). From 0041 the numbered and dated files interleave, so use this list, not an alphabetical sort:
 
 1. `0041_data_safety.sql`
 2. `0042_integrity_controls.sql`
