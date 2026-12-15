@@ -73,7 +73,7 @@ export const CATALOGUE = [
   { kind: 'Tab', route: 'resourceManagement', tabs: ['Diesel', 'Vouchers'], label: 'Vouchers', words: 'fueling vouchers vouchers fueling' },
   { kind: 'Tab', route: 'resourceManagement', tabs: ['Diesel', 'Planner'], label: 'Planner', words: 'ago planner ago planner diesel plan tomorrow target opening closing diesel active dozers kegs supply' },
   { kind: 'Tab', route: 'resourceManagement', tabs: ['Parts & Supplies'], label: 'Parts & Supplies', words: 'bulldozer parts & supplies parts spares supplies' },
-  { kind: 'Tab', route: 'resourceManagement', tabs: ['Rent Payments'], label: 'Rent Payments', words: 'dozer rent payments rent hire payments collins chizon rental statement vendor balance WhatsApp owner daily message Chinese English ogbomo weewood period print pdf html outstanding owed' },
+  { kind: 'Tab', route: 'resourceManagement', tabs: ['Rent Payments'], label: 'Rent Payments', words: 'dozer rent payments rent hire payments collins chizon rental statement vendor balance WhatsApp owner daily message Osaro financial account other charges Chinese English ogbomo weewood period print pdf html outstanding owed' },
   { kind: 'Tab', route: 'resourceManagement', tabs: ['Consumables'], label: 'Consumables', words: 'lubricants & consumables oil lubricants consumables grease' },
   { kind: 'Tab', route: 'resourceManagement', tabs: ['Project Assets'], label: 'Project Assets', words: 'project items bikes vehicles tacoma pms petrol' },
   { kind: 'Tab', route: 'purchasing', tabs: ['Purchase Orders'], label: 'Purchase Orders', words: 'orders purchase po' },

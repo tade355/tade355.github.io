@@ -43,6 +43,7 @@ const CONFIG = {
   dozerPayrollRuns: { table: 'dozer_payroll_runs', prefix: 'DPR', child: { key: 'lines', table: 'dozer_payroll_lines', fk: 'dozer_payroll_run_id' } },
   dozerOwnerSettlements: { table: 'dozer_owner_settlements', prefix: 'DOS' },
   dozerRentalCredits: { table: 'dozer_rental_credits', prefix: 'DRC', optional: true, orderBy: 'payment_date' },
+  rentalVendorCharges: {table:'rental_vendor_charges',prefix:'RVCG',optional:true,orderBy:'charge_date',direct:true},
   rentalVendorCheckpoints: { table:'rental_vendor_checkpoints',prefix:'RVC',optional:true,orderBy:'as_of',direct:true },
   rentalVendorCheckpointPayments: { table:'rental_vendor_checkpoint_payments',prefix:'RVCP',optional:true,orderBy:'payment_date',direct:true },
   dozerVendorCredits: { table: 'dozer_vendor_credits', prefix: 'DVC', optional: true, orderBy: 'payment_date', direct: true },

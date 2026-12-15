@@ -96,6 +96,11 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-15 (Codex): separate Osaro financial WhatsApp update alongside the unchanged daily English/Chinese messages. Uses accepted openings, existing receipt links, per-dozer rental accrual and referenced other vendor charges from the same Rental Statements builder. Other-charge entries are liabilities, not new cash payments. Reference/fingerprint uniqueness and linked-source checks prevent common duplicate posting.
+  Waiting on the owner: run `20261214_rental_vendor_charges.sql` once to enable other-charge records. No live records or private amounts were inserted. The owner supplied confirmation that the earlier accepted opening/receipt SQL succeeded.
+  Next agent: run osaroFinancialMessage tests, vendorCharges tests and the Osaro finance/owner message smoke tests. Keep the day-based message and WeeWood English/Chinese formats unchanged; do not auto-import internal remarks or treat cash as another charge.
+
+
 - 2026-12-14 (Codex): rental statements optionally use dated accepted vendor openings and links to existing receipt sources. Earlier accrual is replaced at vendor level; linked cash replaces its dozer/reserve allocations once. Dozer hours and day entitlements stay unchanged. Linked receipt amounts cannot be allocated again as fresh cash.
   Waiting on the owner: run the private accepted-balance SQL, which includes `20261214_rental_vendor_checkpoints.sql`; no live database records have been changed by this code deployment.
   Next agent: verify vendorCheckpoints tests, linked-source mismatch/export guards, from/to carry-forward, selected-dozer blocking and rental statement printing. Keep private financial data out of the public repository.

@@ -1,3 +1,4 @@
+import {renderOsaroFinancialUpdate} from './osaroFinancialUpdate.js';
 import {store} from '../store.js';
 import {getCurrentUser} from '../session.js';
 import {hasFinanceAccess} from '../roleAccess.js';
@@ -24,6 +25,7 @@ export function renderRentalOwnerMessages(container,{unallocatedPayments=0}={}){
     copy.addEventListener('click',async()=>{try{if(!hasFinanceAccess(getCurrentUser()))throw new Error('Finance access required.');store.assertComplete();await navigator.clipboard.writeText(message);status.textContent=label+' message copied. Paste it into the owner’s WhatsApp chat.';}catch{preview.focus();preview.select();status.textContent='Select and copy the preview, then paste it into WhatsApp.';}});
     previews.append(el('div',{class:'rental-owner-preview'},[el('h3',{},label),preview,copy]));
    }
+   renderOsaroFinancialUpdate(previews,{vendor:vendor.value,date:date.value,onChange:()=>container._refreshRentalStatements?.()});
   }catch(error){previews.replaceChildren();status.textContent=error.message;}
  }
  [vendor,date].forEach(f=>f.addEventListener('change',refresh));[note,chineseNote].forEach(f=>f.addEventListener('input',refresh));container.append(panel);
