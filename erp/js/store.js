@@ -168,6 +168,10 @@ async function fetchCollection(key) {
     // back to raw rows when the safe projection is missing or fails.
     if (data !== null) return (data || []).map(row => mapRowFromDb(row, cfg));
   }
+  // The employee directory is read alongside the employee table, not after it,
+  // so signing in costs one round trip fewer.
+  const directoryRequest = key === 'employees' ? Promise.resolve(supabase.from('employee_directory').select('*')) : null;
+  directoryRequest?.catch(() => {});
   const selectCols = cfg.child ? `*, ${cfg.child.table}(*)` : '*';
   const orderColumn = cfg.orderBy || 'id';
   const data = await fetchAllPages(async (from, to) => {
@@ -178,7 +182,7 @@ async function fetchCollection(key) {
     return page || [];
   });
   if (key === 'employees') {
-    const { data: directory, error } = await supabase.from('employee_directory').select('*');
+    const { data: directory, error } = await directoryRequest;
     if (error && !['42P01', 'PGRST205'].includes(error.code)) throw new Error(`Could not load employee directory (${error.message}).`);
     const merged = new Map((directory || []).map((row) => [row.id, row]));
     data.forEach((row) => merged.set(row.id, row));

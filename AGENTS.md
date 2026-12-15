@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-15 (Claude): faster open. Added `vercel.json` (root): files under `/erp/js` and `/erp/css` requested with a `?release=` hash are cached for a year (`immutable`; the hash is the file's content, so it cannot go stale); `/erp/vendor` and `/erp/assets` are cached for a day. Vercel's default was to revalidate every file on every open. GitHub Pages ignores this file and keeps its own 10-minute cache. Also `fetchCollection` now reads `employee_directory` in parallel with `employees` (one fewer round trip at sign-in). Built on Codex's page-by-page loading; none of it was changed.
+  Waiting on the owner: nothing. Check after deploy that the Vercel project root is the repo root (the headers only apply if `/erp/js/...` is served from there).
+  Next agent: real post-login timings need `ERP_PW`; use `store.getHealth()` (read durations and record counts per collection) to find the slowest tables. Queue concurrency is 4 (`collectionLoader.js`); raising it is untested. `tools/scoped_loading_smoke.cjs` needs `smoke-tmp/repo-history` (not present here).
+
 - 2026-12-15 (Claude): Delete button on the Operator Allowance payment history (HR > Operator Allowance, Admin only). It asks for confirmation, deletes only that `expenses` row, and is disabled for a payment linked to a fund request or payroll payment (`allowancePaymentDelete.js`). `unusedId` in `store.js` no longer draws ids one at a time when the server counter lags behind the saved records: it jumps past the highest id held in the browser (every candidate is still checked against the table). The cause of the owner's intermittent "Record payment" failures is NOT confirmed; counter lag is the likely one.
   Waiting on the owner: nothing required. Optional SQL was given in chat (not a migration) to raise the `EXP` row in `id_counters` to the highest `EXP-n`.
   Next agent: if "Record payment" still fails, get the exact pop-up text from the owner. `tools/allowance_payment_delete_smoke.cjs` covers the button; 651 unit tests pass.
