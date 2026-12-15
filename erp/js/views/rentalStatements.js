@@ -32,7 +32,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
   el('h3',{class:'subsection-title'},'Dozer balances'),dozersTable,
  ]);container.append(panel);
  const filterState=()=>({from:from.value,to:to.value,vendor:vendor.value,dozers:[...selected]});
- const context=()=>({inventory:store.get('inventory'),operations:store.get('operations'),credits:store.get('dozerRentalCredits'),vendorCredits:store.get('dozerVendorCredits'),fundRequests:store.get('fundRequests'),fundRequestPayments:store.get('fundRequestPayments'),expenses:store.get('expenses'),vendorCheckpoints:store.get('rentalVendorCheckpoints'),checkpointPayments:store.get('rentalVendorCheckpointPayments'),vendorCreditsUnavailable:!!store.getHealth().dozerVendorCredits?.optionalUnavailable,transfers:store.get('dozerRentalTransfers'),rateHistory:store.get('dozerRateHistory'),unallocatedPayments});
+ const context=()=>({inventory:store.get('inventory'),operations:store.get('operations'),credits:store.get('dozerRentalCredits'),vendorCredits:store.get('dozerVendorCredits'),fundRequests:store.get('fundRequests'),fundRequestPayments:store.get('fundRequestPayments'),expenses:store.get('expenses'),vendorCharges:store.get('rentalVendorCharges'),vendorCheckpoints:store.get('rentalVendorCheckpoints'),checkpointPayments:store.get('rentalVendorCheckpointPayments'),vendorCreditsUnavailable:!!store.getHealth().dozerVendorCredits?.optionalUnavailable,transfers:store.get('dozerRentalTransfers'),rateHistory:store.get('dozerRateHistory'),unallocatedPayments});
  let current;
  function refreshChoices(){
   const shown=assets.filter(a=>!vendor.value||a.vendorKey===vendor.value);
@@ -57,7 +57,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
    const balanceAmount=(r,key)=>r.incomplete?'Review records':el('strong',{class:r[key]<0?'text-critical':r[key]>0?'text-good':''},(r[key]>0?'+':'')+formatCurrency(r[key]));
    renderTable(vendorsTable,{priorityColumns:['vendor','balance','balanceStatus'],compactColumns:['vendor','openingBalance','accrued','paid','vendorCredit','balance','balanceStatus'],columns:[
     {key:'vendor',label:'Vendor'},{key:'acceptedAsOf',label:'Accepted balance as of'},{key:'openingBalance',label:'Opening balance',render:r=>balanceAmount(r,'openingBalance')},
-    {key:'accrued',label:'Rental accrued',render:r=>amount(r,'accrued')},{key:'paid',label:'Payments allocated',render:r=>amount(r,'paid')},
+    {key:'accrued',label:'Rental accrued',render:r=>amount(r,'accrued')},{key:'otherCharges',label:'Other charges',render:r=>amount(r,'otherCharges')},{key:'paid',label:'Payments allocated',render:r=>amount(r,'paid')},
     {key:'vendorCredit',label:'Separate vendor credit',render:r=>amount(r,'vendorCredit')},
     {key:'balance',label:'Balance (− debit / + credit)',render:r=>balanceAmount(r,'balance')},{key:'balanceStatus',label:'Balance meaning',wrap:true},
    ],rows:current.vendors,emptyText:'No rented dozers match these filters.'});
@@ -84,5 +84,6 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
  });
  vendor.addEventListener('change',()=>{refreshChoices();refresh();});
  [from,to].forEach(field=>field.addEventListener('change',refresh));
+ container._refreshRentalStatements=refresh;
  refreshChoices();refresh();
 }
