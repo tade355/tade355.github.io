@@ -89,7 +89,10 @@ export function uniqueFinancialRecords(rows, collection, supersessions = []) {
     const receipt = receiptKey(row);
     const description = normaliseDescription((row.description || '').split(/\[CANCEL-|\| Receipt |Original request date/i)[0]);
     // A recurring cost on another service date is a separate claim. A receipt can match across import dates.
-    const identity = receipt ? 'receipt:' + receipt : sourceDate(row) && description ? 'claim:' + sourceDate(row) + ':' + description : 'id:' + row.id;
+    // A payment typed in by hand is a real payment of its own: the same operator can be
+    // paid the same amount twice in a day. Only imported or resent copies collapse.
+    const typedByHand = collection === 'expenses' && /operator allowance payment\s*[—-]\s*manual entry/i.test(row.description || '');
+    const identity = receipt ? 'receipt:' + receipt : typedByHand ? 'id:' + row.id : sourceDate(row) && description ? 'claim:' + sourceDate(row) + ':' + description : 'id:' + row.id;
     // Two people paid the same amount on the same day with the same wording (for
     // example two operators' allowance payments) are two payments, not a resend.
     // A receipt reference already identifies one transfer, so it ignores the payee.

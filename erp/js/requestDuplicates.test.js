@@ -78,12 +78,21 @@ test('same receipt expense copies collapse but split amounts and projects remain
 test('payments to different people on the same day with the same amount and wording are all kept', async () => {
  const { uniqueFinancialRecords } = await import('./requestDuplicates.js');
  const pay = (id, payee, extra = {}) => ({ id, date: '2026-12-15', category: 'Salary and Allowance', amount: 20000, payee, description: 'Operator allowance payment — manual entry', ...extra });
- const rows = [pay('EXP-1', 'Paul Joshua'), pay('EXP-2', 'Adebayo Tope')];
+ const rows = [pay('EXP-1', 'Paul Joshua', { description: 'Operator allowance payment — sheet.xlsx' }), pay('EXP-2', 'Adebayo Tope', { description: 'Operator allowance payment — sheet.xlsx' })];
  assert.deepEqual(uniqueFinancialRecords(rows, 'expenses').map(r => r.id).sort(), ['EXP-1', 'EXP-2']);
- // The same person, day, amount and wording is still a resend and collapses to the newest.
- const again = uniqueFinancialRecords([...rows, pay('EXP-3', ' paul joshua ')], 'expenses');
+ // The same person, day, amount and wording is still a resend of an imported row and collapses to the newest.
+ const again = uniqueFinancialRecords([...rows, pay('EXP-3', ' paul joshua ', { description: 'Operator allowance payment — sheet.xlsx' })], 'expenses');
  assert.equal(again.length, 2);assert.ok(again.some(r => r.id === 'EXP-3'));assert.ok(!again.some(r => r.id === 'EXP-1'));
  // Fund requests have no payee, so their rule is unchanged.
  const fr = (id) => ({ id, date: '2026-12-15', description: 'Oil purchase', items: [{ amount: 5000 }], payee: id });
  assert.equal(uniqueFinancialRecords([fr('FR-1'), fr('FR-2')], 'fundRequests').length, 1);
+});
+test('an operator paid the same amount twice on one day by hand keeps both payments', async () => {
+ const { uniqueFinancialRecords } = await import('./requestDuplicates.js');
+ const pay = (id, extra = {}) => ({ id, date: '2026-12-15', category: 'Salary and Allowance', amount: 20000, payee: 'Paul Joshua', description: 'Operator allowance payment — manual entry', ...extra });
+ assert.equal(uniqueFinancialRecords([pay('EXP-1'), pay('EXP-2')], 'expenses').length, 2);
+ // An imported copy of the same payment still collapses, and a typed one is not merged into it.
+ const imported = (id) => pay(id, { description: 'Operator allowance payment — sheet.xlsx' });
+ assert.equal(uniqueFinancialRecords([imported('EXP-3'), imported('EXP-4')], 'expenses').length, 1);
+ assert.equal(uniqueFinancialRecords([pay('EXP-1'), imported('EXP-3')], 'expenses').length, 2);
 });

@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-15 (Claude): an operator can be paid the same amount twice in one day. Expenses whose description is "Operator allowance payment — manual entry" (typed with Record payment) are never merged by `uniqueFinancialRecords`; imported and resent copies still are. The button now asks "Record another payment of the same amount?" instead of refusing. Same session, earlier: the expense duplicate key includes the payee (two operators paid the same amount on one day were collapsed into one on screen and in every total). Nothing was ever deleted by these rules; they only hid rows.
+  Waiting on the owner: nothing. Rows hidden by the old rule reappear on reload.
+  Next agent: the manual-entry wording is matched by a regex in `requestDuplicates.js`; if that description text changes in `operatorAllowanceReconciliation.js`, change both (`requestDuplicates.test.js` fails if they drift apart for the typed case only through the wording, so keep them together). `tools/allowance_tab_data_smoke.cjs` covers the confirm-then-keep-both flow.
+
 - 2026-12-15 (Claude): bug fixed: two expenses with the same date, amount, category and wording but DIFFERENT payees were treated as one resend, and the older one was hidden on screen (owner: "when I enter Joshua, Tope disappears"). `uniqueFinancialRecords` (`requestDuplicates.js`) now includes the payee in the key for expenses without a receipt reference; fund requests and receipt matches are unchanged. Nothing was deleted: the hide is display-only and no code writes `record_supersessions`. It also affected every total built from `store.get('expenses')` (allowance balances, Income and Expenditure, dashboards), so balances shown while two such payments existed were too low in spend / too high in balance owed.
   Waiting on the owner: nothing. Hidden payments reappear on reload.
   Next agent: the duplicate rule for expenses is still date + amount + category + wording + payee; two genuine identical payments to one person on one day collapse (the Record payment button warns first).

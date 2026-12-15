@@ -201,7 +201,7 @@ export function renderOperatorAllowanceTools(container, refresh) {
   save.addEventListener('click', async () => {
     const amount = Number(paymentAmount.value);
     if (!paymentOperator.value || !paymentDate.value || !Number.isFinite(amount) || amount <= 0) { window.alert('Choose an operator, date and positive amount.'); return; }
-    if (paymentExists(paymentOperator.value, paymentDate.value, amount)) { window.alert('A payment of this amount is already recorded for that operator and date.'); return; }
+    if (paymentExists(paymentOperator.value, paymentDate.value, amount) && !window.confirm(`A payment of ${formatCurrency(amount)} to this operator on ${formatDate(paymentDate.value)} is already recorded.\n\nRecord another payment of the same amount?`)) return;
     save.disabled = true;
     try { await addPayment(paymentOperator.value, paymentDate.value, amount, 'manual entry'); paymentAmount.value = ''; deletedNote.hidden = true; refresh(); renderPaymentHistory(); }
     catch (error) { window.alert(error.message || 'Could not record payment.'); }
