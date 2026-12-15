@@ -9,7 +9,7 @@ async function scenario({old=false,width=390,fail=false,signedOut=false}){
  if(!signedOut)await ctx.addInitScript(s=>localStorage.setItem('sb-ydjutniskysecomvgrwi-auth-token',JSON.stringify(s)),session);
  await ctx.route('**/fonts.googleapis.com/**',r=>r.abort());await ctx.route('**/fonts.gstatic.com/**',r=>r.abort());
  await ctx.route('**/*.supabase.co/**',async route=>{const req=route.request(),name=new URL(req.url()).pathname.split('/').pop();queries.push(name);let data=[];
-  if(name==='budgets'){await new Promise(r=>setTimeout(r,4000));budgetDone=true;if(fail)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'Synthetic slow table unavailable'})});}
+  if(name==='fund_requests'){await new Promise(r=>setTimeout(r,4000));budgetDone=true;if(fail)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'Synthetic slow table unavailable'})});}
   if(name==='user')data=session.user;
   if(name==='employees')data=[{id:'EMP-26',auth_user_id:session.user.id,name:'Synthetic COO',status:'Active',access_tier:'Admin',role:'Chief Operating Officer',is_owner:true}];
   if(name==='erp_field_reference_data')data=null;
@@ -20,7 +20,7 @@ async function scenario({old=false,width=390,fail=false,signedOut=false}){
  });
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));const started=Date.now();await page.goto(base+(old?'/before':'')+'/erp/index.html#/home',{waitUntil:'domcontentloaded'});
  async function go(path){if(width<700)await page.locator('#menuToggle').click();await page.locator('#sidebarNav a[href="#/'+path+'"]').click();}
- if(signedOut){await page.locator('#userGate input[name=username]').waitFor();assert.equal(queries.includes('budgets'),false);
+ if(signedOut){await page.locator('#userGate input[name=username]').waitFor();assert.equal(queries.includes('fund_requests'),false);
   await page.evaluate(async()=>{const {store}=await import('/erp/js/store.js'),original=store.loadAllCollections;try{let calls=0,release;store.loadAllCollections=()=>{calls++;return new Promise(r=>release=r);};const a=store.refreshAll(),b=store.refreshAll();if(a!==b||store.whenReady()!==a||calls!==1||!store.isLoading())throw Error('Readiness must share the active refresh');release();await a;if(store.isLoading())throw Error('Readiness did not settle');let failures=0;store.loadAllCollections=async()=>{failures++;throw Error('Synthetic offline');};await store.refreshAll().catch(()=>{});await store.refreshAll().catch(()=>{});if(failures!==2||store.isLoading())throw Error('Failed refresh must permit retry');}finally{store.loadAllCollections=original;}});
   await ctx.close();return;}
  await page.locator('#view .role-home').waitFor({timeout:15000});const homeMs=Date.now()-started;
@@ -28,7 +28,7 @@ async function scenario({old=false,width=390,fail=false,signedOut=false}){
  else{
   assert.equal(budgetDone,false,'verified home opens before the slow table');assert.match(await page.locator('.home-load-status').innerText(),/Loading/);assert.match(await page.locator('.home-overview').innerText(),/—/,'unloaded queue counts remain unknown');
   await go('fundRequests');await page.getByText('Loading records for this page…',{exact:true}).waitFor();assert.equal(await page.getByRole('heading',{name:'Fund Requests and Approvals',exact:true}).count(),0,'financial records cannot render before completeness checks');
-  if(fail){await go('home');await page.locator('#view .role-home').waitFor();await page.waitForFunction(async()=>!(await import('/erp/js/store.js')).store.isLoading());assert.equal(await page.locator('#view .role-home').count(),1,'stale pending navigation cannot replace home');await go('fundRequests');await page.locator('#view [role=alert]').waitFor();assert.match(await page.locator('#view [role=alert]').innerText(),/budgets/);}
+  if(fail){await go('home');await page.locator('#view .role-home').waitFor();await page.waitForFunction(async()=>!(await import('/erp/js/store.js')).store.isLoading());assert.equal(await page.locator('#view .role-home').count(),1,'stale pending navigation cannot replace home');await go('fundRequests');await page.locator('#view [role=alert]').waitFor();assert.match(await page.locator('#view [role=alert]').innerText(),/fundRequests/);}
   else{await page.getByRole('heading',{name:'Fund Requests and Approvals',exact:true}).waitFor({timeout:10000});await go('home');await page.locator('#view .role-home').waitFor();assert.doesNotMatch(await page.locator('.home-load-status').innerText(),/Loading your project/);}
   assert.equal(queries.filter(x=>x==='employees').length,1,'authenticated employee snapshot is not fetched twice');
  }

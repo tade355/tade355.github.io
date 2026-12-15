@@ -1,3 +1,4 @@
+import {loadDataView} from '../pageModules.js';
 import { renderLazyPanel } from '../lazyPanel.js';
 import { fleetItems } from '../fleetData.js';
 export { fleetItems } from '../fleetData.js';
@@ -275,7 +276,7 @@ export function renderFleet(container) {
     dozerEconomicsTabBtn.classList.toggle('active', tab === 'dozerEconomics');
     summarySlot.innerHTML = '';
     if (tab === 'roster') renderRosterTab();
-    else if (tab === 'maintenanceJobs' && jobsTabBtn) { actionSlot.replaceChildren();summarySlot.replaceChildren();renderLazyPanel(body, () => import('../maintenanceJobsUi.js').then(m => m.renderMaintenanceJobs)); }
+    else if (tab === 'maintenanceJobs' && jobsTabBtn) { actionSlot.replaceChildren();summarySlot.replaceChildren();renderLazyPanel(body, () => loadDataView('maintenanceJobsUi.js',()=>import('../maintenanceJobsUi.js').then(m => m.renderMaintenanceJobs))); }
     else if (tab === 'maintenance') renderMaintenanceTab();
     else if (tab === 'statusReport') renderStatusReportTab();
     else if (tab === 'rateHistory') renderRateHistoryTab();
@@ -286,19 +287,19 @@ export function renderFleet(container) {
   function renderStatusReportTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./machineStatusReport.js').then(m => m.renderMachineStatusReport));
+    renderLazyPanel(body, () => loadDataView('views/machineStatusReport.js',() => import('./machineStatusReport.js').then(m => m.renderMachineStatusReport)));
   }
 
   function renderInventoryTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./inventory.js').then(m => m.renderInventory));
+    renderLazyPanel(body, () => loadDataView('views/inventory.js',() => import('./inventory.js').then(m => m.renderInventory)));
   }
 
   function renderDozerEconomicsTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./dozerEconomics.js').then(m => m.renderDozerEconomics));
+    renderLazyPanel(body, () => loadDataView('views/dozerEconomics.js',() => import('./dozerEconomics.js').then(m => m.renderDozerEconomics)));
   }
 
   function renderRateHistoryTab() {

@@ -10,6 +10,7 @@ import { homeRole, buildRoleHome } from '../roleHome.js';
 import { machineProjectRows } from '../machineScope.js';
 import { canManageRecruitment } from '../recruitmentRules.js';
 import { fetchAllPages } from '../storeHelpers.js';
+import {dataForRoute} from '../dataRequirements.js';
 
 const allowed=href=>{const route=ROUTES.find(row=>row.path===href.replace(/^#\//,'').split('?')[0]);return route&&canAccessRoute(route)&&(!route.guard||route.guard());};
 const link=(label,href,primary=false)=>allowed(href)?el('a',{href,class:primary?'btn btn-primary':'btn btn-ghost'},label):null;
@@ -114,5 +115,5 @@ export function renderHome(container){
   }
   refresh.disabled=store.isLoading();
   render();
-  void store.whenReady().then(()=>{if(root.isConnected)return loadExtras();}).catch(()=>{if(root.isConnected){refresh.disabled=false;render();}});
+  void store.ensureCollections(dataForRoute('home')).then(()=>{if(root.isConnected)return loadExtras();}).catch(()=>{if(root.isConnected){refresh.disabled=false;render();}});
 }

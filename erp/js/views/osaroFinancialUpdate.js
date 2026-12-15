@@ -1,3 +1,4 @@
+import {dataForModule} from '../dataRequirements.js';
 import {store} from '../store.js';
 import {el} from '../utils.js';
 import {openCustomModal,closeModal} from '../ui.js';
@@ -13,8 +14,8 @@ export function renderOsaroFinancialUpdate(container,{vendor,date,onChange=()=>{
  const copy=el('button',{type:'button',class:'btn btn-primary'},'Copy financial update');
  const add=el('button',{type:'button',class:'btn btn-ghost'},'+ Record other charge');
  const panel=el('details',{class:'osaro-financial-update'},[el('summary',{},'Osaro financial update (₦)'),el('p',{class:'section-subtitle'},'Separate vendor account statement. The daily work and prepaid-day message above stays unchanged.'),status,preview,el('div',{class:'toolbar-actions'},[copy,add])]);
- function refresh(){try{store.assertComplete();preview.value=buildOsaroFinancialMessage(rentalFinanceContext(),{vendor,date});status.textContent='Opening, payments and charges use the vendor account. Payments and their rental allocations are counted once.';copy.disabled=false;}catch(e){preview.value='';status.textContent=e.message;copy.disabled=true;}add.disabled=!!store.getHealth().rentalVendorCharges?.optionalUnavailable;}
- copy.addEventListener('click',async()=>{try{if(!hasFinanceAccess(getCurrentUser()))throw new Error('Finance access required.');store.assertComplete();const message=buildOsaroFinancialMessage(rentalFinanceContext(),{vendor,date});preview.value=message;await navigator.clipboard.writeText(message);status.textContent='Financial update copied. Paste it into the owner’s WhatsApp chat.';}catch(e){preview.focus();preview.select();status.textContent=e.message||'Select and copy the preview.';}});
+ function refresh(){try{store.assertComplete(dataForModule('views/osaroFinancialUpdate.js'));preview.value=buildOsaroFinancialMessage(rentalFinanceContext(),{vendor,date});status.textContent='Opening, payments and charges use the vendor account. Payments and their rental allocations are counted once.';copy.disabled=false;}catch(e){preview.value='';status.textContent=e.message;copy.disabled=true;}add.disabled=!!store.getHealth().rentalVendorCharges?.optionalUnavailable;}
+ copy.addEventListener('click',async()=>{try{if(!hasFinanceAccess(getCurrentUser()))throw new Error('Finance access required.');store.assertComplete(dataForModule('views/osaroFinancialUpdate.js'));const message=buildOsaroFinancialMessage(rentalFinanceContext(),{vendor,date});preview.value=message;await navigator.clipboard.writeText(message);status.textContent='Financial update copied. Paste it into the owner’s WhatsApp chat.';}catch(e){preview.focus();preview.select();status.textContent=e.message||'Select and copy the preview.';}});
  add.addEventListener('click',()=>{
   const checkpoint=rentalFinanceContext().vendorCheckpoints.filter(c=>rentalVendorKey(c.vendor)===vendor&&c.asOf<=date).sort((a,b)=>b.asOf.localeCompare(a.asOf))[0];if(!checkpoint){status.textContent='Record the accepted opening first.';return;}
   openCustomModal({title:'Record vendor other charge',wide:false,build:body=>{

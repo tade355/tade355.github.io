@@ -5,6 +5,7 @@ import { canAccessRoute, getCurrentTier, defaultRouteForTier } from './session.j
 import { ICONS } from './icons.js';
 import { canImportData } from './access.js';
 import { store } from './store.js';
+import {dataForRoute} from './dataRequirements.js';
 import { enhanceViewNavigation } from './navigationState.js';
 
 // Each route's view module loads on demand (dynamic import), not upfront —
@@ -106,14 +107,19 @@ export function initRouter(viewContainer, onRouteChange) {
     const path = currentPath();
     try {
       if(path!=='home'){
-        if(store.isLoading())viewContainer.replaceChildren(el('p',{class:'table-empty',role:'status'},'Loading records for this page…'));
-        await store.whenReady();
+        const required=dataForRoute(path),progress=el('small');
+        viewContainer.replaceChildren(el('div',{class:'table-empty'},[el('p',{role:'status'},'Loading records for this page…'),progress]));
+        const update=()=>{const health=store.getHealth();progress.textContent=required.filter(key=>health[key]?.ok&&!health[key]?.loading).length+' of '+required.length+' data collections ready';};
+        update();const timer=setInterval(()=>{if(token!==renderToken)clearInterval(timer);else update();},250);
+        try{await store.ensureCollections(required);}finally{clearInterval(timer);}
         if(token!==renderToken)return;
-        store.assertComplete();
+        store.assertComplete(dataForRoute(path));
       }
     } catch (error) {
       if(token!==renderToken)return;
-      viewContainer.replaceChildren(el('p', { role: 'alert', class: 'backup-warning' }, error.message));
+      viewContainer.replaceChildren(el('div', { role: 'alert', class: 'backup-warning' }, [
+        el('p',{},error.message),el('button',{type:'button',class:'btn btn-primary',onClick:()=>render()},'Retry loading this page'),
+      ]));
       return;
     }
     if (window.location.hash.replace('#/', '').split('?')[0] !== path) {

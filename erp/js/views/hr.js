@@ -1,3 +1,4 @@
+import {loadDataView} from '../pageModules.js';
 import { renderLazyPanel } from '../lazyPanel.js';
 import { canManageRecruitment } from '../recruitmentRules.js';
 import { getCurrentUser } from '../session.js';
@@ -183,7 +184,7 @@ export function renderHR(container) {
     operatorAllowanceTabBtn.classList.toggle('active', tab === 'operatorAllowance');
     trainingProgramsTabBtn.classList.toggle('active', tab === 'trainingPrograms');
     personHistoryTabBtn.classList.toggle('active', tab === 'personHistory');
-    if (tab === 'recruitment') { actionSlot.replaceChildren(); body.replaceChildren(); renderLazyPanel(body, () => import('./recruitment.js').then(m => m.renderRecruitment)); }
+    if (tab === 'recruitment') { actionSlot.replaceChildren(); body.replaceChildren(); renderLazyPanel(body, () => loadDataView('views/recruitment.js',() => import('./recruitment.js').then(m => m.renderRecruitment))); }
     else if (tab === 'employees') renderEmployeesTab();
     else if (tab === 'memos') renderMemosTab();
     else if (tab === 'assets') renderAssetsTab();
@@ -196,19 +197,19 @@ export function renderHR(container) {
   function renderPayrollTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./payroll.js').then(m => m.renderPayroll));
+    renderLazyPanel(body, () => loadDataView('views/payroll.js',() => import('./payroll.js').then(m => m.renderPayroll)));
   }
 
   function renderPersonHistoryTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./personHistory.js').then(m => m.renderPersonHistory));
+    renderLazyPanel(body, () => loadDataView('views/personHistory.js',() => import('./personHistory.js').then(m => m.renderPersonHistory)));
   }
 
   function renderTrainingProgramsTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./trainingPrograms.js').then(m => m.renderTrainingPrograms));
+    renderLazyPanel(body, () => loadDataView('views/trainingPrograms.js',() => import('./trainingPrograms.js').then(m => m.renderTrainingPrograms)));
   }
 
   function renderOperatorAllowanceTab() {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { versionHtml } from '../../tools/version_modules.cjs';
+import {createHash} from 'node:crypto';
 
 const files = ['./js/store.js', './js/main.js', './js/views/fundRequests.js'];
 const fixture = '<html><head><title>ERP</title></head><body><script type="module" src="js/main.js?release=old"></script></body></html>';
@@ -23,10 +24,21 @@ test('release refuses missing or duplicate app entries instead of silently publi
   assert.throws(() => versionHtml(fixture + fixture, files, 'v1'), /exactly one/);
 });
 
-test('the shipped data loader and entry point use the current release address', async () => {
+test('shipped module addresses match file contents and the entry uses the same graph', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const release = html.match(/name="emagrims-release" content="([^"]+)"/)[1];
   const map = readMap(html);
-  for (const [file, url] of Object.entries(map)) assert.equal(url, `${file}?release=${release}`, file);
-  assert.ok(html.includes(`src="js/main.js?release=${release}"`));
+  for (const [file, url] of Object.entries(map)) {
+    const content=await readFile(new URL('../'+file.slice(2),import.meta.url));
+    assert.equal(url,`${file}?release=${createHash('sha256').update(content).digest('hex').slice(0,16)}`,file);
+  }
+  assert.ok(html.includes(`src="${map['./js/main.js'].slice(2)}"`));
+  assert.ok(release);
+});
+
+test('an unrelated release reuses unchanged module URLs',()=>{
+ const hashes={'./js/store.js':'same','./js/main.js':'entry','./js/views/fundRequests.js':'one'};
+ const first=readMap(versionHtml(fixture,files,'one',hashes));
+ const second=readMap(versionHtml(fixture,files,'two',{...hashes,'./js/views/fundRequests.js':'two'}));
+ assert.equal(first['./js/store.js'],second['./js/store.js']);assert.notEqual(first['./js/views/fundRequests.js'],second['./js/views/fundRequests.js']);
 });

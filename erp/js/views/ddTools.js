@@ -6,7 +6,8 @@
 //    Only Olumide's account sees this (see access.js).
 import { el, formatDate } from '../utils.js';
 import { todayISOString, addDays, mondayOf } from '../dateUtils.js';
-import { liveContext } from '../reportContext.js';
+import { liveContext,CONTENT_COLLECTIONS } from '../reportContext.js';
+import {dataForRoute} from '../dataRequirements.js';
 import { answerQuestion, EXAMPLE_QUESTIONS } from '../askErp.js';
 import { FACT_EXAMPLES } from '../askErpFacts.js';
 import { buildProfitReport, REPORT_SECTIONS } from '../profitReportData.js';
@@ -38,17 +39,19 @@ export function askCard(getProject) {
   const history = el('div', { class: 'dd-chat' });
   const submit = el('button', { type: 'button', class: 'btn btn-primary' }, 'Ask');
 
-  function ask(question) {
+  async function ask(question) {
     const q = (question || input.value).trim();
     if (!q) return;
     let answer;
     try {
+      submit.disabled=true;
+      await store.ensureCollections([...dataForRoute('askErp'),...CONTENT_COLLECTIONS]);
       const project = getProject();
-      answer = answerQuestion(q, liveContext(project), { today: todayISOString(), project });
+      answer = answerQuestion(q, liveContext(project,{includeContent:true}), { today: todayISOString(), project });
     } catch (e) {
       answer = { text: 'Sorry, I could not work that out from the data. Try rephrasing the question, or give a date and a dozer or person.' };
       console.error('Ask the ERP failed:', e);
-    }
+    } finally {submit.disabled=false;}
     history.insertBefore(answerBlock(q, answer), history.firstChild);
     input.value = '';
   }

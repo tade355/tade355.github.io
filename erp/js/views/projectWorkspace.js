@@ -1,3 +1,4 @@
+import {dataForModule} from '../dataRequirements.js';
 import { store } from '../store.js';
 import { el, formatDate } from '../utils.js';
 import { sectionHeader, renderTable, statusPill, openCustomModal } from '../ui.js';
@@ -75,7 +76,7 @@ export function renderProjectWorkspace(container,{statementOnly=false}={}) {
   }
   function refresh(){
     try{
-      store.assertComplete();
+      store.assertComplete(dataForModule('views/projectWorkspace.js'));
       const ledger=dailyDashboardFor(project.value,date.value).diesel.rows;
       model=buildProjectDayWorkspace(dataContext(),{project:project.value,date:date.value,ledgerRows:ledger});
       summary.replaceChildren();

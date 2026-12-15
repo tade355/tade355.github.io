@@ -1,3 +1,4 @@
+import {loadDataView} from '../pageModules.js';
 import { getCurrentUser } from '../session.js';
 import { hasFinanceAccess } from '../roleAccess.js';
 import { el } from '../utils.js';
@@ -43,10 +44,10 @@ export function renderResourceManagement(container) {
     if (tab === 'diesel') renderDieselManagement(body);
     else {
       const loaders = {
-        parts: () => import('./dozerParts.js').then(m => m.renderDozerParts),
-        rent: () => import('./dozerRentPayments.js').then(m => m.renderDozerRentPayments),
-        projectItems: () => import('./projectItems.js').then(m => m.renderProjectItems),
-        consumables: () => import('./consumables.js').then(m => m.renderConsumables),
+        parts: () => loadDataView('views/dozerParts.js',() => import('./dozerParts.js').then(m => m.renderDozerParts)),
+        rent: () => loadDataView('views/dozerRentPayments.js',() => import('./dozerRentPayments.js').then(m => m.renderDozerRentPayments)),
+        projectItems: () => loadDataView('views/projectItems.js',() => import('./projectItems.js').then(m => m.renderProjectItems)),
+        consumables: () => loadDataView('views/consumables.js',() => import('./consumables.js').then(m => m.renderConsumables)),
       };
       body.append(el('p', {role:'status'}, 'Loading…'));
       loaders[tab]().then(render => { if(version === tabVersion && body.isConnected) render(body); })

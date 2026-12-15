@@ -1,3 +1,4 @@
+import {loadDataView} from '../pageModules.js';
 import { renderLazyPanel } from '../lazyPanel.js';
 import { requireFinanceAccess } from './financeGuard.js';
 import { getCurrentTier } from '../session.js';
@@ -104,7 +105,7 @@ export function renderPurchasing(container) {
   function renderFuelCreditTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./fuelCredit.js').then(m => m.renderFuelCredit));
+    renderLazyPanel(body, () => loadDataView('views/fuelCredit.js',() => import('./fuelCredit.js').then(m => m.renderFuelCredit)));
   }
 
   function renderHistoryTab() {

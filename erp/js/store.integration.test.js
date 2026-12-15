@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import {ALL_DATA_COLLECTIONS} from './dataRequirements.js';
 
 test('store preserves failed collections, blocks incomplete exports and sends checked versions', async () => {
   const rows = {
@@ -10,6 +11,7 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
   const calls = []; const inserts = []; let failInsert=false;
   let referenceData = null; let referenceError = null; const rawReads = [];
   let failedTable = null; let stale = false; let stampFailure = false; let next = 0;
+  let delayExpenseRead=false,releaseExpenseRead=null;
   globalThis.localStorage = { setItem() {}, getItem() { return null; } };
   globalThis.__storeTestClient = {
     from(table) {
@@ -25,6 +27,7 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
           if(this.payload){inserts.push({table,payload:this.payload});if(failInsert)return Promise.resolve({data:null,error:{message:'Rejected'}}).then(resolve,reject);rows[table]=[...(rows[table]||[]),...this.payload];return Promise.resolve({data:this.payload,error:null}).then(resolve,reject);}
           let data = (rows[table] || []).filter((r) => !this.id || r.id === this.id);
           if (this.one) data = data[0] || null;
+          if(table==='expenses'&&!this.one&&delayExpenseRead){delayExpenseRead=false;return new Promise(done=>{releaseExpenseRead=()=>done({data,error});}).then(resolve,reject);}
           return Promise.resolve({ data, error }).then(resolve, reject);
         },
       };
@@ -42,8 +45,9 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
   };
   let source = await readFile(new URL('./store.js', import.meta.url), 'utf8');
   source = source.replace("import { supabase } from './supabaseClient.js';", 'const supabase = globalThis.__storeTestClient;');
-  for (const helper of ['storeHelpers.js', 'backupSafety.js', 'requestDuplicates.js', 'rentalAllocation.js', 'rentalStatement.js']) source = source.replace(`'./${helper}'`, JSON.stringify(new URL(helper, import.meta.url).href));
+  for (const helper of ['storeHelpers.js', 'backupSafety.js', 'requestDuplicates.js', 'rentalAllocation.js', 'rentalStatement.js', 'collectionLoader.js']) source = source.replace(`'./${helper}'`, JSON.stringify(new URL(helper, import.meta.url).href));
   const { store, COLLECTIONS } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+  assert.deepEqual([...COLLECTIONS].sort(),ALL_DATA_COLLECTIONS,'generated backup contract must include every actual collection');
   await store.init();
   assert.equal(store.getHealth().moduleStatuses.ok, true, 'readiness rows load using module_key, not a nonexistent id');
   assert.equal(store.get('moduleStatuses')[0].moduleKey, 'operations');
@@ -97,6 +101,15 @@ test('store preserves failed collections, blocks incomplete exports and sends ch
   assert.equal(inserts.at(-1).payload.length,2,'both allocations use one INSERT');
   assert.equal(store.get('dozerRentalCredits').length,2);
   await assert.rejects(()=>store.addRentalCreditBatch(breakdown),/exceeds/);
+  // A background read captured before a successful save must not overwrite it.
+  delayExpenseRead=true;const pendingRead=store.refreshCollection('expenses');
+  while(!releaseExpenseRead)await new Promise(r=>setTimeout(r,1));
+  await store.update('expenses','EXP-1',{amount:321});releaseExpenseRead();await pendingRead;
+  assert.equal(store.get('expenses').find(r=>r.id==='EXP-1').amount,321,'refresh must retain the newer server-confirmed save');
+  // Derived financial rows are reused only while their source snapshot agrees.
+  rows.fund_requests=[{id:'FR-900',date:'2026-12-10',description:'Test recurring cost',status:'Paid',items:[{amount:100}]},{id:'FR-901',date:'2026-12-10',description:'Test recurring cost',status:'Pending',items:[{amount:100}]}];
+  await store.refreshCollection('fundRequests');assert.equal(store.get('fundRequests').length,1);assert.equal(store.get('fundRequests')[0].status,'Paid');
+  rows.fund_requests=[{...rows.fund_requests[1]}];await store.refreshCollection('fundRequests');assert.equal(store.get('fundRequests')[0].status,'Pending');
   delete globalThis.__storeTestClient;
 });
 

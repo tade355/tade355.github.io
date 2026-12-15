@@ -1,3 +1,4 @@
+import {dataForModule} from '../dataRequirements.js';
 import {store} from '../store.js';
 import {el,formatDate} from '../utils.js';
 import {sectionHeader,renderTable} from '../ui.js';
@@ -11,7 +12,7 @@ import {isCorrectionOperationType} from '../constants.js';
 export function renderOperatorReview(container){
   container.replaceChildren();
   if(!hasFinanceAccess(getCurrentUser())){container.append(el('p',{role:'alert'},'Accounts review access is required.'));return;}
-  store.assertComplete();
+  store.assertComplete(dataForModule('views/operatorReview.js'));
   const root=el('div',{class:'operator-review'}),body=el('div'),tabs=el('div',{class:'tab-bar'});container.append(root);
   root.append(sectionHeader('Operator allowance cross-check','Review saved work, earnings, payments and outstanding balances. This page does not change records.',canRequestOperatorAllowance(getCurrentUser())?el('a',{class:'btn btn-primary',href:'#/operatorAllowances'},'Request checked allowance'):null),tabs,body);
   const buttons=new Map();

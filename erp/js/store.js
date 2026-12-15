@@ -3,7 +3,8 @@ import {rentalAllocationPlan} from './rentalAllocation.js';
 import { uniqueFinancialRecords } from './requestDuplicates.js';
 import { supabase } from './supabaseClient.js';
 import { fetchAllPages, isStale } from './storeHelpers.js';
-import { applyRefreshResults, validateSnapshot } from './backupSafety.js';
+import { validateSnapshot } from './backupSafety.js';
+import {createCollectionLoader} from './collectionLoader.js';
 
 function emitRecordAction(action, collection) {
  if(typeof window!=='undefined') window.dispatchEvent(new CustomEvent('erp-record-action',{detail:{action,collection}}));
@@ -228,7 +229,28 @@ async function serverStamp(key, id) {
 }
 
 let state = COLLECTIONS.reduce((acc, key) => ({ ...acc, [key]: [] }), {});
-let health = {};
+let health = Object.fromEntries(COLLECTIONS.map(key=>[key,{ok:false,loading:false,error:null}]));
+const derivedCollections=new Map();
+const collectionRevision=new Map();
+const collectionStarted=new Map();
+const changed=key=>collectionRevision.set(key,(collectionRevision.get(key)||0)+1);
+let healthTimer=null;
+function notifyHealth(){
+ if(typeof window==='undefined'||healthTimer!==null)return;
+ healthTimer=setTimeout(()=>{healthTimer=null;window.dispatchEvent(new CustomEvent('erp-data-health'));},32);
+}
+const collectionLoader=createCollectionLoader({async load(key){
+ collectionStarted.set(key,Date.now());
+ for(let attempt=0;attempt<3;attempt++){
+  const revision=collectionRevision.get(key)||0,data=await fetchCollection(key);
+  if(revision===(collectionRevision.get(key)||0))return data;
+ }
+ throw new Error('Records changed while loading '+key+'. Refresh to get a consistent result.');
+},commit(key,data,error){
+ if(!error)state[key]=data;
+ health[key]={ok:!error,loading:false,checkedAt:new Date().toISOString(),durationMs:Date.now()-(collectionStarted.get(key)||Date.now()),recordCount:error?null:data.length,error:error?error.message:null};
+ notifyHealth();
+}});
 
 async function readAfterSave(key, id, fallback) {
   const cfg = CONFIG[key];
@@ -288,8 +310,23 @@ export const store = {
     await store.refreshAll();
   },
 
-  isLoading() { return fullRefreshPromise !== null; },
+  isLoading() { return fullRefreshPromise !== null || collectionLoader.pending>0; },
   whenReady() { return fullRefreshPromise || Promise.resolve(); },
+
+  async ensureCollections(keys=COLLECTIONS){
+    const required=[...new Set(keys)];
+    for(const key of required)if(!CONFIG[key])throw new Error('Unknown data requirement: '+key);
+    await Promise.all(required.map(key=>{
+      if(!collectionLoader.has(key)&&health[key]?.ok)return Promise.resolve();
+      health[key]={...health[key],loading:true};
+      return collectionLoader.request(key,0);
+    }));
+    store.assertComplete(required);
+  },
+
+  refreshLoaded(){
+    return Promise.allSettled(COLLECTIONS.filter(key=>health[key]?.checkedAt).map(key=>store.refreshCollection(key)));
+  },
 
   refreshAll({ skip = [] } = {}) {
     if (fullRefreshPromise) return fullRefreshPromise;
@@ -305,14 +342,13 @@ export const store = {
       try {
         // Only the just-authenticated employee snapshot can be reused at boot.
         // Financial and operational collections always receive a fresh read.
-        return { key, data: key==='employees'&&skip.includes(key)&&health[key]?.ok ? state[key] : await fetchCollection(key), error: null };
+        return { key, data: key==='employees'&&skip.includes(key)&&health[key]?.ok ? state[key] : await collectionLoader.request(key,2), error: null };
       } catch (err) {
         return { key, data: [], error: err };
       }
     }));
-    const refreshed = applyRefreshResults(state, results);
-    state = refreshed.state;
-    health = refreshed.health;
+    // Each complete collection has already committed independently. Do not
+    // overwrite a newer page refresh with a whole-store snapshot here.
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('erp-data-health'));
     const failures = results.filter((r) => r.error);
     // A handful of failures usually means a table from a recent migration
@@ -332,28 +368,29 @@ export const store = {
   },
 
   async refreshCollection(key) {
-    try {
-      state[key] = await fetchCollection(key);
-      health[key] = { ok: true, checkedAt: new Date().toISOString(), error: null };
-    } catch (error) {
-      health[key] = { ok: false, checkedAt: new Date().toISOString(), error: error.message };
-      throw error;
-    }
+    if(!CONFIG[key])throw new Error('Unknown collection: '+key);
+    // A post-save refresh must not join a read that began before the save.
+    changed(key);
+    health[key]={...health[key],loading:true};
+    return collectionLoader.request(key,0);
   },
   getHealth() {
     const snapshot = { ...health };
     unavailableOptionalCollections.forEach((key) => { snapshot[key] = { ...(snapshot[key] || { ok: true }), optionalUnavailable: true }; });
     return snapshot;
   },
-  assertComplete() {
-    const failed = COLLECTIONS.filter((key) => !health[key]?.ok);
+  assertComplete(keys=COLLECTIONS) {
+    const failed = keys.filter((key) => !health[key]?.ok);
     if (failed.length) throw new Error(`Data is incomplete: ${failed.join(', ')}. Refresh successfully before reporting, exporting or restoring.`);
   },
 
   get(collection) {
     const rows = state[collection] || [];
-    if (collection === 'dieselSiteDistributions') return rows.filter(row => !row.dieselSuperseded);
-    return ['fundRequests', 'expenses'].includes(collection) ? uniqueFinancialRecords(rows, collection, state.recordSupersessions || []) : rows;
+    if(!['fundRequests','expenses','dieselSiteDistributions'].includes(collection))return rows;
+    const supersessions=state.recordSupersessions,previous=derivedCollections.get(collection);
+    if(previous?.rows===rows&&previous.length===rows.length&&previous.supersessions===supersessions)return previous.result;
+    const result=collection==='dieselSiteDistributions'?rows.filter(row=>!row.dieselSuperseded):uniqueFinancialRecords(rows,collection,supersessions||[]);
+    derivedCollections.set(collection,{rows,length:rows.length,supersessions,result});return result;
   },
   find(collection, id) {
     return (state[collection] || []).find((r) => r.id === id) || null;
@@ -373,6 +410,7 @@ export const store = {
     const id = record.id || (await unusedId(collection));
     await upsertRow(collection, id, record, { create: true });
     const saved = await readAfterSave(collection, id, { ...record, id });
+    changed(collection);
     state[collection] = [...(state[collection] || []).filter((r) => r.id !== id), saved];
     emitRecordAction('created', collection);
     await store.refreshDieselBalances(collection);
@@ -391,7 +429,7 @@ export const store = {
     const {data,error}=await supabase.from(CONFIG.dozerRentalCredits.table).insert(payload).select('*');
     if(error)throw new Error('Could not confirm the allocation ('+error.message+'). Refresh and review the payment before trying again.');
     const saved=data.map(rowFromDb);
-    state.dozerRentalCredits=[...state.dozerRentalCredits,...saved];
+    changed('dozerRentalCredits');state.dozerRentalCredits=[...state.dozerRentalCredits,...saved];
     emitRecordAction('created','dozerRentalCredits');
     return saved;
   },
@@ -403,7 +441,7 @@ export const store = {
     const { data, error } = await supabase.from(CONFIG.dieselSiteDistributions.table).insert(payload).select('*');
     if (error) throw new Error(`No distributions were saved (${error.message}).`);
     const saved = data.map(rowFromDb);
-    state.dieselSiteDistributions = [...state.dieselSiteDistributions, ...saved];
+    changed('dieselSiteDistributions');state.dieselSiteDistributions = [...state.dieselSiteDistributions, ...saved];
     emitRecordAction('created', 'dieselSiteDistributions');
     await store.refreshDieselBalances('dieselSiteDistributions');
     return saved;
@@ -426,6 +464,7 @@ export const store = {
     const merged = { ...existing, ...patch, id };
     await upsertRow(collection, id, merged, { expectedUpdatedAt: existing.updatedAt || null });
     const saved = await readAfterSave(collection, id, merged);
+    changed(collection);
     state[collection] = (state[collection] || []).map((r) => (r.id === id ? saved : r));
     emitRecordAction('updated', collection);
     await store.refreshDieselBalances(collection);
@@ -435,6 +474,7 @@ export const store = {
     const cfg = CONFIG[collection];
     const { error } = await supabase.from(cfg.table).delete().eq('id', id);
     if (error) throw new Error(`Could not delete this record (${error.message}).`);
+    changed(collection);
     state[collection] = (state[collection] || []).filter((r) => r.id !== id);
     emitRecordAction('deleted', collection);
     await store.refreshDieselBalances(collection);

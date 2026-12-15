@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-15 (Codex): replaced the whole-store navigation barrier with generated page/tab data contracts, four-slot shared loading, complete per-collection commits, safe post-save revisions and bounded read/auth timeouts. Stable per-file addresses/core preloads and deferred ancillary code reduce cold loads. Existing vendor/checkpoint/Osaro features are preserved.
+  Waiting on the owner: nothing; no SQL, financial records or schema changed. Refresh once after deployment. See erp/PERFORMANCE_LOADING.md; run node tools/version_modules.cjs <release> to regenerate both dependency contracts and content hashes before publishing.
+  Next agent: 646 unit tests, 28 routes at phone/desktop widths, scoped 2001-row/failure/retry/backup, startup, paging/export/print and lazy-tab checks pass. Preserve complete required histories, strict global backup checks, source-version cache invalidation and no automatic retry/abort of financial writes. Direct-view fixture tests stub readiness; full-boot tests use the actual loader.
+
 - 2026-12-15 (Codex): separate Osaro financial WhatsApp update alongside the unchanged daily English/Chinese messages. Uses accepted openings, existing receipt links, per-dozer rental accrual and referenced other vendor charges from the same Rental Statements builder. Other-charge entries are liabilities, not new cash payments. Reference/fingerprint uniqueness and linked-source checks prevent common duplicate posting.
   Waiting on the owner: run `20261214_rental_vendor_charges.sql` once to enable other-charge records. No live records or private amounts were inserted. The owner supplied confirmation that the earlier accepted opening/receipt SQL succeeded.
   Next agent: run osaroFinancialMessage tests, vendorCharges tests and the Osaro finance/owner message smoke tests. Keep the day-based message and WeeWood English/Chinese formats unchanged; do not auto-import internal remarks or treat cash as another charge.
@@ -135,18 +139,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-13 (Codex): allowance statement live-work cutoff starts at its approved opening checkpoint. Previously, with no later saved run, pre-checkpoint operations could be replayed into the brought-forward balance. Later earnings, payments and saved-run coverage remain intact.
   Waiting on the owner: fresh SQL output to verify the requested private settlement in the live database; no data or schema changes deployed.
   Next agent: run tools/allowance_settlement_cutoff_smoke.cjs and allowance_records_layout_smoke.cjs. Synthetic cutoff/live/saved-run checks and all 594 unit tests pass. Keep settlement data private; do not claim live verification from synthetic tests.
-
-- 2026-12-13 (Codex): extended 50-row presentation paging to every shared register; all-row export, full-data sorting and full print rows/details retained. HR, Fleet, Projects and Purchasing secondary tabs now load on demand through isolated hosts; search/status reporting uses the small fleet selector. Calculations, saves and permissions unchanged.
-  Waiting on the owner: nothing; no SQL or record changes.
-  Next agent: run tools/all_pages_performance_smoke.cjs, page_switch_performance_smoke.cjs, HR/payroll and allowance layout smokes. 594 unit tests and 12 routes at desktop/phone pass. Preserve all-row summaries/exports/printing, stale-tab isolation and fresh rendering on each tab visit.
-
-- 2026-12-13 (Codex): paged Daily Operations, diesel and request registers (50 initial rows; full-data sorting, totals and CSV); parallel fresh signature/reminder reads, local request filtering, lazy secondary resource/diesel tabs and a small shared fleet selector. No calculation or record changes.
-  Waiting on the owner: nothing; no SQL required.
-  Next agent: run tools/page_switch_performance_smoke.cjs plus request_register, approval_cards, operational_views and diesel_register_visual smokes; 594 unit tests pass. Recheck totals/export completeness, fresh decisions and rapid-tab races before changing pagination or loaders.
-
-- 2026-12-13 (Codex): verified employees first, opened Home before full background data refresh, and preloaded Home code when no hash is supplied. Non-home routes await readiness and still assert complete data; pending counts stay unknown. Only the fresh employee snapshot is reused.
-  Waiting on the owner: nothing; no SQL or record changes.
-  Next agent: run tools/startup_readiness_smoke.cjs and tools/role_home_layout_smoke.cjs; controlled 4-second slow-table test reduced Home readiness from about 4.8 seconds to 0.5–0.6 seconds, with failure and stale-navigation checks.
 
 ## Migrations
 

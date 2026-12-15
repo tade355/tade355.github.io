@@ -1,3 +1,4 @@
+import {dataForModule} from '../dataRequirements.js';
 import {renderOsaroFinancialUpdate} from './osaroFinancialUpdate.js';
 import {store} from '../store.js';
 import {getCurrentUser} from '../session.js';
@@ -17,12 +18,12 @@ export function renderRentalOwnerMessages(container,{unallocatedPayments=0}={}){
  const field=(label,input)=>el('label',{class:'filter-field'},[el('span',{},label),input]);
  const panel=el('details',{class:'rental-statements-panel rental-owner-messages'},[el('summary',{},'WhatsApp daily owner update'),el('p',{class:'section-subtitle'},'Choose a vendor and date. Preview and copy the daily hours and rental balance. WeeWood has separate English and Chinese messages.'),el('div',{class:'filter-bar'},[field('Vendor',vendor),field('Report date',date),field('English note (optional)',note),chineseField]),status,previews]);
  function refresh(){chineseField.style.display=vendor.value.includes('weewood')?'':'none';previews.replaceChildren();status.textContent='';if(!vendor.value)return;
-  try{store.assertComplete();if(unallocatedPayments>0)status.textContent='Some recorded rental payments remain unallocated. Review their allocations before sharing day balances.';const ctx={inventory:store.get('inventory'),operations:store.get('operations'),credits:store.get('dozerRentalCredits'),transfers:store.get('dozerRentalTransfers')};
+  try{store.assertComplete(dataForModule('views/rentalOwnerMessages.js'));if(unallocatedPayments>0)status.textContent='Some recorded rental payments remain unallocated. Review their allocations before sharing day balances.';const ctx={inventory:store.get('inventory'),operations:store.get('operations'),credits:store.get('dozerRentalCredits'),transfers:store.get('dozerRentalTransfers')};
    for(const language of vendor.value.includes('weewood')?['en','zh']:['en']){
     const message=buildRentalOwnerMessage(ctx,{vendor:vendor.value,date:date.value,language,note:language==='zh'?chineseNote.value:note.value}),label=language==='en'?'English':'Chinese';
     const preview=el('textarea',{rows:16,readOnly:true,'aria-label':label+' owner message'});preview.value=message;
     const copy=el('button',{type:'button',class:'btn btn-primary'},'Copy '+label);
-    copy.addEventListener('click',async()=>{try{if(!hasFinanceAccess(getCurrentUser()))throw new Error('Finance access required.');store.assertComplete();await navigator.clipboard.writeText(message);status.textContent=label+' message copied. Paste it into the owner’s WhatsApp chat.';}catch{preview.focus();preview.select();status.textContent='Select and copy the preview, then paste it into WhatsApp.';}});
+    copy.addEventListener('click',async()=>{try{if(!hasFinanceAccess(getCurrentUser()))throw new Error('Finance access required.');store.assertComplete(dataForModule('views/rentalOwnerMessages.js'));await navigator.clipboard.writeText(message);status.textContent=label+' message copied. Paste it into the owner’s WhatsApp chat.';}catch{preview.focus();preview.select();status.textContent='Select and copy the preview, then paste it into WhatsApp.';}});
     previews.append(el('div',{class:'rental-owner-preview'},[el('h3',{},label),preview,copy]));
    }
    renderOsaroFinancialUpdate(previews,{vendor:vendor.value,date:date.value,onChange:()=>container._refreshRentalStatements?.()});

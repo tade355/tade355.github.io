@@ -1,4 +1,3 @@
-import { startUsageMonitor } from './usageMonitor.js';
 import { ROUTES, initRouter } from './router.js';
 import { initModalRoot, initToastRoot, openModal } from './ui.js';
 import { store } from './store.js';
@@ -10,10 +9,7 @@ import { restoreSession, logout, changePassword } from './auth.js';
 import { initThemeSwitch } from './theme.js';
 import { setNavigationUser } from './navigationState.js';
 
-import { initMessages } from './messages.js';
-import { initNotificationCenter } from './notificationCenter.js';
-import { initPushOptIn, disablePushForCurrentDevice } from './pushNotifications.js';
-import { startFieldSync, pendingFieldSyncCount } from './fieldSync.js';
+import {dataForRoute,dataForModule} from './dataRequirements.js';
 
 const sidebarNav = document.getElementById('sidebarNav');
 const viewContainer = document.getElementById('view');
@@ -91,7 +87,7 @@ function renderUserBadge() {
         type: 'button',
         class: 'user-badge-switch',
         onClick: async () => {
-          await disablePushForCurrentDevice();
+          await (await import('./pushNotifications.js')).disablePushForCurrentDevice();
           await logout();
           window.location.reload();
         },
@@ -106,7 +102,7 @@ function initApp() {
   const healthBanner = el('div', { role: 'alert', class: 'backup-warning' });
   viewContainer.before(healthBanner);
   function showHealth() {
-    const failed = Object.entries(store.getHealth()).filter(([, value]) => !value.ok).map(([key]) => key);
+    const failed = Object.entries(store.getHealth()).filter(([, value]) => !value.ok&&value.error).map(([key]) => key);
     healthBanner.hidden = failed.length === 0;
     healthBanner.textContent = failed.length
       ? `Some data could not be loaded (${failed.join(', ')}). Refresh Data before using reports or backups.`
@@ -119,19 +115,19 @@ function initApp() {
   window.addEventListener('erp-data-health', showHealth);
   showHealth();
   renderUserBadge();
-  startUsageMonitor(getCurrentUser());
-  initNotificationCenter(document.getElementById('notificationBell'));
-  initMessages(document.getElementById('notificationBell'));
-  initPushOptIn();
-  startFieldSync(store, ({ pending }) => {
-    const bell = document.getElementById('notificationBell');
-    if (bell) bell.title = pending ? `${pending} field submission(s) waiting to sync` : 'Notifications';
-  });
+  // Let the authenticated page paint before fetching ancillary feature code.
+  setTimeout(()=>{void Promise.allSettled([
+    import('./usageMonitor.js').then(m=>m.startUsageMonitor(getCurrentUser())),
+    import('./notificationCenter.js').then(m=>m.initNotificationCenter(document.getElementById('notificationBell'))),
+    import('./messages.js').then(m=>m.initMessages(document.getElementById('notificationBell'))),
+    import('./pushNotifications.js').then(m=>m.initPushOptIn()),
+    import('./fieldSync.js').then(m=>m.startFieldSync(store,({pending})=>{const bell=document.getElementById('notificationBell');if(bell)bell.title=pending?`${pending} field submission(s) waiting to sync`:'Notifications';})),
+  ]);},250);
   let openingSearch = false;
   const openSearch = async () => {
     if (openingSearch) return;
     openingSearch = true; globalSearchBtn.setAttribute('aria-busy','true');
-    try { (await import('./globalSearch.js')).openGlobalSearch(); }
+    try {const [search]=await Promise.all([import('./globalSearch.js'),store.ensureCollections(dataForModule('globalSearch.js'))]);search.openGlobalSearch();}
     catch { window.alert('Search could not load. Check your connection and try again.'); }
     finally { openingSearch = false; globalSearchBtn.removeAttribute('aria-busy'); }
   };
@@ -193,7 +189,7 @@ function initApp() {
     if (!force && Date.now()-lastBackgroundRefresh < 60000) return;
     lastBackgroundRefresh = Date.now();
     try {
-      await store.refreshAll();
+      await store.refreshLoaded();
     } catch (err) {
       console.warn('Background refresh failed.', err);
     }
@@ -248,7 +244,8 @@ async function boot() {
     }
     // Open the verified user's workspace without waiting on unrelated tables.
     // Non-home routes still await this complete, authenticated refresh.
-    void store.refreshAll({ skip: ['employees'] }).catch(error=>console.error('Some ERP records could not be loaded.',error.message));
+    const initialRoute=ROUTES.find(r=>r.path===requestedPath&&canAccessRoute(r)&&(!r.guard||r.guard()));
+    void store.ensureCollections(dataForRoute(initialRoute?.path||'home')).catch(error=>console.error('Some page records could not be loaded.',error.message));
     initApp();
   } catch (err) {
     loadingMessage.textContent = 'Could not connect. Check your connection and try again.';

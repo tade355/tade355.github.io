@@ -1,3 +1,4 @@
+import {loadDataView} from '../pageModules.js';
 import { renderLazyPanel } from '../lazyPanel.js';
 import { selectableProjects } from '../selectionOptions.js';
 import { store } from '../store.js';
@@ -87,25 +88,25 @@ export function renderProjects(container) {
   function renderMapTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./operationsMap.js').then(m => m.renderOperationsMap));
+    renderLazyPanel(body, () => loadDataView('views/operationsMap.js',() => import('./operationsMap.js').then(m => m.renderOperationsMap)));
   }
 
   function renderGalleryTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./operationsGallery.js').then(m => m.renderOperationsGallery));
+    renderLazyPanel(body, () => loadDataView('views/operationsGallery.js',() => import('./operationsGallery.js').then(m => m.renderOperationsGallery)));
   }
 
   function renderWeeklyReportTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./weeklyReport.js').then(m => m.renderWeeklyReport));
+    renderLazyPanel(body, () => loadDataView('views/weeklyReport.js',() => import('./weeklyReport.js').then(m => m.renderWeeklyReport)));
   }
 
   function renderReconciliationTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => import('./revenueReconciliationView.js').then(m => m.renderRevenueReconciliation));
+    renderLazyPanel(body, () => loadDataView('views/revenueReconciliationView.js',() => import('./revenueReconciliationView.js').then(m => m.renderRevenueReconciliation)));
   }
 
   function renderRateHistoryTab() {

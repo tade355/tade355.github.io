@@ -1,3 +1,4 @@
+import {loadDataView} from '../pageModules.js';
 import { dieselRateAsOf } from '../rateHistory.js';
 import { selectableProjects, selectableEmployees, selectableMachines, machineProjectAsOf } from '../selectionOptions.js';
 import { stationAdvanceBalances, siteFuelIssues, siteFuelComparisons, siteFuelRecoveries, isTankLoss, maintenanceFuelDetails } from '../fuelLedger.js';
@@ -852,11 +853,11 @@ export function renderDieselManagement(container) {
     vouchersTabBtn.classList.toggle('active', tab === 'vouchers');
     plannerTabBtn.classList.toggle('active', tab === 'planner');
     const loaders = {
-      statement: () => import('./projectWorkspace.js').then(m => m.renderProjectDieselStatement),
-      workflow: () => import('./fuelWorkflow.js').then(m => m.renderFuelWorkflow),
-      tracking: () => import('./dieselTracking.js').then(m => m.renderDieselTracking),
-      planner: () => import('./agoPlanner.js').then(m => m.renderAgoPlanner),
-      vouchers: () => import('./fuelingVouchers.js').then(m => m.renderFuelingVouchers),
+      statement: () => loadDataView('views/projectWorkspace.js',() => import('./projectWorkspace.js').then(m => m.renderProjectDieselStatement)),
+      workflow: () => loadDataView('views/fuelWorkflow.js',() => import('./fuelWorkflow.js').then(m => m.renderFuelWorkflow)),
+      tracking: () => loadDataView('views/dieselTracking.js',() => import('./dieselTracking.js').then(m => m.renderDieselTracking)),
+      planner: () => loadDataView('views/agoPlanner.js',() => import('./agoPlanner.js').then(m => m.renderAgoPlanner)),
+      vouchers: () => loadDataView('views/fuelingVouchers.js',() => import('./fuelingVouchers.js').then(m => m.renderFuelingVouchers)),
     };
     if(loaders[tab]) {
       body.replaceChildren(el('p', {role:'status'}, 'Loading…'));

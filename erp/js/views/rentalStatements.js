@@ -1,3 +1,4 @@
+import {dataForModule} from '../dataRequirements.js';
 import {store} from '../store.js';
 import {getCurrentUser} from '../session.js';
 import {hasFinanceAccess} from '../roleAccess.js';
@@ -46,7 +47,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
  function refresh(){
   container._rentalStatementFilters=filterState();selection.textContent=selected.size?' — '+selected.size+' selected':' — All';
   try{
-   store.assertComplete();current=buildRentalStatement(context(),filterState());
+   store.assertComplete(dataForModule('views/rentalStatements.js'));current=buildRentalStatement(context(),filterState());
    pdf.disabled=!current.vendors.length||!!current.issues.length;
    status.textContent=current.issues.length?current.issues.join(' '):current.unallocatedPayments>0
     ?'Some rental payments remain unallocated. Allocate them before confirming the tracked balances.'
@@ -72,7 +73,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
  }
  const exportModel=()=>{
   if(!hasFinanceAccess(getCurrentUser()))throw new Error('Finance access is required.');
-  store.assertComplete();const model=buildRentalStatement(context(),filterState());
+  store.assertComplete(dataForModule('views/rentalStatements.js'));const model=buildRentalStatement(context(),filterState());
   if(!model.vendors.length)throw new Error('Choose a vendor or rented dozer.');
   if(model.issues.length)throw new Error(model.issues.join(' '));
   return model;

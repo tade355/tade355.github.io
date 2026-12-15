@@ -39,7 +39,8 @@ export function dailyDashboardForCurrentUser(project, date, since = DASHBOARD_BA
   return buildDailyDashboard({ ...ctx, project: scopedProject, operations: scoped, employees: ctx.employees.filter((e) => e.id === getCurrentUserId() || (assignedProject && e.assignedProject === assignedProject)), fundRequests: [], fuelWorkflows: [], expenses: [], fuelCreditCollections: [], fuelCreditPayments: [], dieselReceipts: [], dieselStockCounts: [], invoices: [], purchaseOrders: [], loans: [], invoicePayments: [], scopedView: true, date, since: since <= date ? since : date });
 }
 
-export function liveContext(project) {
+export const CONTENT_COLLECTIONS=['noticeBoardPosts','trainingPrograms'];
+export function liveContext(project,{includeContent=false}={}) {
   return {
     project,
     today: todayISOString(),
@@ -66,8 +67,7 @@ export function liveContext(project) {
     invoicePayments: store.get('invoicePayments'),
     fundRequestPayments: store.get('fundRequestPayments'),
     fuelingVouchers: store.get('fuelingVouchers'),
-    noticeBoardPosts: store.get('noticeBoardPosts'),
-    trainingPrograms: store.get('trainingPrograms'),
+    ...(includeContent?Object.fromEntries(CONTENT_COLLECTIONS.map(key=>[key,store.get(key)])):{}),
     tier: getCurrentTier(),
     // Staff records are HR data: only Admin accounts can open them in the ERP.
     canViewStaffRecords: getCurrentTier() === 'Admin',
