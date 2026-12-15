@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-15 (Claude): Delete button on the Operator Allowance payment history (HR > Operator Allowance, Admin only). It asks for confirmation, deletes only that `expenses` row, and is disabled for a payment linked to a fund request or payroll payment (`allowancePaymentDelete.js`). `unusedId` in `store.js` no longer draws ids one at a time when the server counter lags behind the saved records: it jumps past the highest id held in the browser (every candidate is still checked against the table). The cause of the owner's intermittent "Record payment" failures is NOT confirmed; counter lag is the likely one.
+  Waiting on the owner: nothing required. Optional SQL was given in chat (not a migration) to raise the `EXP` row in `id_counters` to the highest `EXP-n`.
+  Next agent: if "Record payment" still fails, get the exact pop-up text from the owner. `tools/allowance_payment_delete_smoke.cjs` covers the button; 651 unit tests pass.
+
 - 2026-12-15 (Codex): replaced the whole-store navigation barrier with generated page/tab data contracts, four-slot shared loading, complete per-collection commits, safe post-save revisions and bounded read/auth timeouts. Stable per-file addresses/core preloads and deferred ancillary code reduce cold loads. Existing vendor/checkpoint/Osaro features are preserved.
   Waiting on the owner: nothing; no SQL, financial records or schema changed. Refresh once after deployment. See erp/PERFORMANCE_LOADING.md; run node tools/version_modules.cjs <release> to regenerate both dependency contracts and content hashes before publishing.
   Next agent: 646 unit tests, 28 routes at phone/desktop widths, scoped 2001-row/failure/retry/backup, startup, paging/export/print and lazy-tab checks pass. Preserve complete required histories, strict global backup checks, source-version cache invalidation and no automatic retry/abort of financial writes. Direct-view fixture tests stub readiness; full-boot tests use the actual loader.

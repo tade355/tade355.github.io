@@ -2,7 +2,7 @@ import {rentalVendorKey} from './rentalStatement.js';
 import {rentalAllocationPlan} from './rentalAllocation.js';
 import { uniqueFinancialRecords } from './requestDuplicates.js';
 import { supabase } from './supabaseClient.js';
-import { fetchAllPages, isStale } from './storeHelpers.js';
+import { fetchAllPages, isStale, highestIdNumber } from './storeHelpers.js';
 import { validateSnapshot } from './backupSafety.js';
 import {createCollectionLoader} from './collectionLoader.js';
 
@@ -130,11 +130,24 @@ async function nextId(prefix) {
 
 async function unusedId(key) {
   const cfg = CONFIG[key];
-  for (let attempt = 0; attempt < 10000; attempt += 1) {
-    const id = await nextId(cfg.prefix);
+  const taken = async (id) => {
     const { data, error } = await supabase.from(cfg.table).select('id').eq('id', id).maybeSingle();
     if (error) throw new Error(`Could not verify the new record ID (${error.message}).`);
-    if (!data) return id;
+    return !!data;
+  };
+  const first = await nextId(cfg.prefix);
+  if (!(await taken(first))) return first;
+  // The server counter has fallen behind the records already saved. Jump past
+  // the highest id this browser holds instead of drawing one number at a time
+  // (a counter far behind made saves look stuck). Every candidate is still
+  // checked against the table, so no existing record can be overwritten.
+  for (let n = highestIdNumber(state[key], cfg.prefix) + 1, tries = 0; tries < 200; n += 1, tries += 1) {
+    const id = `${cfg.prefix}-${n}`;
+    if (!(await taken(id))) return id;
+  }
+  for (let attempt = 0; attempt < 10000; attempt += 1) {
+    const id = await nextId(cfg.prefix);
+    if (!(await taken(id))) return id;
   }
   throw new Error('The record counter needs repair. No existing record was overwritten.');
 }

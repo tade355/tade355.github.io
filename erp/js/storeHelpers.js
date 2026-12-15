@@ -20,3 +20,16 @@ export async function fetchAllPages(fetchPage, pageSize = PAGE_SIZE) {
 export function isStale(loadedStamp, currentStamp) {
   return !!loadedStamp && !!currentStamp && new Date(loadedStamp).getTime() !== new Date(currentStamp).getTime();
 }
+
+// The highest number already used by ids of the form PREFIX-123 in a list of
+// rows (0 when there are none). Used to skip past a record counter that has
+// fallen behind, instead of drawing one number at a time until it catches up.
+export function highestIdNumber(rows, prefix) {
+  const pattern = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)$`);
+  let highest = 0;
+  for (const row of rows || []) {
+    const match = pattern.exec(row?.id || '');
+    if (match) highest = Math.max(highest, Number(match[1]));
+  }
+  return highest;
+}

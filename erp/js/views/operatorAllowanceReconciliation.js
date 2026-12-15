@@ -1,9 +1,10 @@
 import { store } from '../store.js';
-import { el, formatCurrency, formatDate } from '../utils.js';
+import { el, formatCurrency, formatDate, ico } from '../utils.js';
 import { getCurrentTier } from '../session.js';
 import { renderTable } from '../ui.js';
 import { parseOperatorAllowanceSheet } from '../operatorAllowanceImport.js';
 import { allowancePayeeFor, isOwnedOperatorAllowancePaymentFor } from '../ownedOperatorAllowance.js';
+import { allowancePaymentDeleteBlocker } from '../allowancePaymentDelete.js';
 
 const XLSX_URL = 'vendor/xlsx.core.min.js';
 const MARKER = 'Imported allowance reconciliation';
@@ -155,6 +156,13 @@ export function renderOperatorAllowanceTools(container, refresh) {
   const paymentCard = el('div', { class: 'dd-tool dd-static' });
   paymentCard.appendChild(el('h3', { class: 'subsection-title' }, 'Record a later operator allowance payment'));
   const historySlot = el('div');
+  async function deletePayment(row, button) {
+    if (getCurrentTier() !== 'Admin' || allowancePaymentDeleteBlocker(row)) return;
+    if (!window.confirm(`Delete this payment?\n\n${row.payee}, ${formatCurrency(row.amount)}, ${formatDate(row.date)}\n\nThe operator's allowance balance will increase by this amount. This cannot be undone.`)) return;
+    button.disabled = true;
+    try { await store.remove('expenses', row.id); refresh(); renderPaymentHistory(); }
+    catch (error) { window.alert(error.message || 'Could not delete this payment.'); button.disabled = false; }
+  }
   function renderPaymentHistory() {
     const rows = store.get('expenses').filter((e) => e.category === 'Salary and Allowance'
       && store.get('employees').some((person) => isOwnedOperatorAllowancePaymentFor(person.id, e.payee, e.category)))
@@ -165,6 +173,14 @@ export function renderOperatorAllowanceTools(container, refresh) {
         { key: 'payee', label: 'Operator' },
         { key: 'amount', label: 'Paid', render: (r) => formatCurrency(r.amount) },
         { key: 'description', label: 'Record' },
+        { key: 'actions', label: 'Actions', render: (r) => {
+          const blocker = allowancePaymentDeleteBlocker(r);
+          return el('button', {
+            type: 'button', class: 'icon-btn icon-btn-danger', title: blocker || 'Delete this payment', 'aria-label': 'Delete payment',
+            disabled: blocker ? true : undefined,
+            onClick: (event) => deletePayment(r, event.currentTarget),
+          }, [ico('trash')]);
+        } },
       ],
       rows,
       emptyText: 'No operator allowance payments recorded yet.',

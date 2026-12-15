@@ -33,3 +33,15 @@ test('a record changed by someone else is stale; an unstamped one is not', () =>
   assert.equal(isStale(undefined, '2026-10-19T10:05:00Z'), false);
   assert.equal(isStale('2026-10-19T10:00:00Z', null), false);
 });
+
+import { highestIdNumber } from './storeHelpers.js';
+test('highestIdNumber finds the top number for a prefix and ignores others', () => {
+  const rows = [{ id: 'EXP-9' }, { id: 'EXP-120' }, { id: 'EXP-77' }, { id: 'FR-500' }, { id: 'EXP-2024-9999' }, { id: 'EXPX-800' }, {}];
+  assert.equal(highestIdNumber(rows, 'EXP'), 120);
+  assert.equal(highestIdNumber(rows, 'FR'), 500);
+  assert.equal(highestIdNumber([], 'EXP'), 0);
+  assert.equal(highestIdNumber(undefined, 'EXP'), 0);
+});
+test('highestIdNumber treats a prefix containing a dash literally', () => {
+  assert.equal(highestIdNumber([{ id: 'INV-2024-15' }, { id: 'INV-2024-7' }], 'INV-2024'), 15);
+});
