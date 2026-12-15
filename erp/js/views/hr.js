@@ -215,8 +215,12 @@ export function renderHR(container) {
   function renderOperatorAllowanceTab() {
     actionSlot.innerHTML = '';
     body.innerHTML = '';
-    renderLazyPanel(body, () => Promise.all([import('./dozerPayroll.js'), import('./operatorAllowanceClaims.js')])
-      .then(([payroll, claims]) => host => { payroll.renderDozerPayroll(host); claims.renderAllowanceClaimReview(host); }));
+    // Each part fetches its own data first (payments, payroll runs, operations).
+    // Without this the tab only had records if another page had loaded them.
+    renderLazyPanel(body, () => Promise.all([
+      loadDataView('views/dozerPayroll.js', () => import('./dozerPayroll.js').then(m => m.renderDozerPayroll)),
+      loadDataView('views/operatorAllowanceClaims.js', () => import('./operatorAllowanceClaims.js').then(m => m.renderAllowanceClaimReview)),
+    ]).then(([renderPayroll, renderClaims]) => host => { renderPayroll(host); renderClaims(host); }));
   }
 
   function renderEmployeesTab() {

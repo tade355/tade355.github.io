@@ -156,12 +156,17 @@ export function renderOperatorAllowanceTools(container, refresh) {
   const paymentCard = el('div', { class: 'dd-tool dd-static' });
   paymentCard.appendChild(el('h3', { class: 'subsection-title' }, 'Record a later operator allowance payment'));
   const historySlot = el('div');
+  const deletedNote = el('p', { class: 'section-subtitle', role: 'status', hidden: true });
   async function deletePayment(row, button) {
     if (getCurrentTier() !== 'Admin' || allowancePaymentDeleteBlocker(row)) return;
     if (!window.confirm(`Delete this payment?\n\n${row.payee}, ${formatCurrency(row.amount)}, ${formatDate(row.date)}\n\nThe operator's allowance balance will increase by this amount. This cannot be undone.`)) return;
     button.disabled = true;
-    try { await store.remove('expenses', row.id); refresh(); renderPaymentHistory(); }
-    catch (error) { window.alert(error.message || 'Could not delete this payment.'); button.disabled = false; }
+    try {
+      await store.remove('expenses', row.id);
+      refresh(); renderPaymentHistory();
+      deletedNote.textContent = `Deleted: ${row.payee}, ${formatCurrency(row.amount)}, ${formatDate(row.date)}.`;
+      deletedNote.hidden = false;
+    } catch (error) { window.alert(error.message || 'Could not delete this payment.'); button.disabled = false; }
   }
   function renderPaymentHistory() {
     const rows = store.get('expenses').filter((e) => e.category === 'Salary and Allowance'
@@ -198,12 +203,13 @@ export function renderOperatorAllowanceTools(container, refresh) {
     if (!paymentOperator.value || !paymentDate.value || !Number.isFinite(amount) || amount <= 0) { window.alert('Choose an operator, date and positive amount.'); return; }
     if (paymentExists(paymentOperator.value, paymentDate.value, amount)) { window.alert('A payment of this amount is already recorded for that operator and date.'); return; }
     save.disabled = true;
-    try { await addPayment(paymentOperator.value, paymentDate.value, amount, 'manual entry'); paymentAmount.value = ''; refresh(); renderPaymentHistory(); }
+    try { await addPayment(paymentOperator.value, paymentDate.value, amount, 'manual entry'); paymentAmount.value = ''; deletedNote.hidden = true; refresh(); renderPaymentHistory(); }
     catch (error) { window.alert(error.message || 'Could not record payment.'); }
     finally { save.disabled = false; }
   });
   paymentCard.appendChild(el('div', { class: 'imp-row' }, [paymentOperator, paymentDate, paymentAmount, save]));
   paymentCard.appendChild(el('h3', { class: 'subsection-title' }, 'Allowance payment history'));
+  paymentCard.appendChild(deletedNote);
   paymentCard.appendChild(historySlot);
   renderPaymentHistory();
   container.appendChild(paymentCard);
