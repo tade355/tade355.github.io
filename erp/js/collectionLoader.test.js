@@ -15,3 +15,11 @@ test('a failed collection is reported once, leaves no stuck job and permits retr
  await assert.rejects(loader.request('a'),/Offline/);await tick();assert.equal(loader.pending,0);assert.match(commits[0][2].message,/Offline/);
  assert.deepEqual(await loader.request('a'),[1]);await tick();assert.equal(attempts,2);
 });
+test('background reads are not foreground work and become foreground when a page asks for them',async()=>{
+ const release={};
+ const loader=createCollectionLoader({concurrency:1,load:key=>new Promise(r=>release[key]=r),commit:()=>{}});
+ const a=loader.request('a',0),b=loader.request('b',5);
+ assert.equal(loader.pending,2);assert.equal(loader.foreground(),1);
+ assert.equal(loader.request('b',0),b);assert.equal(loader.foreground(),2);
+ await tick();release.a([1]);await a;await tick();release.b([2]);await b;await tick();assert.equal(loader.foreground(),0);
+});

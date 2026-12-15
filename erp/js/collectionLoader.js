@@ -23,5 +23,7 @@ export function createCollectionLoader({load,commit,concurrency=4}) {
   },
   has:key=>jobs.has(key),
   get pending(){return jobs.size;},
+  // Jobs somebody is waiting on (priority below the background level).
+  foreground(background=5){let n=0;for(const job of jobs.values())if(job.priority<background)n++;return n;},
  };
 }

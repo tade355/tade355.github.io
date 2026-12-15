@@ -218,6 +218,18 @@ function initApp() {
   }, 600000);
 }
 
+// The main Dashboard needs most of the database (42 tables) and was the slow
+// click. Once the opening page has its data, fetch the Dashboard's tables in
+// the background for the accounts that can open it. Skipped on a data-saver or
+// very slow connection. Pages that are being opened always go first.
+function preloadDashboard() {
+  const dashboard = ROUTES.find((route) => route.path === 'dashboard');
+  if (!dashboard || !canAccessRoute(dashboard) || (dashboard.guard && !dashboard.guard())) return;
+  if (navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || '')) return;
+  const start = () => { void dashboard.load().catch(() => {}); store.prefetchCollections(dataForRoute('dashboard')); };
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(start, { timeout: 4000 }); else setTimeout(start, 1500);
+}
+
 async function boot() {
   try {
     // A signed-out user only needs the login form. Loading the full ERP
@@ -245,7 +257,7 @@ async function boot() {
     // Open the verified user's workspace without waiting on unrelated tables.
     // Non-home routes still await this complete, authenticated refresh.
     const initialRoute=ROUTES.find(r=>r.path===requestedPath&&canAccessRoute(r)&&(!r.guard||r.guard()));
-    void store.ensureCollections(dataForRoute(initialRoute?.path||'home')).catch(error=>console.error('Some page records could not be loaded.',error.message));
+    void store.ensureCollections(dataForRoute(initialRoute?.path||'home')).then(preloadDashboard).catch(error=>console.error('Some page records could not be loaded.',error.message));
     initApp();
   } catch (err) {
     loadingMessage.textContent = 'Could not connect. Check your connection and try again.';

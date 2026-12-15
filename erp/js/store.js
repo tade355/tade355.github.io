@@ -327,7 +327,8 @@ export const store = {
     await store.refreshAll();
   },
 
-  isLoading() { return fullRefreshPromise !== null || collectionLoader.pending>0; },
+  // Background preloading is not "loading": pages must not show a wait for it.
+  isLoading() { return fullRefreshPromise !== null || collectionLoader.foreground()>0; },
   whenReady() { return fullRefreshPromise || Promise.resolve(); },
 
   async ensureCollections(keys=COLLECTIONS){
@@ -339,6 +340,15 @@ export const store = {
       return collectionLoader.request(key,0);
     }));
     store.assertComplete(required);
+  },
+
+  // Quietly fetch what a likely next page needs, behind anything a page is
+  // waiting on. Starting a page that needs these upgrades the queued reads.
+  prefetchCollections(keys){
+    for(const key of new Set(keys)){
+      if(!CONFIG[key]||collectionLoader.has(key)||health[key]?.ok)continue;
+      collectionLoader.request(key,5).catch(()=>{});
+    }
   },
 
   refreshLoaded(){
