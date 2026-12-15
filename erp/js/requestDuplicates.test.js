@@ -75,3 +75,15 @@ test('same receipt expense copies collapse but split amounts and projects remain
  const rows=[a,{...a,id:'EXP-2',date:'2026-11-04'},{...a,id:'EXP-3',amount:200},{...a,id:'EXP-4',project:'Other'}];
  const visible=uniqueFinancialRecords(rows,'expenses');assert.equal(visible.length,3);assert.ok(visible.some(r=>r.id==='EXP-2'));
 });
+test('payments to different people on the same day with the same amount and wording are all kept', async () => {
+ const { uniqueFinancialRecords } = await import('./requestDuplicates.js');
+ const pay = (id, payee, extra = {}) => ({ id, date: '2026-12-15', category: 'Salary and Allowance', amount: 20000, payee, description: 'Operator allowance payment — manual entry', ...extra });
+ const rows = [pay('EXP-1', 'Paul Joshua'), pay('EXP-2', 'Adebayo Tope')];
+ assert.deepEqual(uniqueFinancialRecords(rows, 'expenses').map(r => r.id).sort(), ['EXP-1', 'EXP-2']);
+ // The same person, day, amount and wording is still a resend and collapses to the newest.
+ const again = uniqueFinancialRecords([...rows, pay('EXP-3', ' paul joshua ')], 'expenses');
+ assert.equal(again.length, 2);assert.ok(again.some(r => r.id === 'EXP-3'));assert.ok(!again.some(r => r.id === 'EXP-1'));
+ // Fund requests have no payee, so their rule is unchanged.
+ const fr = (id) => ({ id, date: '2026-12-15', description: 'Oil purchase', items: [{ amount: 5000 }], payee: id });
+ assert.equal(uniqueFinancialRecords([fr('FR-1'), fr('FR-2')], 'fundRequests').length, 1);
+});

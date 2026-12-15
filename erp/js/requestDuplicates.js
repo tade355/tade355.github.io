@@ -90,7 +90,11 @@ export function uniqueFinancialRecords(rows, collection, supersessions = []) {
     const description = normaliseDescription((row.description || '').split(/\[CANCEL-|\| Receipt |Original request date/i)[0]);
     // A recurring cost on another service date is a separate claim. A receipt can match across import dates.
     const identity = receipt ? 'receipt:' + receipt : sourceDate(row) && description ? 'claim:' + sourceDate(row) + ':' + description : 'id:' + row.id;
-    const key = JSON.stringify([collection, row.project || '', row.costHead || row.category || '', amount, identity]);
+    // Two people paid the same amount on the same day with the same wording (for
+    // example two operators' allowance payments) are two payments, not a resend.
+    // A receipt reference already identifies one transfer, so it ignores the payee.
+    const payee = collection === 'expenses' && !receipt ? String(row.payee || '').trim().toLowerCase() : '';
+    const key = JSON.stringify([collection, row.project || '', row.costHead || row.category || '', amount, identity, payee]);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row);
   }
