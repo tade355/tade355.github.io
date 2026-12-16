@@ -1,4 +1,6 @@
 import { formatCurrency, formatDate, formatMonthLong, poTotal } from './utils.js';
+import { requestItemSupplier } from './requestEntryMetadata.js';
+const entryText=value=>String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
 // Build the print document, then wait for its images and fonts before the
 // browser snapshots it for Print / Save as PDF. A short cap avoids blocking
@@ -129,13 +131,13 @@ export function printFundRequest(request, { projectLabel, submittedByName, appro
       <div><strong>Category:</strong> ${String(request.costHead || '—').replace(/[&<>\"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[ch]))}</div>
       ${request.equipment ? `<div><strong>Dozer code:</strong> ${String(request.equipment).replace(/[&<>\"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[ch]))}</div>` : ''}
     </div>
-    ${request.description ? `<div class="print-block"><strong>Description:</strong><p>${request.description}</p></div>` : ''}
+    ${request.description ? `<div class="print-block"><strong>Description:</strong><p>${entryText(request.description)}</p></div>` : ''}
     <table class="print-table">
       <thead><tr><th>Description</th><th>Amount</th><th>Account Name</th><th>Account Number</th><th>Bank</th></tr></thead>
       <tbody>
         ${request.items.map((it) => `
           <tr>
-            <td>${it.description}</td>
+            <td>${entryText(it.description)}${requestItemSupplier(request,it)?'<br><small>Supplier: '+entryText(requestItemSupplier(request,it))+'</small>':''}</td>
             <td>${formatCurrency(it.amount)}</td>
             <td>${it.accountName || '—'}</td>
             <td>${it.accountNumber || '—'}</td>

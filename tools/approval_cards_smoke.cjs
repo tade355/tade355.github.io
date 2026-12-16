@@ -36,7 +36,7 @@ const {chromium}=require('playwright-core'),root=path.resolve(__dirname,'..');
   await first.locator('.approval-card-followup>summary').click();
   assert.equal(await first.getByRole('button',{name:'Ask for clarification',exact:true}).count(),1);
   assert.equal(await first.getByRole('button',{name:'Remind for approval',exact:true}).count(),1);
-  await first.getByText('Signature history',{exact:true}).click();await page.waitForTimeout(100);assert.equal(historyReads,1);
+  const historyResponse=page.waitForResponse(response=>response.url().includes('fund_request_signature_events'));await first.getByText('Signature history',{exact:true}).click();await historyResponse;assert.equal(historyReads,1);
   assert.equal(writes,0);assert.deepEqual(errors,[]);await context.close();console.log('PASS '+actor+' '+width+'px '+theme+': compact alignment, details, reminders and history; no writes.');
  }}finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

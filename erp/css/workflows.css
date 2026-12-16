@@ -62,7 +62,7 @@
 .request-item-heading .btn{padding:5px 9px;min-height:32px;font-size:.75rem}
 .fund-request-form .request-item-card>.field{grid-column:span 3}
 .fund-request-form .request-item-card>.request-item-name{grid-column:span 7}
-.fund-request-form .request-item-name+label:has(.li-dozer-target){grid-column:span 5}
+.fund-request-form .request-item-name+.field:has(.li-dozer-target){grid-column:span 5}
 .fund-request-form .request-item-card>fieldset,.fund-request-form .request-item-card>details,.fund-request-form .request-item-card>.request-quantity-toggle{grid-column:1/-1}
 .fund-request-form .request-item-card fieldset{min-width:0;border:1px solid var(--border);border-radius:8px;padding:12px}
 .fund-request-form [hidden]{display:none!important}
@@ -114,3 +114,15 @@
 .payment-account-copy-actions{display:flex;flex-wrap:wrap;gap:6px}
 .payment-account-copy-actions .btn{min-height:40px;white-space:normal}
 @media(max-width:600px){.payment-account-lookup input{font-size:16px;min-height:44px}.payment-account-copy-actions .btn{flex:1 1 120px}}
+.fund-request-form .request-item-card>.request-supplier-field{grid-column:1/-1}
+.request-entry-suggestions{display:grid;gap:6px;max-height:220px;overflow:auto;margin-top:5px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface-1);min-width:0}
+.request-entry-suggestions[hidden],.request-category-suggestions[hidden]{display:none}
+.request-entry-option{display:grid;gap:2px;text-align:left;padding:9px 10px;min-height:44px;border:1px solid var(--border);border-radius:7px;background:var(--surface-1);color:var(--text-primary);font:inherit;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.request-entry-option small{color:var(--text-secondary);font-size:12px}
+.request-entry-option:hover,.request-entry-option:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.request-category-suggestions{display:grid;gap:8px;margin:10px 0}
+.request-category-choice{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:12px}
+.request-category-choice>span{flex:1 1 220px}
+.request-category-confirmation{display:flex;align-items:flex-start;gap:10px;padding:14px;border:1px solid var(--border);border-radius:10px;font-size:13px;line-height:1.5}
+.request-category-confirmation input[type=checkbox]{width:18px;height:18px;min-height:18px;flex:none;margin-top:2px;padding:0}
+@media(max-width:760px){.fund-request-form .request-item-name+.field:has(.li-dozer-target){grid-column:1/-1}}

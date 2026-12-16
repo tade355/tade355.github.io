@@ -4,6 +4,10 @@ import { isOperatorAccount } from '../operatorPortalData.js';
 import { attachLogisticsFields } from '../logisticsForm.js';
 import { requestCategoryLabel } from '../requestCostClassification.js';
 import { attachBeneficiarySuggestions } from '../beneficiarySuggestions.js';
+import { buildRequestEntryHistory } from '../requestEntryHistory.js';
+import { attachRequestTextSuggestions, requestCategoryReview } from '../requestEntrySuggestions.js';
+import { requestItemSupplier } from '../requestEntryMetadata.js';
+import { requestEntryStorageAvailable } from '../requestEntrySupport.js';
 import { loadSignatureStates, signatureSummary, decideSignature, canEditRequestBeforeApproval } from '../fundSignatures.js';
 import { selectableProjects, selectableEmployees, selectableMachines } from '../selectionOptions.js';
 import { requestSubmissionDate } from '../dateUtils.js';
@@ -60,10 +64,10 @@ function textField(name, label, type, value, required) {
   return el('label', { class: 'field' }, [el('span', { class: 'field-label' }, label + (required ? ' *' : '')), input]);
 }
 
-function buildItemRow(item, onChange, dozerNames, logisticsConfig) {
+function buildItemRow(item, onChange, dozerNames, logisticsConfig, entryHistory, storageReady=false) {
   const tagged = /^\[([^\]]+)\]\s*(.*)$/.exec(item.description || '');
   const description = el('input', { type: 'text', class: 'li-description', placeholder: 'What is this for?' });
-  description.value = tagged ? tagged[2] : item.description || '';
+  description.value = tagged && dozerNames.includes(tagged[1]) ? tagged[2] : item.description || '';
   const target = el('select', { class: 'li-dozer-target', 'aria-label': 'Cost allocation' }, [
     el('option', { value: '' }, 'No dozer / general'),
     el('option', { value: '__shared__' }, 'Share equally among selected dozers'),
@@ -79,13 +83,28 @@ function buildItemRow(item, onChange, dozerNames, logisticsConfig) {
   const amount = el('input', { type: 'number', class: 'li-amount', min: 0, placeholder: 'Amount', readOnly: true });
   amount.value = (Number(quantity.value) || 0) * (Number(rate.value) || 0);
   const removeBtn = el('button', { type: 'button', class: 'btn btn-ghost', title: 'Remove item' }, 'Remove item');
-  const field = (label, input) => el('label', { class: 'field' }, [el('span', { class: 'field-label' }, label), input]);
+  const field = (label, input) => {
+    input.id ||= 'request-field-'+crypto.randomUUID();
+    return el('div', { class: 'field' }, [el('label', { class: 'field-label',for:input.id }, label), input]);
+  };
+  const supplier=el('input',{type:'text',class:'li-supplier-name',maxlength:160,placeholder:'Supplier or service provider (optional)'});
+  supplier.value=requestItemSupplier(null,item);
+  supplier.disabled=!storageReady;
+  const supplierField=field('Supplier / service provider (optional)',supplier);supplierField.classList.add('request-supplier-field');
   const itemName = field('Item / description', description);
   itemName.classList.add('request-item-name');
   const row = el('div', { class: 'request-item-card' }, [
     itemName, field('Applies to', target), field('Quantity', quantity), field('Unit (optional)', unit),
-    field('Unit price (₦)', rate), field('Amount (₦)', amount), removeBtn,
+    field('Unit price (₦)', rate), field('Amount (₦)', amount), supplierField, removeBtn,
   ]);
+  row.requestEntryOriginalBasis=item.costBasis||null;
+  if(entryHistory){
+    attachRequestTextSuggestions(description,entryHistory.items,{label:'Previous item names'});
+    attachRequestTextSuggestions(unit,entryHistory.units,{label:'Unit suggestions',empty:true});
+    attachRequestTextSuggestions(supplier,entryHistory.suppliers,{label:'Supplier suggestions'});
+  }
+  for(const input of [description,unit,supplier])input.addEventListener('input',onChange);
+  target.addEventListener('change',onChange);
   const itemHeading=el('div',{class:'request-item-heading'},[el('strong',{class:'request-item-number'},'Item'),removeBtn]);
   row.prepend(itemHeading);
   const recalculate = () => { amount.value = ((Number(quantity.value) || 0) * (Number(rate.value) || 0)).toFixed(2); onChange(); };
@@ -101,7 +120,10 @@ function buildItemRow(item, onChange, dozerNames, logisticsConfig) {
     toggle.style.cssText='display:flex;align-items:center;gap:10px;flex-direction:row-reverse;justify-content:flex-end';
     row.insertBefore(toggle,quantity.parentElement);
     const refreshBasis=row.refreshLogistics;
+    let wasLogistics=false;
     const refreshAmounts=()=>{
+      if(logisticsConfig.enabled()&&!wasLogistics&&(Number(quantity.value)!==1||unit.value.trim()))detailed.checked=true;
+      wasLogistics=logisticsConfig.enabled();
       const simple=logisticsConfig.enabled()&&!detailed.checked;
       toggle.hidden=!logisticsConfig.enabled();toggle.style.display=logisticsConfig.enabled()?'flex':'none';
       for(const control of [quantity,unit,rate]){control.parentElement.hidden=simple;control.parentElement.style.display=simple?'none':'';}
@@ -149,6 +171,11 @@ function openRequestForm(record, onSaved, defaults={}) {
     wide: true,
     build: (container) => {
       container.classList.add('fund-request-form');
+      let categoryReview=null;
+      const permittedHistory=filterFundRequests(store.get('fundRequests'));
+      const entryHistory=buildRequestEntryHistory(permittedHistory.filter(row=>row.id!==record?.id));
+      let entryStorageReady=false;
+      const entryStorageStatus=el('small',{class:'beneficiary-hint',role:'status'},'Checking supplier history availability…');
       const today = todayISOString();
       const dateField = textField('date', 'Date', 'date', record?.date || defaults.date || today, true);
       const projectField = selectField('project', 'Project (optional)', [
@@ -194,7 +221,7 @@ function openRequestForm(record, onSaved, defaults={}) {
       const costHeadField = selectField('costHead', 'Request category *', costHeadOptions(), record?.costHead);
       const dozers = selectableMachines(store.get('inventory')).filter(item => item.category === 'Heavy Equipment');
       const recordedDozers = String(record?.equipment || '').split(',').map((name) => name.trim()).filter(Boolean);
-      const itemDozers = (record?.items || []).map(item => /^\[([^\]]+)\]/.exec(item.description || '')?.[1]).filter(Boolean);
+      const itemDozers = (record?.items || []).map(item => /^\[([^\]]+)\]/.exec(item.description || '')?.[1]).filter(name=>name&&!/^Category:/i.test(name));
       const dozerNames = [...new Set([...dozers.map((item) => item.name), ...recordedDozers, ...itemDozers])];
       const selectedDozers = new Set(recordedDozers);
       const dozerSelectionText = () => selectedDozers.size
@@ -216,9 +243,11 @@ function openRequestForm(record, onSaved, defaults={}) {
         el('small', {class:'request-dozer-hint'}, 'Select dozers, then close this list. Allocate each item below.'),
         equipmentChoices,
       ]);
-      const descriptionInput = el('textarea', { name: 'description', rows: 2 });
+      const descriptionInput = el('textarea', { name: 'description', rows: 2,id:'request-description-'+crypto.randomUUID() });
       descriptionInput.value = record?.description || '';
-      const descriptionField = el('label', { class: 'field' }, [el('span', { class: 'field-label' }, 'Description'), descriptionInput]);
+      const descriptionField = el('div', { class: 'field' }, [el('label', { class: 'field-label',for:descriptionInput.id }, 'Description'), descriptionInput]);
+      attachRequestTextSuggestions(descriptionInput,entryHistory.descriptions,{label:'Common request descriptions'});
+      descriptionInput.addEventListener('input',()=>categoryReview?.invalidate());
 
       container.classList.add('request-form-mobile');
       const topGrid = el('div', { class: 'form-grid-2 request-details-grid' }, [dateField, projectField,costHeadField]);
@@ -231,6 +260,7 @@ function openRequestForm(record, onSaved, defaults={}) {
         const amounts = [...itemsContainer.querySelectorAll('.li-amount')].map((inp) => Number(inp.value) || 0);
         totalDisplay.textContent = formatCurrency(amounts.reduce((a, b) => a + b, 0));
         if(footerTotalDisplay)footerTotalDisplay.textContent=totalDisplay.textContent;
+        categoryReview?.invalidate();
         [...itemsContainer.children].forEach((row,index)=>{const number=row.querySelector('.request-item-number');if(number)number.textContent='Item '+(index+1);});
       }
 
@@ -249,16 +279,24 @@ function openRequestForm(record, onSaved, defaults={}) {
       for (const control of [costHeadField.querySelector('select'),projectField.querySelector('select'),dateField.querySelector('input')])
         control.addEventListener('change',refreshLogistics);
       const initialItems = record?.items?.length ? record.items : [{}];
-      initialItems.forEach((item) => itemsContainer.appendChild(buildItemRow(item, recomputeTotal, dozerNames, logisticsConfig)));
+      initialItems.forEach((item) => itemsContainer.appendChild(buildItemRow(item, recomputeTotal, dozerNames, logisticsConfig, entryHistory, entryStorageReady)));
       recomputeTotal();
 
       const addLineBtn = el('button', { type: 'button', class: 'btn btn-ghost' }, '+ Add another item');
       addLineBtn.addEventListener('click', () => {
-        itemsContainer.appendChild(buildItemRow({}, recomputeTotal, dozerNames, logisticsConfig));
+        itemsContainer.appendChild(buildItemRow({}, recomputeTotal, dozerNames, logisticsConfig, entryHistory, entryStorageReady));
         recomputeTotal();
       });
 
       const totalRow = el('div', { class: 'line-items-total' }, [el('span', {}, 'Total Amount:'), totalDisplay]);
+      requestEntryStorageAvailable([...permittedHistory,...(record?[record]:[])]).then(available=>{
+        if(!container.isConnected)return;
+        entryStorageReady=available;
+        for(const input of itemsContainer.querySelectorAll('.li-supplier-name'))input.disabled=!available;
+        entryStorageStatus.textContent=available?'Supplier names are separate from the payment account. Confirm the supplier or service provider.':'Supplier history is unavailable or awaiting administrator setup. Other suggestions remain available.';
+      });
+      categoryReview=requestCategoryReview({history:entryHistory,select:costHeadField.querySelector('select'),
+        itemNames:()=>[...itemsContainer.querySelectorAll('.li-description')].map(input=>input.value)});
 
       const recipient = record?.items?.[0] || {};
       const accountNameField = textField('recipientName', 'Account name', 'text', recipient.accountName || '', true);
@@ -322,7 +360,9 @@ function openRequestForm(record, onSaved, defaults={}) {
           if (error) { window.alert(error); return; }
         }
         const items = [...itemsContainer.children].map((row) => ({
-          costBasis: logisticsConfig.enabled() ? row.readLogisticsBasis?.() || null : null,
+          costBasis: logisticsConfig.enabled() ? row.readLogisticsBasis?.() || null : row.requestEntryOriginalBasis,
+          ...(entryStorageReady?{supplierName:row.querySelector('.li-supplier-name').value.trim(),
+            categoryReview:{confirmed:true,category:costHeadField.querySelector('select').value}}:{}),
           description: row.querySelector('.li-description').value,
           allocation: row.querySelector('.li-dozer-target').value,
           quantity: Number(row.querySelector('.li-quantity').value) || 0,
@@ -335,6 +375,7 @@ function openRequestForm(record, onSaved, defaults={}) {
         })).filter((it) => it.description || it.amount);
 
         if (!costHeadField.querySelector('select').value) { window.alert('Select a request category.'); return; }
+        if (categoryReview.error()) { window.alert(categoryReview.error()); return; }
         if (!dateField.querySelector('input').value) { window.alert('Date is required.'); return; }
         if (!items.length) { window.alert('Add at least one item.'); return; }
         if (!accountNameField.querySelector('input').value.trim() || !accountNumberField.querySelector('input').value.trim() || !bankField.querySelector('input').value.trim()) { window.alert('Enter the recipient account name, number and bank.'); return; }
@@ -440,11 +481,11 @@ function openRequestForm(record, onSaved, defaults={}) {
       const guide=el('details',{class:'request-category-guide'},[el('summary',{},'Help choosing a category'),el('p',{},'Manual Operations: root picking, cross cutting and manual fieldwork. Bulldozer maintenance: machine oils, pumps, heater parts and welding. Logistics: hotel/accommodation, bike/Tacoma repairs, servicing and oils, plus staff and diesel transport. Allocate hotel bills to actual stay dates.')]);
       moreDetails.appendChild(attachmentField);
       container.append(
-        section('1','Request details','Choose the category and explain what the request is for.',[topGrid,descriptionField,guide]),
+        section('1','Request details','Choose the category and explain what the request is for.',[topGrid,descriptionField,categoryReview.suggestions,guide]),
         section('2','Dozers & cost allocation','Optional. Select dozers here, then choose who each item applies to below.',[equipmentField]),
-        section('3','Items & total','Check quantities, unit prices and each item’s allocation.',[itemsContainer,el('div',{class:'request-items-footer'},[addLineBtn,totalRow])]),
+        section('3','Items & total','Check quantities, unit prices and each item’s allocation.',[entryStorageStatus,itemsContainer,el('div',{class:'request-items-footer'},[addLineBtn,totalRow])]),
         section('4','Pay to','Check the beneficiary details before submitting.',[recipientGrid]),
-        section('5','Supporting details','Optional attachments, staff tags and submission details.',[moreDetails]),actions
+        section('5','Supporting details','Optional attachments, staff tags and submission details.',[moreDetails]),categoryReview.confirmation,actions
       );
     },
   });
@@ -555,7 +596,7 @@ function renderRequestsTab(container, onRefresh = () => {}) {
       const meta=el('dl',{class:'request-record-meta'});
       for(const [label,value] of [['Submitted',formatDate(requestSubmissionDate(r))],['Submitted by',employeeName(r.submittedBy)],['Project',r.project||'—'],['Category',requestCategoryLabel(r)],['Dozer',r.equipment||'—'],['Approved',r.approvedAmount!=null?formatCurrency(r.approvedAmount):'—'],['Paid',r.paidAmount!=null?formatCurrency(r.paidAmount):'—'],['Payment date',r.paidAt?formatDate(r.paidAt):'—']])meta.append(el('div',{},[el('dt',{},label),el('dd',{},value)]));
       body.append(meta,el('h4',{},'Description'),el('p',{class:'request-record-text'},r.description||'—'),el('h4',{},'Items'));
-      for(const item of r.items||[])body.append(el('div',{class:'request-record-item'},[el('span',{},item.description||'Item'),el('strong',{},formatCurrency(item.amount))]));
+      for(const item of r.items||[])body.append(el('div',{class:'request-record-item'},[el('span',{},(item.description||'Item')+(requestItemSupplier(r,item)?' · Supplier: '+requestItemSupplier(r,item):'')),el('strong',{},formatCurrency(item.amount))]));
       body.append(el('h4',{},'Approval & payment'),signatureError?el('p',{},'Signature status unavailable. Refresh to try again.'):signatures?signatureSummary(r,signatures.get(r.id)):el('p',{},'A/B setup pending'));
       body.append(el('h4',{},'Reminders'),requestReminderPanel(r,signatures?.get(r.id),reminders?.get(r.id),refresh,!!reminders));
       if(r.approvalNote)body.append(el('h4',{},'Feedback'),el('p',{class:'request-record-text'},r.approvalNote));

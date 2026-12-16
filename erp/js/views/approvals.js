@@ -2,6 +2,7 @@ import { loadRequestReminders, requestReminderPanel } from '../requestReminders.
 import { compareRequestSubmissions, compareReminderQueue, formatRequestSubmission, activeRequestReminder } from '../requestReminderRules.js';
 import { loadSignatureStates, signatureSummary, signatureActions, awaitingSignature, paymentAuthorization } from '../fundSignatures.js';
 import { requestCategoryLabel } from '../requestCostClassification.js';
+import { requestItemSupplier } from '../requestEntryMetadata.js';
 import { renderFuelWorkflow } from './fuelWorkflow.js';
 import { requestSubmissionDate } from '../dateUtils.js';
 import { store } from '../store.js';
@@ -236,7 +237,11 @@ export function renderApprovals(container, onRefresh = () => {}) {
         const incomplete=fund&&(!(r.record.items||[]).length||(r.record.items||[]).some(i=>!String(i.accountName||'').trim()||!String(i.accountNumber||'').trim()||!String(i.bankName||'').trim()));
         const breakdown = el('details', {class:'approval-card-details'}, [el('summary', {}, fund?'Full request, items & beneficiary':'View full request'),
           el('p', {}, r.summary),
-          ...(r.record.items || []).map(item => el('p', {}, (item.description || 'Item') + ' — ' + (item.quantity ?? 1) + ' × ' + formatCurrency(item.rate ?? item.amount) + ' = ' + formatCurrency(item.amount) + (item.costBasis ? ' · '+(item.costBasis.component || 'Balance')+' · Incurred '+formatDate(item.costBasis.incurredDate)+' · '+item.costBasis.treatment+(item.costBasis.sourceRef?' · Linked to '+item.costBasis.sourceRef:'')+(item.costBasis.note?' · '+item.costBasis.note:'') : ''))),
+          ...(r.record.items || []).map(item => {
+            const basis=item.costBasis,supplier=requestItemSupplier(r.record,item);
+            return el('p', {}, (item.description || 'Item') + ' — ' + (item.quantity ?? 1) + ' × ' + formatCurrency(item.rate ?? item.amount) + ' = ' + formatCurrency(item.amount)
+              +(supplier?' · Supplier: '+supplier:'')+(basis?' · '+(basis.component||'Balance')+' · Incurred '+formatDate(basis.incurredDate)+' · '+basis.treatment+(basis.sourceRef?' · Linked to '+basis.sourceRef:'')+(basis.note?' · '+basis.note:'') : ''));
+          }),
           fund?paymentCard(signatures&&!paymentAuthorization(r.record,signature).allowed?{...r.record,status:'Held'}:r.record):null,
           fund&&signatures?signatureSummary(r.record,signature):null,
         ]);

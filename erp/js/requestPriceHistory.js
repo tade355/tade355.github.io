@@ -1,4 +1,5 @@
 // Pure price-reference matching. Approval references are not proof of purchase or payment.
+import { requestItemSupplier } from './requestEntryMetadata.js';
 const normalized = value => String(value || '').normalize('NFKC').toLowerCase().replace(/^\s*\[[^\]]+\]\s*/, '').replace(/[^a-z0-9.]+/g, ' ').trim().replace(/\s+/g, ' ');
 const words = value => normalized(value).split(' ').filter(Boolean).map(w => w.length > 3 && w.endsWith('s') ? w.slice(0,-1) : w);
 const key = value => words(value).join(' ');
@@ -35,7 +36,7 @@ export function buildPriceHistory(requests=[], orders=[], suppliers=[]) {
  const rows=[];
  for(const r of requests) {
   if(!['Paid','Approved','Partially Approved'].includes(r.status) || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || ''))continue;
-  for(const item of r.items || [])rows.push({id:r.id,date:r.date,status:r.status,kind:'Fund request',description:item.description || '',quantity:item.quantity,unit:item.unit || '',price:price(item),amount:item.amount,supplier:item.supplierName || r.supplierName || item.accountName || 'Not recorded',supplierLabel:item.supplierName || r.supplierName ? 'Supplier' : 'Payee (supplier not verified)',project:r.project || '',category:r.costHead || '',uncertain:r.status==='Partially Approved' || (r.approvedAmount != null && Number(r.approvedAmount)<(r.items||[]).reduce((s,i)=>s+Number(i.amount||0),0))});
+  for(const item of r.items || [])rows.push({id:r.id,date:r.date,status:r.status,kind:'Fund request',description:item.description || '',quantity:item.quantity,unit:item.unit || '',price:price(item),amount:item.amount,supplier:requestItemSupplier(r,item) || item.accountName || 'Not recorded',supplierLabel:requestItemSupplier(r,item) ? 'Supplier' : 'Payee (supplier not verified)',project:r.project || '',category:r.costHead || '',uncertain:r.status==='Partially Approved' || (r.approvedAmount != null && Number(r.approvedAmount)<(r.items||[]).reduce((s,i)=>s+Number(i.amount||0),0))});
  }
  for(const r of orders) {
   if(r.status!=='Received' || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || ''))continue;

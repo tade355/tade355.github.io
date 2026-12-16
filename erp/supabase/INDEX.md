@@ -112,3 +112,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 - `20261214_rental_vendor_checkpoints.sql` — optional vendor-level accepted openings and linked existing receipts; finance read only. No business data inserted. Private accepted-balance SQL includes this setup.
 
 - `20261214_rental_vendor_charges.sql` — referenced non-rental charges for accepted vendor accounts. Finance-only read/insert; no cash or operating records changed. Run after rental_vendor_checkpoints setup.
+
+- `20261216030250_request_entry_suggestions.sql` — optional supplier names and server-stamped category confirmations on request lines. Run manually after the existing A/B/scoped-access setup. Preserves every existing approval hash and all financial records; the form remains usable before setup.

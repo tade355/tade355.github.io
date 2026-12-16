@@ -126,3 +126,7 @@ Checked on 14 Dec 2026 with `CHECK_MIGRATIONS.sql` (the first 110 files of the c
 - **MISSING:** `20261205_shared_machine_repairs.sql` (none of `dozer_issue_updates`, `dozer_issue_jobs`, `can_manage_machine_issue`, `can_read_machine_issue` exist). Run it once: it is one transaction, so it either applies fully or not at all.
 - **Cannot tell (18 files that only change a policy or a function body):** 004, 006, 0015, 0029, 0044, 0047, 0070, 0074, 0078, 0080, `20261115_project_diesel_stock_counts`, `20261116_payment_save_mapping`, `20261116_dozer_name_migration`, `20261121_global_dozer_name_migration`, `20261129_partial_approval_status`, `20261130_coo_request_rejection`, `20261211_simple_logistics_requests`, `20261211_gladness_allowance_requester`. Later files that depend on them are present, so they were very likely run.
 - **Not checked yet:** the three files added at the end of the list (`20261213_operator_allowance_fleet`, `20261214_rental_credit_precision`, `20261214_dozer_vendor_credits`). Run `CHECK_MIGRATIONS.sql` again after regenerating it.
+
+### Request form suggestions (16 December 2026)
+
+Run `20261216030250_request_entry_suggestions.sql` once after the existing scoped-access and A/B signature setup. Pending owner action: not run by the agent. It adds optional supplier/review fields, verifies all existing approval hashes are unchanged and stamps reviewer provenance on future entries. No amounts, categories, expenses or payments are backfilled. Refresh the ERP after running it.

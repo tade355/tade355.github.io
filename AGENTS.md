@@ -96,6 +96,11 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-16 (Codex): request forms suggest permitted approved/paid item names, units, supplier names and common descriptions; text choices never copy prices or quantities. Category hints require reviewed evidence or agreement with established correction guidance; the user must confirm, and item/category edits reset confirmation. Supplier and payee stay separate.
+  Waiting on the owner: run `erp/supabase/20261216030250_request_entry_suggestions.sql` once. It adds supplier_name/category_review, stamps actor provenance and preserves every existing approval hash; no financial rows are backfilled. Before setup supplier entry is disabled and submissions omit new columns; category confirmation/text hints still work.
+  Next agent: run request_entry_suggestions_smoke and request_entry_suggestions_db_test plus unit/request/approval checks. Keep logistics cost_basis reserved for logistics. The migration verifies old hashes and excludes review metadata from material hashes, while supplier changes remain material. Never learn categories from unreviewed erroneous Other records.
+
+
 - 2026-12-16 (Claude): option lists for choosing a project or person no longer show completed or on-hold projects, or suspended, dismissed or archived staff: Daily Dashboard project picker, fuel credit, fuel workflow, diesel management, imprest import, budgets, dozer issues, machine handover and the allowance reconciliation operator list now use `selectableProjects` / `selectableEmployees` (`selectionOptions.js`). Left alone on purpose, because they read history: Profitability, Income and Expenditure, revenue reconciliation, contract rates, Staff Activity, Person History, allowance statements and report downloads.
   Waiting on the owner: nothing. A record whose project or person is no longer selectable still displays; it just cannot be picked for new entries.
   Next agent: a new select for projects or staff must go through the two helpers. 658 tests pass; 15 routes opened at phone and desktop width.
@@ -131,10 +136,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-15 (Claude): the Dashboard was the slow click: its data contract is 42 of 51 tables (owner saw "4 of 42 data collections ready"). Now, once the opening page has its data, `main.js: preloadDashboard` fetches those tables in the background for accounts that can open the Dashboard (Admin, Accounts), skipped on data-saver or 2g. `store.prefetchCollections` queues them at priority 5; opening any page promotes its queued reads, and `store.isLoading()` ignores background reads so Home never shows a false "Loading" notice (`collectionLoader.foreground()`). Trade-off: Admin and Accounts now download the Dashboard's tables on every open, in the background, and the 10-minute refresh keeps them current.
   Waiting on the owner: nothing. If egress or slow phones become a problem, remove the `.then(preloadDashboard)` call in `main.js`.
   Next agent: the Dashboard's contract (`tools/page_data_requirements.cjs`) is generated from source; trimming it means trimming what the Dashboard code reads. `tools/dashboard_preload_smoke.cjs` covers the preload.
-
-- 2026-12-15 (Claude): faster open. Added `vercel.json` (root): files under `/erp/js` and `/erp/css` requested with a `?release=` hash are cached for a year (`immutable`; the hash is the file's content, so it cannot go stale); `/erp/vendor` and `/erp/assets` are cached for a day. Vercel's default was to revalidate every file on every open. GitHub Pages ignores this file and keeps its own 10-minute cache. Also `fetchCollection` now reads `employee_directory` in parallel with `employees` (one fewer round trip at sign-in). Built on Codex's page-by-page loading; none of it was changed.
-  Waiting on the owner: nothing. Check after deploy that the Vercel project root is the repo root (the headers only apply if `/erp/js/...` is served from there).
-  Next agent: real post-login timings need `ERP_PW`; use `store.getHealth()` (read durations and record counts per collection) to find the slowest tables. Queue concurrency is 4 (`collectionLoader.js`); raising it is untested. `tools/scoped_loading_smoke.cjs` needs `smoke-tmp/repo-history` (not present here).
 
 ## Migrations
 
