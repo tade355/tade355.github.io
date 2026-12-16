@@ -6,6 +6,7 @@ import { parseOperatorAllowanceSheet } from '../operatorAllowanceImport.js';
 import { allowancePayeeFor, isOwnedOperatorAllowancePaymentFor } from '../ownedOperatorAllowance.js';
 import { allowancePaymentDeleteBlocker } from '../allowancePaymentDelete.js';
 import { paymentAccountLookup } from '../paymentAccountLookup.js';
+import { selectableEmployees } from '../selectionOptions.js';
 
 const XLSX_URL = 'vendor/xlsx.core.min.js';
 const MARKER = 'Imported allowance reconciliation';
@@ -37,7 +38,7 @@ function addPayment(employeeId, date, amount, source) {
 }
 
 function operatorOptions(select) {
-  store.get('employees').filter((e) => e.dayRate || /operator/i.test(e.role || ''))
+  selectableEmployees(store.get('employees')).filter((e) => e.dayRate || /operator/i.test(e.role || ''))
     .sort((a, b) => a.name.localeCompare(b.name))
     .forEach((e) => select.appendChild(el('option', { value: e.id }, e.name)));
 }

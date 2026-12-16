@@ -8,6 +8,7 @@ import { formatDateTime } from '../clockFormat.js';
 import { showToast, sectionHeader, statusPill } from '../ui.js';
 import { appendIssueRepairPanel } from './issueRepairPanel.js';
 import { canManageMachineCases, machineProjectRows } from '../machineScope.js';
+import { selectableProjects } from '../selectionOptions.js';
 
 export function renderDozerIssues(container) {
   if (isOperatorAccount(getCurrentUser())) return renderOperatorDashboard(container, { issuesOnly: true });
@@ -32,7 +33,7 @@ export function renderDozerIssues(container) {
   const tier = getCurrentTier();
   const employeeId = getCurrentUserId();
   const employees = store.get('employees');
-  const projects = machineProjectRows(store.get('projects'),getCurrentUser()).slice().sort((a,b) => a.name.localeCompare(b.name));
+  const projects = machineProjectRows(selectableProjects(store.get('projects')),getCurrentUser()).slice().sort((a,b) => a.name.localeCompare(b.name));
   const fleet = machineProjectRows(store.get('inventory').filter(row => row.category === 'Heavy Equipment'),getCurrentUser(),'currentProject');
   const field = (label, control) => el('label', { class: 'field' }, [el('span', { class: 'field-label' }, label), control]);
   const project = el('select', { required: true, 'aria-label': 'Project' }, [el('option', { value: '' }, 'Select project'),

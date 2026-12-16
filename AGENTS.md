@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-16 (Claude): option lists for choosing a project or person no longer show completed or on-hold projects, or suspended, dismissed or archived staff: Daily Dashboard project picker, fuel credit, fuel workflow, diesel management, imprest import, budgets, dozer issues, machine handover and the allowance reconciliation operator list now use `selectableProjects` / `selectableEmployees` (`selectionOptions.js`). Left alone on purpose, because they read history: Profitability, Income and Expenditure, revenue reconciliation, contract rates, Staff Activity, Person History, allowance statements and report downloads.
+  Waiting on the owner: nothing. A record whose project or person is no longer selectable still displays; it just cannot be picked for new entries.
+  Next agent: a new select for projects or staff must go through the two helpers. 658 tests pass; 15 routes opened at phone and desktop width.
+
 - 2026-12-16 (Codex): expanded beneficiary suggestions to operator allowance requests and optional account lookup panels in salary, allowance payment, expense, owner settlement and loan repayment forms. Signed/legacy request payment lookups use only the approved request. Lookup fields are unnamed/reference-only and do not enter financial payloads or drafts. No SQL or financial records changed.
   Waiting on the owner: nothing; refresh after deployment.
   Next agent: payment_account_suggestions_smoke verifies lazy scoped reads, claim payload/token integrity, no Enter-key auto-submit and unchanged payment payloads; run HR/payroll, allowance and payment queue checks too. Preserve beneficiaryAccountAccess as a lazy data boundary: all route requirements remain unchanged; history asserts its two required collections on first use.

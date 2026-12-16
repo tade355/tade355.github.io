@@ -12,6 +12,7 @@ import { statCard, statusPill } from '../ui.js';
 import { renderBarChart, CATEGORICAL_COLORS } from '../charts.js';
 import { todayISOString, addDays, rexFortnightStart } from '../dateUtils.js';
 import { projectNames } from './profitability.js';
+import { selectableProjects } from '../selectionOptions.js';
 import { DASHBOARD_BASIS_FROM, SUNDAY_BONUS_BASIS_TEXT } from '../dashboardBasis.js';
 import { buildDashboardHtml, dashboardFileName } from '../dashboardHtml.js';
 import { ICONS } from '../icons.js';
@@ -150,7 +151,7 @@ export function renderDailyDashboard(container) {
   if (isOperatorAccount(getCurrentUser())) return renderOperatorDashboard(container);
   container.innerHTML = '';
   const realToday = todayISOString();
-  const projects = projectNames();
+  const projects = selectableProjects(store.get('projects')).map((p) => p.name);
   const canSeeAllProjects = ['Admin', 'Accounts'].includes(getCurrentTier());
   const defaultProject = canSeeAllProjects ? 'all' : (projects.find((p) => /kangidi/i.test(p)) || projects[0] || '');
 

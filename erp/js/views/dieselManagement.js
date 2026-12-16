@@ -455,7 +455,7 @@ export function renderSiteDistributionTab(container, options={}) {
       title: 'Assign Fuel Credit supply to site',
       fields: [{ name: 'project', label: 'Site / Project', type: 'select', required: true, options: [
         { value: '', label: '— Select project —' },
-        ...store.get('projects').map((p) => ({ value: p.name, label: p.name })),
+        ...selectableProjects(store.get('projects')).map((p) => ({ value: p.name, label: p.name })),
       ] }],
       initial: { project: collection.project || '' },
       submitLabel: 'Assign Site',

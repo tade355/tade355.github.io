@@ -6,11 +6,12 @@ import { filterByProject, getCurrentUser, getCurrentTier } from '../session.js';
 import { machineProjectRows } from '../machineScope.js';
 import { buildMachineHandover } from '../machineHandover.js';
 import { machineHandoverHTML, machineHandoverImages, downloadHandoverBlob } from '../machineHandoverExport.js';
+import { selectableProjects } from '../selectionOptions.js';
 
 const safeName = value => String(value).replace(/[^a-z0-9-]+/gi,'_').slice(0,100);
 export function renderMachineHandoverReport(container, options={}) {
   const user = getCurrentUser();
-  const projects = machineProjectRows(store.get('projects'),user).map(p=>p.name);
+  const projects = machineProjectRows(selectableProjects(store.get('projects')),user).map(p=>p.name);
   const broad = ['Admin','Accounts'].includes(getCurrentTier()) || user?.id==='EMP-8' || user?.canManageAllProjects;
   const date = el('input',{type:'date',value:todayISOString(),'aria-label':'Machine report date'});
   const project = el('select',{'aria-label':'Machine report project'},[

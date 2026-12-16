@@ -3,6 +3,7 @@ import { el, formatCurrency } from '../utils.js';
 import { getCurrentTier } from '../session.js';
 import { supabase } from '../supabaseClient.js';
 import { managerIsImprestEligible, parseImprestSheet } from '../imprestWorkbook.js';
+import { selectableProjects } from '../selectionOptions.js';
 
 let readerPromise;
 function excelReader() {
@@ -127,7 +128,7 @@ export function renderManagerImprestImport(container, onImported) {
         managers.forEach(person => manager.append(el('option', { value: person.id }, `${person.name} (${person.role})`)));
         const project = el('select');
         project.append(el('option', { value: '' }, 'Project / historic site unspecified'));
-        store.get('projects').forEach(item => project.append(el('option', { value: item.name }, item.name)));
+        selectableProjects(store.get('projects')).forEach(item => project.append(el('option', { value: item.name }, item.name)));
         selections.set(sheet.sheetName, { checked: false, manager: '', project: '', reviewed: false });
         checked.addEventListener('change', () => { selections.get(sheet.sheetName).checked = checked.checked; renderPreview(); });
         manager.addEventListener('change', () => { selections.get(sheet.sheetName).manager = manager.value; renderPreview(); });

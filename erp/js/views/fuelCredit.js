@@ -6,11 +6,12 @@ import { sectionHeader, statCard, statusPill, renderTable, actionButtons, openMo
 import { FUEL_STATIONS, FUEL_TYPES } from '../constants.js';
 import { printFuelCreditStatement } from '../print.js';
 import { pmsKind } from '../dashboardBasis.js';
+import { selectableProjects } from '../selectionOptions.js';
 
 function collectionFields() {
   return [
     { name: 'date', label: 'Date', type: 'date', required: true },
-    { name: 'project', label: 'Project / Site', type: 'select', required: true, options: [{ value: '', label: '— Select project —' }, ...store.get('projects').map((p) => ({ value: p.name, label: p.name }))] },
+    { name: 'project', label: 'Project / Site', type: 'select', required: true, options: [{ value: '', label: '— Select project —' }, ...selectableProjects(store.get('projects')).map((p) => ({ value: p.name, label: p.name }))] },
     { name: 'station', label: 'Filling Station', type: 'select', required: true, options: FUEL_STATIONS.map((s) => ({ value: s, label: s })) },
     { name: 'fuelType', label: 'Fuel Type', type: 'select', required: true, options: FUEL_TYPES.map((t) => ({ value: t, label: t })) },
     { name: 'pmsUse', label: 'PMS used for (required for PMS)', type: 'select', options: [

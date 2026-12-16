@@ -107,7 +107,7 @@ export function renderFuelWorkflow(container,{approvalsOnly=false,costsOnly=fals
   const heading=el('h3',{},approvalsOnly?'Fuel plans and earlier costs awaiting review':costsOnly?'Earlier Cost / Reimbursement Requests':'Fuel requests, station releases and earlier costs');
   const controls=el('div',{class:'filter-bar'});
   const project=el('select',{'aria-label':'Workflow project'},[el('option',{value:''},'All permitted projects'),
-    ...filterByProject(store.get('projects'),'name').map(p=>el('option',{value:p.name},p.name))]);
+    ...filterByProject(selectableProjects(store.get('projects')),'name').map(p=>el('option',{value:p.name},p.name))]);
   const state=el('select',{'aria-label':'Workflow status'},['All statuses','Submitted','Reviewed','Approved','Partially Collected','Collected','Partially Paid','Paid','Rejected'].map(x=>el('option',{value:x},x)));
   const message=el('p',{role:'status',class:'section-subtitle'});
   const list=el('div',{class:'approval-card-list'});

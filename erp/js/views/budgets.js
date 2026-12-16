@@ -2,11 +2,12 @@ import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatCurrency, formatDate, el } from '../utils.js';
 import { renderTable, actionButtons, sectionHeader, openModal, confirmDelete, statCard } from '../ui.js';
+import { selectableProjects } from '../selectionOptions.js';
 
 const CATEGORIES = ['Operations target','Diesel / AGO','PMS','Operator allowances','Logistics / transport','Maintenance','Staff / admin','Other'];
 
 function projectOptions() {
-  return [{ value:'', label:'— Company-wide —' }, ...store.get('projects').map(p => ({value:p.name,label:p.name}))];
+  return [{ value:'', label:'— Company-wide —' }, ...selectableProjects(store.get('projects')).map(p => ({value:p.name,label:p.name}))];
 }
 function amount(v){ return Number(v || 0); }
 function budgetTotal(r){ return ['dieselBudget','pmsBudget','allowancesBudget','logisticsBudget','maintenanceBudget','staffBudget','otherBudget'].reduce((s,k)=>s+amount(r[k]),0); }
