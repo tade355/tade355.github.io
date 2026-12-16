@@ -99,3 +99,12 @@
 @media(max-width:600px){.table-pagination{gap:6px}.table-pagination .table-page-range{flex:1 1 100%}.table-pagination select{flex:1}.table-pagination .btn{flex:1}}
 
 @media print{.table-pagination,.table-pagination-note{display:none!important}}
+
+/* Previously used beneficiary details stay in flow, including on phones. */
+.beneficiary-lookup,.beneficiary-name-field{grid-column:1/-1;min-width:0}
+.beneficiary-hint{display:block;color:var(--text-secondary);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.beneficiary-suggestions{display:grid;gap:6px;max-height:260px;overflow:auto;margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1)}
+.beneficiary-suggestions[hidden]{display:none}
+.beneficiary-option{display:grid;gap:3px;width:100%;min-height:48px;padding:10px 12px;text-align:left;border:1px solid var(--border);border-radius:8px;background:var(--surface-1);color:var(--text-primary);font:inherit;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+.beneficiary-option span{font-size:12px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.beneficiary-option:hover,.beneficiary-option:focus-visible{border-color:var(--brand);outline:2px solid var(--brand);outline-offset:1px}

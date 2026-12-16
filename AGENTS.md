@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-16 (Codex): Fund Request forms suggest complete previously used beneficiaries from filterFundRequests-permitted history. Explicit selection fills name/number/bank together, retains leading zeros, permits edits and clears stale autofilled values when the selected name changes. No financial records, browser bank-detail storage, extra data loads or SQL changes.
+  Waiting on the owner: nothing; refresh after deployment.
+  Next agent: beneficiaryHistory unit tests and beneficiary_suggestions_smoke cover scoped visibility, ambiguous names, editable details, keyboard use, leading zeros and phone/desktop themes. Never feed unfiltered payroll or request data into suggestions.
+
 - 2026-12-16 (Claude): the Actions/Flags card is folded by default in the Daily Operations Dashboard (on screen, `views/dailyDashboard.js`) and in the downloaded HTML (`dashboardHtml.js`). It is a native `<details>` showing the flag count and the critical count; it opens on click, opens automatically for printing, and the on-screen open state is remembered in `localStorage` (`ddFlagsOpen`).
   Waiting on the owner: nothing. Regenerate a downloaded dashboard to get the folded card; old files are unchanged.
   Next agent: `flags` items are `{text, action, tone}`; keep the on-screen and downloaded versions in step. 654 tests pass; dailyDashboard smoke passes at 390 and 1440 px.
@@ -131,15 +135,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-15 (Codex): replaced the whole-store navigation barrier with generated page/tab data contracts, four-slot shared loading, complete per-collection commits, safe post-save revisions and bounded read/auth timeouts. Stable per-file addresses/core preloads and deferred ancillary code reduce cold loads. Existing vendor/checkpoint/Osaro features are preserved.
   Waiting on the owner: nothing; no SQL, financial records or schema changed. Refresh once after deployment. See erp/PERFORMANCE_LOADING.md; run node tools/version_modules.cjs <release> to regenerate both dependency contracts and content hashes before publishing.
   Next agent: 646 unit tests, 28 routes at phone/desktop widths, scoped 2001-row/failure/retry/backup, startup, paging/export/print and lazy-tab checks pass. Preserve complete required histories, strict global backup checks, source-version cache invalidation and no automatic retry/abort of financial writes. Direct-view fixture tests stub readiness; full-boot tests use the actual loader.
-
-- 2026-12-15 (Codex): separate Osaro financial WhatsApp update alongside the unchanged daily English/Chinese messages. Uses accepted openings, existing receipt links, per-dozer rental accrual and referenced other vendor charges from the same Rental Statements builder. Other-charge entries are liabilities, not new cash payments. Reference/fingerprint uniqueness and linked-source checks prevent common duplicate posting.
-  Waiting on the owner: run `20261214_rental_vendor_charges.sql` once to enable other-charge records. No live records or private amounts were inserted. The owner supplied confirmation that the earlier accepted opening/receipt SQL succeeded.
-  Next agent: run osaroFinancialMessage tests, vendorCharges tests and the Osaro finance/owner message smoke tests. Keep the day-based message and WeeWood English/Chinese formats unchanged; do not auto-import internal remarks or treat cash as another charge.
-
-
-- 2026-12-14 (Codex): rental statements optionally use dated accepted vendor openings and links to existing receipt sources. Earlier accrual is replaced at vendor level; linked cash replaces its dozer/reserve allocations once. Dozer hours and day entitlements stay unchanged. Linked receipt amounts cannot be allocated again as fresh cash.
-  Waiting on the owner: run the private accepted-balance SQL, which includes `20261214_rental_vendor_checkpoints.sql`; no live database records have been changed by this code deployment.
-  Next agent: verify vendorCheckpoints tests, linked-source mismatch/export guards, from/to carry-forward, selected-dozer blocking and rental statement printing. Keep private financial data out of the public repository.
 
 ## Migrations
 

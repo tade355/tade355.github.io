@@ -3,6 +3,7 @@ import { compareRequestSubmissions, formatRequestSubmission, requestSubmittedAt 
 import { isOperatorAccount } from '../operatorPortalData.js';
 import { attachLogisticsFields } from '../logisticsForm.js';
 import { requestCategoryLabel } from '../requestCostClassification.js';
+import { attachBeneficiarySuggestions } from '../beneficiarySuggestions.js';
 import { loadSignatureStates, signatureSummary, decideSignature, canEditRequestBeforeApproval } from '../fundSignatures.js';
 import { selectableProjects, selectableEmployees, selectableMachines } from '../selectionOptions.js';
 import { requestSubmissionDate } from '../dateUtils.js';
@@ -265,6 +266,11 @@ function openRequestForm(record, onSaved, defaults={}) {
       accountNumberField.querySelector('input').inputMode = 'numeric';
       const bankField = textField('recipientBank', 'Bank', 'text', recipient.bankName || '', true);
       const recipientGrid = el('div', { class: 'form-grid-2' }, [accountNameField, accountNumberField, bankField]);
+      accountNameField.classList.add('beneficiary-name-field');
+      recipientGrid.insertBefore(attachBeneficiarySuggestions({
+        name:accountNameField.querySelector('input'),number:accountNumberField.querySelector('input'),bank:bankField.querySelector('input'),
+        history:filterFundRequests(store.get('fundRequests')),
+      }),accountNumberField);
       const moreDetails = el('details', { class: 'request-more-details' }, [
         el('summary', {}, 'More details (optional)'), submittedByField, concernedField,
       ]);
