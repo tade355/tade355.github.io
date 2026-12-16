@@ -181,6 +181,7 @@ function openRepaymentsModal(loan, onSaved) {
   }
   openPaymentLedgerModal({
     title: `Repayments — ${loan.lender}`,
+    paymentAccounts:{initialName:loan.lender},
     entryNoun: 'Repayment',
     collection: 'loanRepayments',
     parentIdField: 'loanId',

@@ -2,6 +2,7 @@ import { store } from './store.js';
 import { formatCurrency, formatDate, el } from './utils.js';
 import { todayISOString } from './dateUtils.js';
 import { openCustomModal, closeModal, renderTable, actionButtons, confirmDelete, showToast } from './ui.js';
+import { paymentAccountLookup } from './paymentAccountLookup.js';
 
 const PAYMENT_METHODS = ['Cash', 'Transfer', 'Cheque', 'Other'];
 
@@ -31,7 +32,7 @@ function selectField(name, label, options, value) {
 // used for the button, the empty-state text, the delete confirmation, and
 // the toast, so every surface stays correctly worded for its own domain.
 export function openPaymentLedgerModal({
-  title, entryNoun, collection, parentIdField, parentId, rowsFor, summaryText, onSaved, afterSave,
+  title, entryNoun, collection, parentIdField, parentId, rowsFor, summaryText, onSaved, afterSave, paymentAccounts,
 }) {
   openCustomModal({
     title,
@@ -49,6 +50,7 @@ export function openPaymentLedgerModal({
       const referenceField = textField('reference', 'Reference', 'text', '');
       const notesField = textField('notes', 'Notes', 'text', '');
       const formGrid = el('div', { class: 'form-grid-2' }, [dateField, amountField, methodField, referenceField]);
+      if(paymentAccounts)formGrid.appendChild(paymentAccountLookup(paymentAccounts));
 
       const addBtn = el('button', { type: 'button', class: 'btn btn-primary' }, `+ Log ${entryNoun}`);
       let editingId = null;

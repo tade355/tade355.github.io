@@ -5,6 +5,8 @@ import { supabase } from '../supabaseClient.js';
 import { el, formatDate, formatCurrency } from '../utils.js';
 import { statCard, renderTable } from '../ui.js';
 import { allowanceClaimBlock, allowanceClaimStatus, allowanceLedgerRows } from '../allowanceClaims.js';
+import { attachBeneficiarySuggestions } from '../beneficiarySuggestions.js';
+import { permittedBeneficiaryHistory } from '../beneficiaryAccountAccess.js';
 
 const cardStyle='padding:20px;margin:16px 0;border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere';
 async function rpc(name,args){try{return await supabase.rpc(name,args);}catch(error){return {data:null,error};}}
@@ -49,6 +51,7 @@ export async function renderMyAllowanceCycles(container,employee,{requestFor=fal
     request.addEventListener('click',()=>{
       request.disabled=true;
       const form=el('form',{class:'allowance-beneficiary-form'});
+      const reviewer=getCurrentUser()?.id;
       const name=el('input',{required:true,minlength:3,maxlength:120,value:beneficiary?.name||employee.name||'',autocomplete:'name'});
       const account=el('input',{required:true,pattern:'[0-9]{10}',inputmode:'numeric',maxlength:10,value:beneficiary?.number||'',autocomplete:'off'});
       const bank=el('input',{required:true,minlength:2,maxlength:120,value:beneficiary?.bank||'',autocomplete:'off'});
@@ -57,7 +60,13 @@ export async function renderMyAllowanceCycles(container,employee,{requestFor=fal
       const cancel=el('button',{type:'button',class:'btn btn-ghost',onClick:()=>{preview.replaceChildren();request.disabled=false;}},'Cancel');
       const message=el('p',{role:'status'});
       form.append(el('strong',{},'Review operator payment details'),el('p',{},'The amount and period are calculated automatically. Confirm the operator’s bank details; Accounts will verify them before payment.'),
-        el('label',{class:'field'},['Account name',name]),el('label',{class:'field'},['10-digit account number',account]),el('label',{class:'field'},['Bank',bank]),
+        el('label',{class:'field'},['Account name',name]),
+        attachBeneficiarySuggestions({name,number:account,bank,history:async()=>{
+          const previous=beneficiary ? [{items:[{accountName:beneficiary.name,accountNumber:beneficiary.number,bankName:beneficiary.bank}]}] : [];
+          try{return [...await permittedBeneficiaryHistory(),...previous];}
+          catch(error){if(getCurrentUser()?.id===reviewer&&previous.length)return previous;throw error;}
+        }}),
+        el('label',{class:'field'},['10-digit account number',account]),el('label',{class:'field'},['Bank',bank]),
         el('label',{class:'allowance-review-confirm'},[reviewed,el('span',{},'I have cross-checked the work hours, earnings, recorded payments and outstanding balance for this period. Earlier requested amounts are excluded.')]),
         el('div',{class:'filter-bar'},[confirm,cancel]),message);
       preview.replaceChildren(form);name.focus();

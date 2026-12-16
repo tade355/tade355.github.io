@@ -5,6 +5,7 @@ import { renderTable } from '../ui.js';
 import { parseOperatorAllowanceSheet } from '../operatorAllowanceImport.js';
 import { allowancePayeeFor, isOwnedOperatorAllowancePaymentFor } from '../ownedOperatorAllowance.js';
 import { allowancePaymentDeleteBlocker } from '../allowancePaymentDelete.js';
+import { paymentAccountLookup } from '../paymentAccountLookup.js';
 
 const XLSX_URL = 'vendor/xlsx.core.min.js';
 const MARKER = 'Imported allowance reconciliation';
@@ -208,6 +209,9 @@ export function renderOperatorAllowanceTools(container, refresh) {
     finally { save.disabled = false; }
   });
   paymentCard.appendChild(el('div', { class: 'imp-row' }, [paymentOperator, paymentDate, paymentAmount, save]));
+  const paymentAccounts=paymentAccountLookup();
+  paymentOperator.addEventListener('change',()=>paymentAccounts.setQuery(allowancePayeeFor(paymentOperator.value)));
+  paymentCard.appendChild(paymentAccounts);
   paymentCard.appendChild(el('h3', { class: 'subsection-title' }, 'Allowance payment history'));
   paymentCard.appendChild(deletedNote);
   paymentCard.appendChild(historySlot);

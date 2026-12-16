@@ -13,3 +13,9 @@ test('operational pages omit unrelated attachments but include full financial an
  assert.ok(dataForModule('views/dozerRentPayments.js').includes('dozerVendorCredits'));
  assert.deepEqual(dataForRoute('backup'),ALL_DATA_COLLECTIONS);assert.deepEqual(dataForRoute('unknown'),ALL_DATA_COLLECTIONS);
 });
+
+test('optional bank history remains behind its explicit loader instead of slowing allowance page opens',()=>{
+ assert.ok(!dataForModule('views/operatorAllowanceClaims.js').includes('fundRequests'));
+ assert.ok(dataForModule('beneficiaryAccountHistory.js').includes('fundRequests'));
+ assert.ok(dataForModule('beneficiaryAccountHistory.js').includes('recordSupersessions'));
+});

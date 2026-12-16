@@ -370,6 +370,7 @@ export function renderAccounting(container) {
     function openForm(record) {
       openModal({
         title: record ? 'Edit Expense' : 'Add Expense',
+        paymentAccounts:{nameField:'payee'},
         fields: fields(),
         initial: record || { date: todayISOString() },
         submitLabel: record ? 'Save Changes' : 'Add Expense',

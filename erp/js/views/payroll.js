@@ -6,6 +6,7 @@ import { renderTable, actionButtons, statusPill, sectionHeader, openCustomModal,
 import { printPayslip, printPayrollRegister, printSalaryStatement } from '../print.js';
 import { getCurrentUser } from '../session.js';
 import { employmentCategory } from '../employmentCategory.js';
+import { paymentAccountLookup } from '../paymentAccountLookup.js';
 
 function employeeLabel(id) {
   const e = store.get('employees').find((x) => x.id === id);
@@ -336,6 +337,9 @@ function openPaymentForm(run, employeeId, onSaved) {
     const field = (label,node) => el('label',{class:'field'},[el('span',{class:'field-label'},label),node]);
     container.appendChild(el('div',{class:'notice notice-info'},'Enter the amount actually transferred. You can record another instalment later.'));
     container.appendChild(field('Staff member',select));
+    const accounts=paymentAccountLookup({initialName:employeeNameOnly(select.value)});
+    select.addEventListener('change',()=>accounts.setQuery(employeeNameOnly(select.value)));
+    container.appendChild(accounts);
     container.appendChild(field('Amount paid (₦)',amount));
     container.appendChild(field('Payment date',date));
     container.appendChild(field('Bank reference',reference));

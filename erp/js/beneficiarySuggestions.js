@@ -1,9 +1,10 @@
 import { el } from './utils.js';
 import { beneficiaryHistory, suggestBeneficiaries } from './beneficiaryHistory.js';
 
-// No localStorage, network calls or writes: use the caller's permitted history.
+// No persistence or writes. An optional history loader is called on first use.
 export function attachBeneficiarySuggestions({name,number,bank,history}) {
-  const accounts = beneficiaryHistory(history);
+  let accounts = beneficiaryHistory(Array.isArray(history) ? history : []);
+  let loaded = typeof history !== 'function', loading = false;
   const id = 'beneficiary-' + crypto.randomUUID();
   const hint = el('small',{id:id+'-hint',class:'beneficiary-hint'},'Type an account name to find previously used accounts. Check all details before submitting.');
   const list = el('div',{id,class:'beneficiary-suggestions','aria-label':'Previously used beneficiary accounts'});
@@ -13,6 +14,18 @@ export function attachBeneficiarySuggestions({name,number,bank,history}) {
   name.setAttribute('aria-describedby',id+'-hint');
   name.autocomplete = 'off';
   let applied = null, filling = false, dismissed = false;
+  async function ensureHistory() {
+    if(loaded || loading)return;
+    loading=true;hint.textContent='Loading previously used accounts…';
+    try {
+      const rows=await history();
+      accounts=beneficiaryHistory(rows);loaded=true;
+      hint.textContent=accounts.length ? 'Choose a previous account and check all details before submitting.' : 'No complete previous accounts found. Enter and check the payment details.';
+      if(host.isConnected && !dismissed)refresh();
+    } catch {
+      hint.textContent='Previous accounts could not be loaded. You can still enter the payment details manually.';
+    } finally {loading=false;}
+  }
   function hide() { list.hidden=true;name.setAttribute('aria-expanded','false'); }
   function refresh() {
     const matches = suggestBeneficiaries(accounts,name.value);
@@ -40,12 +53,13 @@ export function attachBeneficiarySuggestions({name,number,bank,history}) {
       applied=null;
       hint.textContent='Account name changed. Choose an account or enter and check its details.';
     }
-    dismissed=false;refresh();
+    dismissed=false;ensureHistory();refresh();
   });
-  name.addEventListener('focus',()=>{if(!dismissed)refresh();});
+  name.addEventListener('focus',()=>{ensureHistory();if(!dismissed)refresh();});
   name.addEventListener('keydown',event=>{
     if(event.key==='Escape'){dismissed=true;hide();}
     if(event.key==='ArrowDown'&&!list.hidden){event.preventDefault();list.querySelector('button')?.focus();}
+    if(event.key==='Enter'&&!list.hidden){event.preventDefault();list.querySelector('button')?.focus();}
   });
   const host=el('div',{class:'beneficiary-lookup'},[hint,list]);
   host.addEventListener('keydown',event=>{if(event.key==='Escape'){dismissed=true;hide();name.focus();}});

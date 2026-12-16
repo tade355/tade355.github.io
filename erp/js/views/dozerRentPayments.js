@@ -10,6 +10,7 @@ import { printDozerSettlement, printDozerRentalStatement } from '../print.js';
 import { getCurrentTier, getCurrentUserId } from '../session.js';
 import { dozerRatesAsOf } from '../rateHistory.js';
 import { currentOwnerSettlements } from '../rentSettlementBasis.js';
+import { paymentAccountLookup } from '../paymentAccountLookup.js';
 import { officeRentalUsage, matchesRentalEquipment, rentalDailyLedger, internalExtraHourAllowances, rentalLedgerStart } from '../rentalHours.js';
 
 function rentedDozers() {
@@ -293,6 +294,8 @@ function openSettlementForm(record, refresh) {
       const periodStartField = textField('periodStart', 'Period Start', 'date', record?.periodStart, true);
       const periodEndField = textField('periodEnd', 'Period End', 'date', record?.periodEnd, true);
       const topGrid = el('div', { class: 'form-grid-2' }, [equipmentField, periodStartField, periodEndField]);
+      const paymentAccounts=paymentAccountLookup({initialName:dozers.find(d=>d.name===equipmentField.querySelector('select').value)?.ownerName||''});
+      equipmentField.querySelector('select').addEventListener('change',()=>paymentAccounts.setQuery(dozers.find(d=>d.name===equipmentField.querySelector('select').value)?.ownerName||''));
 
       const daysField = textField('daysWorked', 'Days Worked (8 office hours = 1 day)', 'number', record?.daysWorked ?? 0, true);
       daysField.querySelector('input').step = '0.125';
@@ -301,6 +304,7 @@ function openSettlementForm(record, refresh) {
       const repairsField = textField('repairsCost', 'Repairs Cost (₦)', 'number', record?.repairsCost ?? 0);
       const paidField = textField('amountPaidToOwner', 'Amount Paid to Owner (₦)', 'number', record?.amountPaidToOwner ?? 0);
       const numbersGrid = el('div', { class: 'form-grid-2' }, [daysField, rentalField, feeField, repairsField, paidField]);
+      numbersGrid.appendChild(paymentAccounts);
 
       const balanceDisplay = el('strong', {}, formatCurrency(0));
       const balanceRow = el('div', { class: 'line-items-total' }, [el('span', {}, 'Balance (− company owes / + company credit):'), balanceDisplay]);

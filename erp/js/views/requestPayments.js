@@ -79,7 +79,7 @@ export function renderRequestPayments(container) {
           if(signatures){openSignedPaymentForm(r,loadApprovalHistory).catch(error=>window.alert(error.message));return;}
           const token=crypto.randomUUID();
           if(!recipient.accountNumber||!recipient.bankName){window.alert('Recipient bank details are incomplete. Resolve these before payment.');return;}
-          openModal({title:'Record completed payment · '+r.id,fields:[
+          openModal({title:'Record completed payment · '+r.id,paymentAccounts:{history:[{...r,items:[recipient]}],initialName:recipient.accountName,approved:true},fields:[
             {name:'amount',label:'Amount actually transferred (₦)',type:'number',min:0,required:true},
             {name:'paidAt',label:'Payment date',type:'date',required:true},
             {name:'paymentReference',label:'Bank transfer reference / receipt reference',required:true},

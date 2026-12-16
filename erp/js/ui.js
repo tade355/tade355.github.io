@@ -87,7 +87,7 @@ export function openCustomModal({ title, build, wide }) {
   if (firstInput) firstInput.focus();
 }
 
-export function openModal({ title, fields, initial = {}, onSubmit, submitLabel = 'Save' }) {
+export function openModal({ title, fields, initial = {}, onSubmit, submitLabel = 'Save', paymentAccounts }) {
   if (!modalRoot) return;
   if (modalDraftSaver) modalDraftSaver();
   modalDraftSaver = null;
@@ -153,6 +153,17 @@ export function openModal({ title, fields, initial = {}, onSubmit, submitLabel =
   };
   form.addEventListener('change',refreshFieldVisibility);
   refreshFieldVisibility();
+
+  if(paymentAccounts){
+    const lookup=el('div');form.append(lookup);
+    import('./paymentAccountLookup.js').then(({paymentAccountLookup})=>{
+      if(!lookup.isConnected)return;
+      const input=paymentAccounts.nameField ? form.elements[paymentAccounts.nameField] : null;
+      const panel=paymentAccountLookup({...paymentAccounts,initialName:input?.value||paymentAccounts.initialName||''});
+      lookup.replaceChildren(panel);
+      input?.addEventListener('input',()=>panel.setQuery(input.value));
+    }).catch(()=>{if(lookup.isConnected)lookup.textContent='Account lookup unavailable. Check the payment instruction.';});
+  }
 
   const draftStatus = el('span', { class: 'form-draft-status', role: 'status' }, savedDraft ? 'Draft restored from this device.' : (key ? 'Entries save automatically on this device.' : ''));
   if (fields.some((field) => field.type === 'attachments') && key) draftStatus.textContent += ' Attachments may need to be added again after a refresh.';

@@ -104,7 +104,7 @@ export async function openSignedPaymentForm(request, onSaved = () => {}) {
   const recipient=current.items?.[0]||{};
   if(!recipient.accountNumber||!recipient.bankName)throw new Error('Recipient bank details are incomplete. Resolve these before recording payment.');
   const token=crypto.randomUUID();
-  openModal({title:'Record payment already made · '+current.id,fields:[
+  openModal({title:'Record payment already made · '+current.id,paymentAccounts:{history:[{...current,items:[recipient]}],initialName:recipient.accountName,approved:true},fields:[
     {name:'amount',label:'Amount actually paid (NGN)',type:'number',min:0,step:'0.01',required:true},
     {name:'paidAt',label:'Actual payment date',type:'date',required:true},
     {name:'paymentReference',label:'Transfer / receipt reference',required:true},

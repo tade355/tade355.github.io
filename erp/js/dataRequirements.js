@@ -494,6 +494,13 @@ export const PAGE_DATA_REQUIREMENTS={
  ]
 };
 const MODULE_DATA_REQUIREMENTS={
+ "beneficiaryAccountHistory.js": [
+  "employees",
+  "fundRequests",
+  "operations",
+  "projects",
+  "recordSupersessions"
+ ],
  "globalSearch.js": [
   "customers",
   "employees",

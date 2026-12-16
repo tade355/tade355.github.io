@@ -1,7 +1,7 @@
 // Conservative source-derived data contracts. Includes lazy secondary tabs and
 // context field names, so a page never silently calculates from unloaded rows.
 const fs=require('fs'),path=require('path'),root=path.resolve(__dirname,'../erp/js');
-const boundaries=new Set(['resourceManagement','dieselManagement','hr','projects','purchasing','fleet'].map(name=>'views/'+name+'.js'));
+const boundaries=new Set([...['resourceManagement','dieselManagement','hr','projects','purchasing','fleet'].map(name=>'views/'+name+'.js'),'beneficiaryAccountAccess.js']);
 function generate(){
  const store=fs.readFileSync(path.join(root,'store.js'),'utf8'),config=store.slice(store.indexOf('const CONFIG ='),store.indexOf('const COLLECTIONS'));
  const all=[...config.matchAll(/^  (\w+):\s*\{/gm)].map(m=>m[1]).sort();
