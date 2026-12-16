@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-16 (Claude): the Actions/Flags card is folded by default in the Daily Operations Dashboard (on screen, `views/dailyDashboard.js`) and in the downloaded HTML (`dashboardHtml.js`). It is a native `<details>` showing the flag count and the critical count; it opens on click, opens automatically for printing, and the on-screen open state is remembered in `localStorage` (`ddFlagsOpen`).
+  Waiting on the owner: nothing. Regenerate a downloaded dashboard to get the folded card; old files are unchanged.
+  Next agent: `flags` items are `{text, action, tone}`; keep the on-screen and downloaded versions in step. 654 tests pass; dailyDashboard smoke passes at 390 and 1440 px.
+
 - 2026-12-16 (Codex): allowance statements retain excluded trekking/maintenance/repair/test-running/idling activity with recorded excluded hours, zero allowance and source reason/remark in preview, CSV and print. Mixed days keep payable hours separate; informational entries do not change earnings, payments, checkpoints or balances.
   Waiting on the owner: nothing for the display change; the separate allowance-claim overlap blocker needs a current read-only SQL check before a database correction. No payroll or payment records changed.
   Next agent: run allowance_excluded_days_smoke, allowance_settlement_cutoff_smoke and allowance_records_layout_smoke; preserve saved payroll and prevent excluded activity from accruing pay.

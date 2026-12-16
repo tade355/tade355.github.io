@@ -96,10 +96,20 @@ function flagsBanner(flags) {
   const items = flags.slice(0, 12).map((f) => el('li', { class: `dd-flag dd-flag-${f.tone}` }, [
     f.text, f.action ? el('span', {}, [' ', el('strong', {}, 'Action:'), ` ${f.action}`]) : null,
   ]));
-  return el('div', { class: 'dd-banner' }, [
-    el('h4', {}, 'Actions/Flags'),
+  const critical = flags.filter((f) => f.tone === 'critical').length;
+  const summary = el('summary', {}, [
+    el('h4', {}, `Actions/Flags (${flags.length})`),
+    critical ? el('span', { class: 'dd-banner-critical' }, `${critical} critical`) : null,
+    el('span', { class: 'dd-banner-hint' }, ''),
+  ]);
+  const banner = el('details', { class: 'dd-banner' }, [
+    summary,
     items.length ? el('ul', {}, items) : el('p', { class: 'section-subtitle' }, 'Nothing to flag for this day.'),
   ]);
+  // Folded by default; the choice is remembered on this device.
+  try { banner.open = localStorage.getItem('ddFlagsOpen') === '1'; } catch (_) { /* private window: stay folded */ }
+  banner.addEventListener('toggle', () => { try { localStorage.setItem('ddFlagsOpen', banner.open ? '1' : '0'); } catch (_) { /* ignore */ } });
+  return banner;
 }
 
 // Prints the dashboard page itself: body.print-page keeps the page content and
@@ -121,7 +131,10 @@ function downloadHtml(d, link, event) {
 
 function printPage() {
   document.body.classList.add('print-page');
-  const done = () => { document.body.classList.remove('print-page'); window.removeEventListener('afterprint', done); };
+  // A folded Actions/Flags list would print as a single line: open it for the print.
+  const folded = [...document.querySelectorAll('details.dd-banner:not([open])')];
+  folded.forEach((node) => { node.open = true; });
+  const done = () => { document.body.classList.remove('print-page'); folded.forEach((node) => { node.open = false; }); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
   window.print();
 }

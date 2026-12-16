@@ -88,7 +88,14 @@ export const DASHBOARD_CSS = String.raw`  :root {
     margin-bottom: 18px;
     font-size: 11.5px;
   }
-  .banner h3 { margin: 0 0 3px; font-size: 11.5px; color: #7a5600; }
+  .banner > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+  .banner > summary::-webkit-details-marker { display: none; }
+  .banner > summary::before { content: '\25B8'; font-size: 10px; color: #7a5600; }
+  .banner[open] > summary::before { content: '\25BE'; }
+  .banner h3 { margin: 0; font-size: 11.5px; color: #7a5600; }
+  .banner[open] > summary { margin-bottom: 3px; }
+  .banner .crit { font-weight: 700; color: var(--critical, #b3261e); }
+  @media print { .banner > summary::before { content: ''; } }
   .banner ul { margin: 0; padding-left: 15px; }
   .banner li { margin: 1px 0; color: #5c4300; line-height: 1.35; }
 
@@ -300,6 +307,8 @@ export function buildDashboardHtml(d, { expectedHaPer8 = 1.3, idealStart = '7:00
     ? d.flags.map((f) => `    <li>${esc(f.text)}${f.action ? ` <strong>Action:</strong> ${esc(f.action)}` : ''}</li>`).join('\n')
     : '    <li>Nothing to flag for this day.</li>';
 
+  const flagCritical = d.flags.filter((f) => f.tone === 'critical').length;
+
   // --------------------------------------------------------- 1 operations
   const opRows = d.operations.rows.map((r) => {
     const baseLabel = r.operator ? `${r.reported ? `<strong>${esc(r.equipment)}</strong>` : esc(r.equipment)} <span class="src">· ${esc(shortName(r.operator))}</span>` : (r.reported ? `<strong>${esc(r.equipment)}</strong>` : esc(r.equipment));
@@ -465,12 +474,20 @@ ${DASHBOARD_CSS}
 
 <main>
 
-<div class="banner">
-  <h3>Actions/Flags</h3>
+<details class="banner" id="flags">
+  <summary><h3>Actions/Flags (${d.flags.length})</h3>${flagCritical ? `<span class="crit">${flagCritical} critical</span>` : ''}</summary>
   <ul>
 ${flagItems}
   </ul>
-</div>
+</details>
+<script>
+// Folded on screen; opened while printing so the list is not lost on paper.
+(function () {
+  var box = document.getElementById('flags'), was = false;
+  window.addEventListener('beforeprint', function () { was = box.open; box.open = true; });
+  window.addEventListener('afterprint', function () { box.open = was; });
+})();
+</script>
 
 <!-- ============ SECTION 1 — OPERATIONS ============ -->
 <section id="operations">
