@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-16 (Codex): allowance statements retain excluded trekking/maintenance/repair/test-running/idling activity with recorded excluded hours, zero allowance and source reason/remark in preview, CSV and print. Mixed days keep payable hours separate; informational entries do not change earnings, payments, checkpoints or balances.
+  Waiting on the owner: nothing for the display change; the separate allowance-claim overlap blocker needs a current read-only SQL check before a database correction. No payroll or payment records changed.
+  Next agent: run allowance_excluded_days_smoke, allowance_settlement_cutoff_smoke and allowance_records_layout_smoke; preserve saved payroll and prevent excluded activity from accruing pay.
+
 - 2026-12-15 (Claude): an operator can be paid the same amount twice in one day. Expenses whose description is "Operator allowance payment — manual entry" (typed with Record payment) are never merged by `uniqueFinancialRecords`; imported and resent copies still are. The button now asks "Record another payment of the same amount?" instead of refusing. Same session, earlier: the expense duplicate key includes the payee (two operators paid the same amount on one day were collapsed into one on screen and in every total). Nothing was ever deleted by these rules; they only hid rows.
   Waiting on the owner: nothing. Rows hidden by the old rule reappear on reload.
   Next agent: the manual-entry wording is matched by a regex in `requestDuplicates.js`; if that description text changes in `operatorAllowanceReconciliation.js`, change both (`requestDuplicates.test.js` fails if they drift apart for the typed case only through the wording, so keep them together). `tools/allowance_tab_data_smoke.cjs` covers the confirm-then-keep-both flow.
@@ -132,37 +136,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-14 (Codex): rental statements optionally use dated accepted vendor openings and links to existing receipt sources. Earlier accrual is replaced at vendor level; linked cash replaces its dozer/reserve allocations once. Dozer hours and day entitlements stay unchanged. Linked receipt amounts cannot be allocated again as fresh cash.
   Waiting on the owner: run the private accepted-balance SQL, which includes `20261214_rental_vendor_checkpoints.sql`; no live database records have been changed by this code deployment.
   Next agent: verify vendorCheckpoints tests, linked-source mismatch/export guards, from/to carry-forward, selected-dozer blocking and rental statement printing. Keep private financial data out of the public repository.
-
-
-- 2026-12-14 (Claude): layout and safety pass, all on master (done 12 Dec). Daily Operations Dashboard, Station Ledger and Operations tables use the compact register style with right-aligned figure headings (`renderTable` now takes `column.numeric` and `column.shortLabel`; `.compact-record-table td.cell-wrap` is narrower); diesel and overtime rates have one source in `rules.js` (`rules.test.js` fails if a copy drifts); removed the unused `views/dashboard.js` and `views/dashboardFleet.js` and the duplicate sidebar entry; added `erp/supabase/RUN_ORDER.md` (order for 0041 onward, files that must never be re-run); `tools/smoke_test.cjs` now fails when a page is redirected to home.
-  Migration check run by the owner on 14 Dec 2026 (`erp/supabase/CHECK_MIGRATIONS.sql`, results in RUN_ORDER.md): everything is live except `20261205_shared_machine_repairs.sql`, which the owner still has to run; the three newest files (`20261213_operator_allowance_fleet`, `20261214_rental_credit_precision`, `20261214_dozer_vendor_credits`) were not covered, so re-run the check after the owner runs them. Waiting on the owner: whether the diesel chain should always start 10 Oct 2026 (for non-REX projects it starts at the dashboard's "Cumulative since" date, `dailyDashboardData.js:65`); the October decisions (duplicate oil requests FR-78 and FR-112, Gladness's 19 Oct oil request).
-  Next agent: read-only review found privacy gaps that depend on which migrations are live (payroll run headers readable by Staff, `remote_sync_queue` open to all signed-in users, `fuel_workflows` data readable by any employee on the project, anon can call `next_record_id`). `computeProjectStats` and the daily dashboard now have fixture tests (`profitStats.test.js`); the deal-day rule in this file was corrected to match the code. The full `tools/smoke_test.cjs` run takes about 8 minutes: do not pipe it through `tail` with a short timeout. In your own screenshot scripts wait for the My Work Today heading before changing the hash, or the router sends the page home.
-
-- 2026-12-14 (Codex): daily rental owner updates now say No work instead of Report pending, with matching Chinese wording and no pending-report footer. This is display wording only; no hours, paid days, cycle boundaries or records changed.
-  Waiting on the owner: nothing; no SQL required.
-  Next agent: rentalOwnerMessage tests and phone/desktop rental_owner_message_smoke pass. Preserve vendor isolation and private-business exclusions.
-
-- 2026-12-14 (Codex): rental vendor/settlement balances display company debit negative and company credit positive on screens, CSV and PDF/HTML. Separate vendor reserves load read-only, enter vendor summaries once, remain outside machine-day filters, and are excluded from allocatable cash. Latest split-payment and WhatsApp changes are preserved.
-  Waiting on the owner: no additional SQL if dozer_vendor_credits already exists from an authorized reconciliation. Generic optional setup is 20261214_dozer_vendor_credits.sql; no migration or financial data was executed by this code release.
-  Next agent: 619 unit tests and rental_statement, rental_payment_split and rental_owner_message phone/desktop smokes pass. Preserve source-payment capacity checks, cross-vendor separation, full-data exports and positive credit / negative debit labels. Private reconciliation files stay outside the public repository.
-
-- 2026-12-14 (Codex): added vendor/date WhatsApp rental owner message previews under Rent Payments. WeeWood has separate English and Chinese copy actions/notes; other vendors use English. Messages use the existing capped owner-hour ledger, allocated days, transfers and configured cycle through the selected date, distinguishing pending reports from explicit no-work reports. No automatic sending or financial writes.
-  Waiting on the owner: nothing for message generation; prior private receipt/precision setup remains separate and unconfirmed.
-  Next agent: run rentalOwnerMessage.test.js and rental_owner_message_smoke.cjs. Preserve owner-only content: no private business hours, payments, financial margins or internal remarks.
-
-
-- 2026-12-14 (Codex): rental payment allocation now accepts multiple dozers with unequal days, dated daily rates, calculated amounts and an unallocated balance. Uses the existing Accounts payment once, a fresh cap check and a single atomic multi-row insert; no new expense or payment is created. Statements read the same credits.
-  Waiting on the owner: nothing for the split form; no live financial records or schema were changed. The separate rental-credit precision migration in the prior note remains unconfirmed.
-  Next agent: test rental_payment_split_smoke.cjs, rentalAllocation tests and store.integration.test.js. The form supports two-decimal days on the existing schema; preserve prior private receipt work and financial access.
-
-
-- 2026-12-14 (Codex): prepared generic rental-credit/transfer day precision migration; existing money and entitlements are unchanged. Private receipt bookkeeping is outside the public repo and uses current signed payment RPCs, separate mobilization/prior debt/current credits, strict duplicate guards and a repeat-safe transaction.
-  Waiting on the owner: run the private receipt script (it includes 20261214_rental_credit_precision.sql), then share the result tables; neither schema nor financial data has been changed live.
-  Next agent: preserve the new rental statements and allowance-fleet changes already on master. Recheck partial-day credits against currency, source receipt totals and unmatched payments after the owner runs the script; never publish the private payment file.
-
-- 2026-12-13 (Codex): allowance statement live-work cutoff starts at its approved opening checkpoint. Previously, with no later saved run, pre-checkpoint operations could be replayed into the brought-forward balance. Later earnings, payments and saved-run coverage remain intact.
-  Waiting on the owner: fresh SQL output to verify the requested private settlement in the live database; no data or schema changes deployed.
-  Next agent: run tools/allowance_settlement_cutoff_smoke.cjs and allowance_records_layout_smoke.cjs. Synthetic cutoff/live/saved-run checks and all 594 unit tests pass. Keep settlement data private; do not claim live verification from synthetic tests.
 
 ## Migrations
 

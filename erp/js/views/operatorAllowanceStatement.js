@@ -76,16 +76,28 @@ export function buildOperatorAllowanceStatement(employeeId, from, to) {
     note: 'Daily work after last approved allowance run',
   }));
 
+  // Informational only, including dates covered by saved runs. Never accrue pay.
+  store.get('operations').filter(row => row.operatorId === employeeId
+    && allowanceEquipment().has(row.equipment) && !isOperatorAllowanceWork(row)
+    && row.date >= from && row.date <= to).forEach(row => {
+    const activity = [row.operationType, row.workType].filter(Boolean).join(' / ');
+    const hours = Number(row.hoursWorked || 0);
+    events.push({date:row.date,hours:0,excludedHours:hours,earned:0,paid:0,adjustment:0,
+      note: `${row.equipment}: ${activity} (${hours} recorded hours) — no allowance for this activity.`
+        + (row.notes ? ' Remark: ' + row.notes : '')});
+  });
+
   const opening = roundMoney(events.filter((event) => event.date < from)
     .reduce((sum, event) => sum + event.earned - event.paid + event.adjustment + Number(event.openingAmount || 0), 0));
   const grouped = new Map();
   events.filter((event) => event.date >= from && event.date <= to)
     .sort((a, b) => a.date.localeCompare(b.date)).forEach((event) => {
       if (!grouped.has(event.date)) grouped.set(event.date, {
-        date: event.date, hours: 0, earned: 0, paid: 0, adjustment: 0, notes: [],
+        date: event.date, hours: 0, excludedHours: 0, earned: 0, paid: 0, adjustment: 0, notes: [],
       });
       const row = grouped.get(event.date);
       row.hours += event.hours;
+      row.excludedHours += Number(event.excludedHours || 0);
       row.earned += event.earned;
       row.paid += event.paid;
       row.adjustment += event.adjustment;
@@ -114,10 +126,10 @@ function previewStatement(container, statement) {
   container.append(el('div',{class:'allowance-summary'},metrics.map(([label,value])=>el('div',{class:'allowance-summary-item'},[el('span',{},label),el('strong',{},formatCurrency(value))]))));
   container.append(el('p',{class:'section-subtitle'},'Balance = opening + earnings'+(hasAdjustments?' + adjustments':'')+' − recorded payments.'));
   const table=el('div');container.append(table);
-  renderTable(table,{tableClass:'allowance-statement-table',compactColumns:null,mobileColumns:['date','earned','paid','balance'],columns:[
+  renderTable(table,{tableClass:'allowance-statement-table',compactColumns:null,mobileColumns:['date','hours','earned','balance','notes'],columns:[
     {key:'date',label:'Date',render:r=>r.opening?'Balance B/F':formatDate(r.date)},
-    {key:'hours',label:'Hours',numeric:true,render:r=>r.hours?String(Math.round(r.hours*100)/100):'—'},
-    {key:'earned',label:'Allowance earned',render:r=>r.earned?formatCurrency(r.earned):'—'},
+    {key:'hours',label:'Hours (payable / excluded)',numeric:true,render:r=>r.excludedHours?`${Math.round(r.hours*100)/100} / ${Math.round(r.excludedHours*100)/100}`:(r.hours?String(Math.round(r.hours*100)/100):'—')},
+    {key:'earned',label:'Allowance earned',render:r=>r.earned||r.excludedHours?formatCurrency(r.earned):'—'},
     {key:'paid',label:'Payment made',render:r=>r.paid?formatCurrency(r.paid):'—'},
     ...(hasAdjustments?[{key:'adjustment',label:'Adjustment',render:r=>r.adjustment?formatCurrency(r.adjustment):'—'}]:[]),
     {key:'balance',label:'Running balance',render:r=>formatCurrency(r.balance)},
@@ -128,25 +140,25 @@ function previewStatement(container, statement) {
 function statementHtml(statement) {
   const hasAdjustments = statement.rows.some(row => row.adjustment !== 0);
   const body = statement.rows.map((row) => '<tr><td>' + clean(formatDate(row.date)) + '</td><td>'
-    + (row.hours ? clean(String(Math.round(row.hours * 100) / 100)) : '—') + '</td><td>'
-    + (row.earned ? clean(formatCurrency(row.earned)) : '—') + '</td><td>'
+    + (row.excludedHours ? clean(`${Math.round(row.hours*100)/100} / ${Math.round(row.excludedHours*100)/100}`) : (row.hours ? clean(String(Math.round(row.hours * 100) / 100)) : '—')) + '</td><td>'
+    + (row.earned || row.excludedHours ? clean(formatCurrency(row.earned)) : '—') + '</td><td>'
     + (row.paid ? clean(formatCurrency(row.paid)) : '—') + '</td>'
     + (hasAdjustments ? '<td>' + (row.adjustment ? clean(formatCurrency(row.adjustment)) : '—') + '</td>' : '') + '<td>'
-    + clean(formatCurrency(row.balance)) + '</td></tr>').join('');
+    + clean(formatCurrency(row.balance)) + '</td><td>' + clean(row.notes.join('; ')) + '</td></tr>').join('');
   return '<section style="break-after:page"><div class="print-header"><img src="assets/logo.png" alt="Emagrims Ltd" class="print-logo">'
     + '<div class="print-company"><h1>Emagrims Ltd</h1><p>Your Dependable Agricultural Partner</p></div>'
     + '<div class="print-doc-meta"><div class="print-doc-title">OPERATOR ALLOWANCE STATEMENT</div></div></div>'
     + '<div class="print-meta-grid"><div><strong>Operator:</strong> ' + clean(statement.name)
     + '</div><div><strong>Period:</strong> ' + clean(formatDate(statement.from)) + ' – ' + clean(formatDate(statement.to))
     + '</div><div><strong>Printed:</strong> ' + clean(formatDate(todayISOString())) + '</div></div>'
-    + '<table class="print-table"><thead><tr><th>Date</th><th>Hours</th><th>Allowance earned</th><th>Payment made</th>'
-    + (hasAdjustments ? '<th>Adjustment</th>' : '') + '<th>Running balance</th></tr></thead><tbody>'
+    + '<table class="print-table"><thead><tr><th>Date</th><th>Hours (payable / excluded)</th><th>Allowance earned</th><th>Payment made</th>'
+    + (hasAdjustments ? '<th>Adjustment</th>' : '') + '<th>Running balance</th><th>Details</th></tr></thead><tbody>'
     + '<tr><td>Balance B/F</td><td>—</td><td>—</td><td>—</td>' + (hasAdjustments ? '<td>—</td>' : '') + '<td>'
-    + clean(formatCurrency(statement.opening)) + '</td></tr>'
+    + clean(formatCurrency(statement.opening)) + '</td><td>Before selected period</td></tr>'
     + body + '</tbody><tfoot><tr><td colspan="2">Period totals</td><td>' + clean(formatCurrency(statement.earned))
     + '</td><td>' + clean(formatCurrency(statement.paid)) + '</td>'
     + (hasAdjustments ? '<td>' + clean(formatCurrency(statement.adjustments)) + '</td>' : '') + '<td>'
-    + clean(formatCurrency(statement.closing)) + '</td></tr></tfoot></table>'
+    + clean(formatCurrency(statement.closing)) + '</td><td></td></tr></tfoot></table>'
     + '<p>Balance = opening + approved earnings' + (hasAdjustments ? ' + adjustments' : '') + ' − recorded allowance payments.</p></section>';
 }
 
@@ -154,7 +166,7 @@ export function renderOperatorAllowanceStatements(container) {
   const card = el('div', { class: 'dd-tool dd-static allowance-statements' });
   card.appendChild(el('h3', { class: 'subsection-title' }, 'Period allowance statement'));
   card.appendChild(el('p', { class: 'section-subtitle' },
-    'Select an operator and period to see the opening balance, dated earnings, Accounts payments and running balance. Trekking and maintenance hours do not earn allowance. Print and choose Save as PDF.'));
+    'Select an operator and period to see the opening balance, dated earnings, Accounts payments and running balance. Excluded activities remain visible with recorded hours, zero allowance and the reason. Payable and excluded hours are shown separately. Print and choose Save as PDF.'));
   const selector = el('select',{'aria-label':'Allowance statement operator'});
   selector.appendChild(el('option', { value: 'all' }, 'All operators'));
   operatorIds().forEach((id) => selector.appendChild(el('option', { value: id }, operatorName(id))));
