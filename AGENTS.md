@@ -136,10 +136,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
   Waiting on the owner: nothing. Check after deploy that the Vercel project root is the repo root (the headers only apply if `/erp/js/...` is served from there).
   Next agent: real post-login timings need `ERP_PW`; use `store.getHealth()` (read durations and record counts per collection) to find the slowest tables. Queue concurrency is 4 (`collectionLoader.js`); raising it is untested. `tools/scoped_loading_smoke.cjs` needs `smoke-tmp/repo-history` (not present here).
 
-- 2026-12-15 (Claude): Delete button on the Operator Allowance payment history (HR > Operator Allowance, Admin only). It asks for confirmation, deletes only that `expenses` row, and is disabled for a payment linked to a fund request or payroll payment (`allowancePaymentDelete.js`). `unusedId` in `store.js` no longer draws ids one at a time when the server counter lags behind the saved records: it jumps past the highest id held in the browser (every candidate is still checked against the table). The cause of the owner's intermittent "Record payment" failures is NOT confirmed; counter lag is the likely one.
-  Waiting on the owner: nothing required. Optional SQL was given in chat (not a migration) to raise the `EXP` row in `id_counters` to the highest `EXP-n`.
-  Next agent: if "Record payment" still fails, get the exact pop-up text from the owner. `tools/allowance_payment_delete_smoke.cjs` covers the button; 651 unit tests pass.
-
 ## Migrations
 
 SQL files in `erp/supabase/` (what each does: `INDEX.md`; the order to run them and the ones that must never be re-run: `RUN_ORDER.md`) are run by hand in the Supabase SQL editor. Shipping a migration file is not running it: after adding one, tell the owner to run it, and write the app code so it still works until then. Numbered and dated files interleave, so never sort alphabetically. What is live as of 14 Dec 2026 is recorded at the bottom of `RUN_ORDER.md`; re-run `CHECK_MIGRATIONS.sql` to refresh it.
