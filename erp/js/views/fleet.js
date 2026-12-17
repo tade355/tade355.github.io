@@ -12,7 +12,8 @@ import { engineServiceStatus } from '../serviceTracking.js';
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
 import { formatCurrency, formatDate, el, monthKey, statusPillClass } from '../utils.js';
-import { renderTable, actionButtons, statusPill, sectionHeader, openModal, openCustomModal, confirmDelete, statCard } from '../ui.js';
+import { renderTable, actionButtons, statusPill, sectionHeader, openModal, openCustomModal, closeModal, confirmDelete, statCard } from '../ui.js';
+import { planDozerMove, dozerCurrentProject, operatorsOfDozer } from '../dozerMove.js';
 import { OWNERSHIP_CATEGORIES, isHaOperationType, DEFAULT_DIESEL_RATES } from '../constants.js';
 
 const OWNERSHIP_LABELS = {
@@ -383,6 +384,7 @@ export function renderFleet(container) {
 
   function renderRosterTab() {
     actionSlot.innerHTML = '';
+    actionSlot.appendChild(el('button', { class: 'btn btn-secondary', onClick: () => openMoveForm() }, 'Move / Demobilize Dozer'));
     actionSlot.appendChild(el('button', { class: 'btn btn-primary', onClick: () => openAssetForm() }, '+ Add Fleet Asset'));
 
     function refresh() {
@@ -465,6 +467,81 @@ export function renderFleet(container) {
         emptyText: 'No fleet assets yet.',
         rowClass: (r) => (r.fleetStatus === 'Down' ? 'row-critical' : r.fleetStatus === 'Under Maintenance' ? 'row-warning' : undefined),
       });
+    }
+
+    // Demobilise a dozer from one project and mobilise it to another, with
+    // the dates, and move its assigned operators with it (dozerMove.js).
+    function openMoveForm() {
+      const dozers = fleetItems().filter((i) => !i.archivedAt && !i.withdrawnAt && !i.disengagedAt)
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      if (!dozers.length) { window.alert('Add a fleet asset first.'); return; }
+      openCustomModal({ title: 'Move / Demobilize Dozer', build(body) {
+        const today = todayISOString();
+        const field = (label, control) => el('label', { class: 'field' }, [el('span', { class: 'field-label' }, label), control]);
+        const dozerSelect = el('select', { class: 'field-control' }, dozers.map((i) => {
+          const at = dozerCurrentProject(i);
+          return el('option', { value: i.id }, `${i.name} — ${at || (i.demobilizedAt ? 'demobilised' : 'no project')}`);
+        }));
+        const where = el('p', { class: 'section-subtitle' });
+        const leftOn = el('input', { type: 'date', class: 'field-control', value: today });
+        const toSelect = el('select', { class: 'field-control' });
+        const arrivedOn = el('input', { type: 'date', class: 'field-control', value: today });
+        const crewBox = el('input', { type: 'checkbox', checked: 'checked' });
+        const crewText = el('span', {});
+        const crewRow = el('label', { class: 'field field-inline' }, [crewBox, crewText]);
+        const summary = el('p', { role: 'status' });
+        const leftField = field('Date it left the current project', leftOn);
+        const arrivedField = field('Date it starts at the new project', arrivedOn);
+        const current = () => dozers.find((i) => i.id === dozerSelect.value);
+        const projectNames = () => selectableProjects(store.get('projects')).map((p) => p.name);
+        function sync() {
+          const item = current();
+          const from = dozerCurrentProject(item);
+          where.textContent = from ? `Now on ${from}${item.currentProjectSince ? ` since ${formatDate(item.currentProjectSince)}` : ''}.`
+            : (item.demobilizedAt ? `Demobilised on ${formatDate(item.demobilizedAt)}; not on any project.` : 'Not on any project.');
+          const chosen = toSelect.value;
+          toSelect.replaceChildren(el('option', { value: '' }, from ? '— Demobilise only (no new project) —' : '— Choose a project —'),
+            ...projectNames().filter((n) => n !== from).map((n) => el('option', { value: n }, n)));
+          toSelect.value = [...toSelect.options].some((o) => o.value === chosen) ? chosen : '';
+          leftField.style.display = from ? '' : 'none';
+          arrivedField.style.display = toSelect.value ? '' : 'none';
+          const crew = operatorsOfDozer(item, store.get('employees'));
+          crewRow.style.display = crew.length ? '' : 'none';
+          crewText.textContent = toSelect.value || !from
+            ? ` Move ${crew.map((e) => e.name).join(', ')} with the dozer to the new project`
+            : ` Release ${crew.map((e) => e.name).join(', ')} from this dozer (it will have no project)`;
+          summary.textContent = '';
+        }
+        dozerSelect.addEventListener('change', sync);
+        toSelect.addEventListener('change', () => { arrivedField.style.display = toSelect.value ? '' : 'none'; if (toSelect.value && leftField.style.display !== 'none') arrivedOn.value = leftOn.value || today; });
+        const save = el('button', { type: 'button', class: 'btn btn-primary' }, 'Save move');
+        save.addEventListener('click', async () => {
+          const item = current();
+          const plan = planDozerMove({ item, operations: store.get('operations'), employees: store.get('employees'), toProject: toSelect.value,
+            leftOn: leftOn.value, arrivedOn: arrivedOn.value, moveOperators: crewBox.checked, allowedProjects: projectNames(), today });
+          if (plan.error) { summary.textContent = plan.error; return; }
+          if (!window.confirm(`${plan.summary}${plan.operators.length ? `\nOperators updated: ${plan.operators.map((o) => o.name).join(', ')}.` : ''}\nSave this move?`)) return;
+          save.disabled = true;
+          try {
+            await store.update('inventory', item.id, plan.inventory);
+          } catch (err) {
+            summary.textContent = err.message || 'Could not save the move.';
+            save.disabled = false;
+            return;
+          }
+          const failed = [];
+          for (const op of plan.operators) {
+            try { await store.update('employees', op.id, op.patch); } catch (err) { failed.push(`${op.name} (${err.message || 'not saved'})`); }
+          }
+          closeModal();
+          if (failed.length) window.alert(`${plan.summary}\nThe dozer was moved, but these operators still need their project updated in HR: ${failed.join('; ')}.`);
+          refresh();
+        });
+        body.append(field('Dozer', dozerSelect), where, leftField, field('Mobilise to', toSelect), arrivedField, crewRow, summary,
+          el('p', { class: 'section-subtitle' }, 'Reports before the start date stay on the old project. Diesel in the tank travels with the dozer.'),
+          el('div', { class: 'modal-actions' }, [el('button', { type: 'button', class: 'btn btn-ghost', onClick: closeModal }, 'Cancel'), save]));
+        sync();
+      } });
     }
 
     function openAssetForm(record) {
