@@ -837,6 +837,8 @@ export function renderDieselManagement(container) {
   const body = el('div');
   const statementTab=el('button',{class:'tab-btn',type:'button',onClick:()=>setTab('statement')},'Daily Statement');
   tabBar.appendChild(statementTab);
+  const rangeStatementTab=el('button',{class:'tab-btn',type:'button',onClick:()=>setTab('rangeStatement')},'Diesel Statement');
+  tabBar.appendChild(rangeStatementTab);
   container.appendChild(body);
 
   function setTab(next) {
@@ -844,6 +846,7 @@ export function renderDieselManagement(container) {
     tab = next;
     const version = ++tabVersion;
     statementTab.classList.toggle('active',tab==='statement');
+    rangeStatementTab.classList.toggle('active',tab==='rangeStatement');
     workflowTabBtn.classList.toggle('active',tab==='workflow');
     stationTabBtn.classList.toggle('active', tab === 'station');
     siteTabBtn.classList.toggle('active', tab === 'site');
@@ -853,6 +856,7 @@ export function renderDieselManagement(container) {
     vouchersTabBtn.classList.toggle('active', tab === 'vouchers');
     plannerTabBtn.classList.toggle('active', tab === 'planner');
     const loaders = {
+      rangeStatement: () => loadDataView('views/dieselStatement.js',() => import('./dieselStatement.js').then(m => m.renderDieselStatement)),
       statement: () => loadDataView('views/projectWorkspace.js',() => import('./projectWorkspace.js').then(m => m.renderProjectDieselStatement)),
       workflow: () => loadDataView('views/fuelWorkflow.js',() => import('./fuelWorkflow.js').then(m => m.renderFuelWorkflow)),
       tracking: () => loadDataView('views/dieselTracking.js',() => import('./dieselTracking.js').then(m => m.renderDieselTracking)),

@@ -8,17 +8,18 @@
 // `perm: 'profitReports'` marks features only Olumide's account can use.
 
 export const CATALOGUE = [
+  {kind:'Tab',route:'dailyStatus',tabs:['Suggested problems'],label:'Suggested Dozer Problems',words:'suspected dozer problem fault likely breakdown repeat request hydraulic hose track engine undercarriage heavy repair spend confirm dismiss auto detect'},
  {kind:'Page',route:'operatorReview',label:'Operator Allowance Review',words:'crosscheck operator work hours earnings payments outstanding balances allowance statement review'},
  {kind:'Page',route:'home',label:'My Work Today',words:'home landing personal assigned tasks role next actions pending decisions payment work queue'},
  {kind:'Page',route:'projectWorkspace',label:'Daily Project Workspace',words:'today tomorrow prepare close day project checklist work reports diesel confirmation physical count maintenance handover transport'},
  {kind:'Feature',route:'projectWorkspace',label:'Tank statement breakdown',words:'statement carryover supplied drilled transfer tank loss maintenance measured variance sources'},
  {kind:'Tab',route:'resourceManagement',tabs:['Diesel','Daily Statement'],label:'Daily Diesel Statement',words:'dozer daily fuel statement supplied drilled losses physical measured closing variance sources'},
+ {kind:'Tab',route:'resourceManagement',tabs:['Diesel','Diesel Statement'],label:'Diesel Statement: date range and exports',words:'dozer diesel statement date period columns PDF HTML Excel download opening supplied drilled closing'},
  {kind:'Page',route:'messages',label:'Messages',words:'chat inbox colleague staff project conversation direct unread message read receipt eyes typing online offline available busy away presence status'},
  {kind:'Tab',route:'hr',tabs:['Recruitment'],label:'Recruitment',words:'vacancy job application applicant CV cover letter photograph referees interview shortlist maintenance manager hiring'},
  {kind:'Feature',route:'operatorAllowances',label:'Request operator allowance',words:'operator allowance claim cycle brought forward bf outstanding unpaid request payment balance statement'},
  {kind:'Feature',route:'accounting',tabs:['Request Payments'],label:'Operator allowance claim corrections',words:'release rejected unpaid allowance claim correction cycle duplicate'},
  {kind:'Tab',route:'dailyStatus',tabs:['Faults & repairs'],label:'Shared Faults & Repairs',words:'operator voice my dozer report fault manager response repair history mechanic linked job resolve original report'},
-  {kind:'Tab',route:'dailyStatus',tabs:['Suggested problems'],label:'Suggested Dozer Problems',words:'suspected dozer problem fault likely breakdown repeat request hydraulic hose track engine undercarriage heavy repair spend confirm dismiss auto detect'},
  {kind:'Page',route:'dailyStatus',label:'Machine Status & Maintenance',words:'daily overview operator report faults repairs maintenance shared workflow'},
  {kind:'Feature',route:'dailyStatus',label:'Daily Machine Status & Maintenance Report',words:'mechanic group printable screenshot image png pdf html handover next day repair progress blocker responsible project all projects finalise revision'},
  {kind:'Feature',route:'fleet',tabs:['Maintenance'],label:'Dozer Repair Cost Summary',words:'repairs maintenance expenses cost expended one multiple group dozers selected period start end dates html report',perm:'profitReports'},

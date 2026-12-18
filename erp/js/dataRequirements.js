@@ -845,6 +845,13 @@ const MODULE_DATA_REQUIREMENTS={
   "projectRateHistory",
   "projects"
  ],
+ "views/dieselStatement.js": [
+  "dieselSiteDistributions",
+  "employees",
+  "inventory",
+  "operations",
+  "projects"
+ ],
  "views/dieselTracking.js": [
   "dieselReceipts",
   "dieselSiteDistributions",
