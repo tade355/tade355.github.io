@@ -68,3 +68,66 @@ export function planDozerMove({ item, operations = [], employees = [], toProject
     : `${item.name} ${left} and is now demobilised (no project).`;
   return { inventory, operators, from, to, summary, operatorsLeftBehind: moveOperators ? [] : crew.map((e) => e.name) };
 }
+
+// ---------------------------------------------------------------------------
+// Movement history (table dozer_movements). One row per move or demobilisation,
+// editable if the dates or projects were entered wrongly.
+
+export function movementRecordFor({ item, plan, leftOn = '', arrivedOn = '', notes = '', userId = '' }) {
+  return {
+    equipment: item.name,
+    fromProject: plan.from || '',
+    toProject: plan.to || '',
+    leftOn: plan.from ? leftOn : '',
+    startedOn: plan.to ? arrivedOn : '',
+    operators: plan.operators.map((o) => o.name).join(', '),
+    notes: String(notes || '').trim(),
+    createdBy: userId || '',
+  };
+}
+
+const sortKey = (m) => `${m.startedOn || m.leftOn || String(m.createdAt || '').slice(0, 10)}|${String(m.id || '').replace(/\D/g, '').padStart(8, '0')}`;
+
+// Newest first.
+export function sortMovements(movements) {
+  return [...(movements || [])].sort((a, b) => sortKey(b).localeCompare(sortKey(a)));
+}
+
+// The latest movement of a dozer is the one that describes where it is now.
+export function latestMovementFor(equipment, movements) {
+  return sortMovements((movements || []).filter((m) => m.equipment === equipment))[0] || null;
+}
+
+// Correct a movement record. Fixing the latest movement of a dozer also
+// corrects the dozer's current project and start date; older ones are history.
+// `edit` holds fromProject, toProject, leftOn, startedOn, notes.
+export function planMovementEdit({ record, edit, item = null, movements = [], allowedProjects = [], today = '' }) {
+  if (!record) return { error: 'Choose a movement.' };
+  const from = String(edit.fromProject || '').trim();
+  const to = String(edit.toProject || '').trim();
+  const leftOn = String(edit.leftOn || '').trim();
+  const startedOn = String(edit.startedOn || '').trim();
+  if (!from && !to) return { error: 'Choose the project it left, the project it went to, or both.' };
+  if (from && to && from === to) return { error: 'It cannot move from a project to the same project.' };
+  if (to && to !== record.toProject && !allowedProjects.includes(to)) return { error: 'Choose an active project to mobilise to.' };
+  const limit = today ? addDaysISO(today, MAX_DAYS_AHEAD) : '';
+  if (from) {
+    if (!ISO.test(leftOn)) return { error: `Enter the date it left ${from}.` };
+    if (limit && leftOn > limit) return { error: 'The date it left cannot be more than a week ahead.' };
+  }
+  if (to) {
+    if (!ISO.test(startedOn)) return { error: `Enter the date it started at ${to}.` };
+    if (limit && startedOn > limit) return { error: 'The date it started cannot be more than a week ahead.' };
+  }
+  if (from && to && startedOn < leftOn) return { error: 'It cannot start at the new project before it left the old one.' };
+  const recordPatch = { fromProject: from, toProject: to, leftOn: from ? leftOn : '', startedOn: to ? startedOn : '', notes: String(edit.notes || '').trim() };
+  const latest = latestMovementFor(record.equipment, movements);
+  const isLatest = !!latest && latest.id === record.id;
+  let inventory = null;
+  if (isLatest && item) {
+    inventory = to
+      ? { currentProject: to, currentProjectSince: startedOn, demobilizedAt: null, deploymentFrom: from || '', deployedTo: to }
+      : { currentProject: null, demobilizedAt: leftOn, deploymentFrom: from, deployedTo: '', fleetStatus: 'Idle' };
+  }
+  return { recordPatch, inventory, isLatest };
+}

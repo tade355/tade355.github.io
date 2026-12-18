@@ -64,6 +64,7 @@ export const CATALOGUE = [
   { kind: 'Tab', route: 'fleet', tabs: ['Daily Status'], label: 'Daily Status', words: 'daily status report status available down under maintenance' },
   { kind: 'Tab', route: 'fleet', tabs: ['Equipment'], label: 'Equipment', words: 'inventory & equipment inventory stock equipment items' },
   { kind: 'Tab', route: 'fleet', tabs: ['Rate History'], label: 'Rate History', words: 'fleet rate history dozer rate hourly history' },
+  { kind: 'Tab', route: 'fleet', tabs: ['Movements'], label: 'Dozer Movements', words: 'fleet dozer movements move moved demobilize demobilise mobilise mobilize redeploy transfer site project history' },
   { kind: 'Tab', route: 'fleet', tabs: ['Economics'], label: 'Economics', words: 'dozer economics dozer economics break-even cost per hour' },
   { kind: 'Tab', route: 'resourceManagement', tabs: ['Diesel'], label: 'Diesel', words: 'diesel management diesel fuel litres' },
   { kind: 'Tab', route: 'resourceManagement', tabs: ['Diesel', 'Station Ledger'], label: 'Station Ledger', words: 'diesel station ledger collected' },

@@ -130,3 +130,7 @@ Checked on 14 Dec 2026 with `CHECK_MIGRATIONS.sql` (the first 110 files of the c
 ### Request form suggestions (16 December 2026)
 
 Run `20261216030250_request_entry_suggestions.sql` once after the existing scoped-access and A/B signature setup. Pending owner action: not run by the agent. It adds optional supplier/review fields, verifies all existing approval hashes are unchanged and stamps reviewer provenance on future entries. No amounts, categories, expenses or payments are backfilled. Refresh the ERP after running it.
+
+### Dozer movement history (18 December 2026)
+
+Run `20261218_dozer_movements.sql` once (any time after 0041 and the scoped-access setup). Pending owner action: not run by the agent. Until then Fleet > Movements shows a notice and the Move / Demobilize Dozer form still moves the dozer, but does not log it.
