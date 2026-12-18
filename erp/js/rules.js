@@ -43,6 +43,14 @@ export const VOUCHER_WAIT_DAYS = 1; // a fueling voucher waiting for approval lo
 export const STOCK_COUNT_MAX_AGE_DAYS = 2; // diesel on ground is a calculation until Oki counts again
 export const BACKUP_MAX_AGE_DAYS = 7;
 
+// Suspected dozer problems read from the requests made for a dozer (dozerProblemSuggest.js)
+export const DOZER_PROBLEM_WINDOW_DAYS = 60; // older requests are not evidence
+export const DOZER_PROBLEM_REPEAT_DAYS = 30; // the same problem type asked for again inside this many days is a repeat
+export const DOZER_PROBLEM_REPEAT_COUNT = 2; // distinct requests that make a repeat (3 for routine oil and filters)
+export const DOZER_PROBLEM_SPEND_DAYS = 14; // look-back for heavy repair spend on one dozer
+export const DOZER_PROBLEM_SPEND_LIMIT = 500000; // naira requested for one dozer inside that look-back
+
+
  
 // Project transport charges are dated so past profitability retains its rate.
 export function dieselLogisticsRateAsOf(project, date) {

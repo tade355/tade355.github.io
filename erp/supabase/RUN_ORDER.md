@@ -134,3 +134,7 @@ Run `20261216030250_request_entry_suggestions.sql` once after the existing scope
 ### Dozer movement history (18 December 2026)
 
 Run `20261218_dozer_movements.sql` once (any time after 0041 and the scoped-access setup). Pending owner action: not run by the agent. Until then Fleet > Movements shows a notice and the Move / Demobilize Dozer form still moves the dozer, but does not log it.
+
+### Suggested dozer problems (19 December 2026)
+
+Run `20261219_dozer_problem_decisions.sql` once (any time after 0041 and the scoped-access setup). Pending owner action: not run by the agent. Until then the Suggested problems tab still lists suggestions and Confirm still raises a fault case, but Dismiss is disabled with a notice because it could not be remembered.

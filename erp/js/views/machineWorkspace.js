@@ -5,6 +5,9 @@ import { supabase } from '../supabaseClient.js';
 import { renderOperatorDashboard } from './operatorDashboard.js';
 import { renderMachineStatusReport } from './machineStatusReport.js';
 import { renderDozerIssues } from './dozerIssues.js';
+import { loadDataView } from '../pageModules.js';
+import { renderLazyPanel } from '../lazyPanel.js';
+import { canManageMachineCases } from '../machineScope.js';
 
 export function renderMachineWorkspace(container, {issues=false}={}) {
   if(isOperatorAccount(getCurrentUser()))return renderOperatorDashboard(container,{issuesOnly:true});
@@ -21,10 +24,13 @@ export function renderMachineWorkspace(container, {issues=false}={}) {
   const body=el('div');
   const overview=el('button',{type:'button',class:'tab-btn',onClick:()=>show(false)},'Daily overview');
   const faults=el('button',{type:'button',class:'tab-btn',onClick:()=>show(true)},'Faults & repairs');
-  tabs.append(overview,faults);container.append(tabs,body);
-  function show(isIssues){overview.classList.toggle('active',!isIssues);faults.classList.toggle('active',isIssues);body.replaceChildren();
-    if(isIssues)renderDozerIssues(body);else renderMachineStatusReport(body);
+  const suggested=el('button',{type:'button',class:'tab-btn',onClick:()=>show('suggested')},'Suggested problems');
+  tabs.append(overview,faults);if(canManageMachineCases(getCurrentUser()))tabs.append(suggested);container.append(tabs,body);
+  function show(view){const isIssues=view===true;const isSuggested=view==='suggested';overview.classList.toggle('active',!isIssues&&!isSuggested);faults.classList.toggle('active',isIssues);suggested.classList.toggle('active',isSuggested);body.replaceChildren();
+    if(isSuggested)renderLazyPanel(body,()=>loadDataView('views/dozerProblemSuggestions.js',()=>import('./dozerProblemSuggestions.js').then(m=>m.renderDozerProblemSuggestions)));
+    else if(isIssues)renderDozerIssues(body);else renderMachineStatusReport(body);
   }
-  show(issues||new URLSearchParams(location.hash.split('?')[1]||'').get('tab')==='Faults & repairs');
+  const wanted=new URLSearchParams(location.hash.split('?')[1]||'').get('tab');
+  show(wanted==='Suggested problems'&&canManageMachineCases(getCurrentUser())?'suggested':(issues||wanted==='Faults & repairs'));
 }
 export function renderMachineFaults(container){return renderMachineWorkspace(container,{issues:true});}

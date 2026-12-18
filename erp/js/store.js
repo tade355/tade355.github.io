@@ -61,6 +61,7 @@ const CONFIG = {
   dieselStationPrepayments: { table: 'diesel_station_prepayments', prefix: 'DSP' },
   dieselSiteDistributions: { table: 'diesel_site_distributions', prefix: 'DSD' },
   dozerMovements: { table: 'dozer_movements', prefix: 'DMV', optional: true, direct: true, orderBy: 'created_at' },
+  dozerProblemDecisions: { table: 'dozer_problem_decisions', prefix: 'DPD', optional: true, direct: true, orderBy: 'created_at' },
   invoicePayments: { table: 'invoice_payments', prefix: 'IVP' },
   loans: { table: 'loans', prefix: 'LN' },
   budgets: { table: 'budgets', prefix: 'BUD' },

@@ -116,3 +116,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 - `20261216030250_request_entry_suggestions.sql` — optional supplier names and server-stamped category confirmations on request lines. Run manually after the existing A/B/scoped-access setup. Preserves every existing approval hash and all financial records; the form remains usable before setup.
 
 - `20261218_dozer_movements.sql` — optional movement history for Fleet > Movements (one row per dozer move or demobilisation, editable). Admin writes, Admin/Accounts/scoped Supervisors read, audited. No business data inserted; the Move / Demobilize Dozer form works before it is run but does not log the move.
+
+- `20261219_dozer_problem_decisions.sql` — optional memory of Confirm / Dismiss decisions on suggested dozer problems (Machine Status & Maintenance > Suggested problems). Admin, EMP-8 and scoped Supervisors read and write; audited when 0041 is installed. Suggestions and Confirm work without it; a dismissal is only remembered after it is run.
