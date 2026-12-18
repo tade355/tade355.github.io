@@ -58,11 +58,11 @@ test('failing wording in one recent request is enough, and is High', () => {
   assert.match(out[0].reason, /failing/);
 });
 
-test('routine oil needs three requests', () => {
-  const two = [req('FR-1', '2026-12-05', 'EMG-001', [['Engine oil 20L', 10000]]), req('FR-2', '2026-12-12', 'EMG-001', [['Engine oil 20L', 12000]])];
-  assert.deepEqual(build(two), []);
-  const three = [...two, req('FR-3', '2026-12-17', 'EMG-001', [['Engine oil 10L', 11000]])];
-  const out = build(three);
+test('routine oil needs five requests', () => {
+  const dates = ['2026-12-01', '2026-12-05', '2026-12-09', '2026-12-13', '2026-12-17'];
+  const rows = dates.map((d, i) => req('FR-' + (i + 1), d, 'EMG-001', [['Engine oil 20L', 10000 + i]]));
+  assert.deepEqual(build(rows.slice(0, 4)), []);
+  const out = build(rows);
   assert.equal(out.length, 1);
   assert.equal(out[0].type, 'Servicing / oil');
 });
@@ -114,4 +114,30 @@ test('the fault case text is short enough and names the suggestion', () => {
   assert.ok(text.startsWith('[Suggested: Hydraulics]'));
   assert.ok(text.length >= 10 && text.length <= 2000);
   assert.deepEqual(build([req('FR-1', '2026-12-17', 'EMG-001', [['Hydraulic hose burst']])], { issues: [{ equipment: 'EMG-001', status: 'Open', description: text }] }), []);
+});
+
+test('buying hydraulic or transmission oil is servicing, not a hydraulic or transmission fault', () => {
+  assert.deepEqual(classifyText('Hydraulic oil'), ['Servicing / oil']);
+  assert.deepEqual(classifyText('Transmission oil'), ['Servicing / oil']);
+  assert.deepEqual(classifyText('Hydrolic hose'), ['Hydraulics']);
+});
+
+test('only dozers in the fleet register count, and several dozers share the amount', () => {
+  const rows = [req('FR-1', '2026-12-10', 'Saheed (Osaro)', [['Track group', 600000]]), req('FR-2', '2026-12-12', 'EMG-001, EMG-002', [['Track group', 600000]])];
+  const out = build(rows);
+  assert.ok(out.every(s => ['EMG-001', 'EMG-002'].includes(s.equipment)), 'a person is not a dozer');
+  assert.equal(out.length, 0, 'half of 600,000 each is under the spend limit');
+  const big = build([req('FR-3', '2026-12-12', 'EMG-001, EMG-002', [['Track group', 1200000]])]).filter(s => s.type === SPEND_TYPE);
+  assert.deepEqual(big.map(s => s.equipment).sort(), ['EMG-001', 'EMG-002']);
+});
+
+test('a routine repeat is Medium, never High', () => {
+  const rows = ['2026-12-01', '2026-12-05', '2026-12-09', '2026-12-13', '2026-12-17', '2026-12-18'].map((d, i) => req('FR-' + i, d, 'EMG-001', [['Engine oil 20L', 10000 + i]]));
+  assert.equal(build(rows)[0].severity, 'Medium');
+});
+
+test('"Transmission and hydraulic" and topping up are oil servicing', () => {
+  assert.deepEqual(classifyText('Transmission and hydraulic'), ['Servicing / oil']);
+  assert.deepEqual(classifyText('Toping of engine and hydraulic'), ['Servicing / oil']);
+  assert.deepEqual(classifyText('Transmission pump'), ['Transmission / drive']);
 });

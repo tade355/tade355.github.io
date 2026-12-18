@@ -46,7 +46,8 @@ export const BACKUP_MAX_AGE_DAYS = 7;
 // Suspected dozer problems read from the requests made for a dozer (dozerProblemSuggest.js)
 export const DOZER_PROBLEM_WINDOW_DAYS = 60; // older requests are not evidence
 export const DOZER_PROBLEM_REPEAT_DAYS = 30; // the same problem type asked for again inside this many days is a repeat
-export const DOZER_PROBLEM_REPEAT_COUNT = 2; // distinct requests that make a repeat (3 for routine oil and filters)
+export const DOZER_PROBLEM_REPEAT_COUNT = 2; // distinct requests that make a repeat
+export const DOZER_PROBLEM_ROUTINE_COUNT = 5; // routine oil and filters are bought every service: only this many in the repeat window is a pattern
 export const DOZER_PROBLEM_SPEND_DAYS = 14; // look-back for heavy repair spend on one dozer
 export const DOZER_PROBLEM_SPEND_LIMIT = 500000; // naira requested for one dozer inside that look-back
 
