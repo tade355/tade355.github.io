@@ -26,11 +26,11 @@ initToastRoot();
 initThemeSwitch();
 
 // Every date field in the app is a plain <input type="date">, built fresh
-// each time a form/modal opens — rather than wiring a picker per field,
+// each time a form/modal opens â€” rather than wiring a picker per field,
 // one delegated listener at the document level covers every date input
 // that will ever exist, including ones inside modals that don't exist yet.
 // showPicker() makes the calendar pop immediately on click/focus instead of
-// depending on the browser's own (inconsistent — Firefox needs the small
+// depending on the browser's own (inconsistent â€” Firefox needs the small
 // icon specifically) affordance for opening it.
 function initDateInputAutoPicker() {
   const openPicker = (evt) => {
@@ -38,7 +38,7 @@ function initDateInputAutoPicker() {
     if (!(target instanceof HTMLInputElement)) return;
     if (target.type !== 'date' || target.disabled || target.readOnly) return;
     if (typeof target.showPicker !== 'function') return;
-    try { target.showPicker(); } catch { /* not a user gesture, or unsupported here — native fallback still works */ }
+    try { target.showPicker(); } catch { /* not a user gesture, or unsupported here â€” native fallback still works */ }
   };
   document.addEventListener('focus', openPicker, true);
   document.addEventListener('click', openPicker, true);
@@ -117,6 +117,7 @@ function initApp() {
   renderUserBadge();
   // Let the authenticated page paint before fetching ancillary feature code.
   setTimeout(()=>{void Promise.allSettled([
+    import('./dailyWelcome.js').then(m=>m.showDailyWelcome(getCurrentUser())),
     import('./usageMonitor.js').then(m=>m.startUsageMonitor(getCurrentUser())),
     import('./notificationCenter.js').then(m=>m.initNotificationCenter(document.getElementById('notificationBell'))),
     import('./messages.js').then(m=>m.initMessages(document.getElementById('notificationBell'))),
@@ -178,7 +179,7 @@ function initApp() {
     sidebar.classList.toggle('open');
   });
 
-  // Background refreshes must not disrupt whatever the user is doing —
+  // Background refreshes must not disrupt whatever the user is doing â€”
   // router.render() closes any open modal and resets each view's local
   // state (active tab, search text), so it's only safe to call from an
   // explicit user action. Passive syncs (tab regaining focus, the
@@ -197,7 +198,7 @@ function initApp() {
 
   refreshBtn.addEventListener('click', async () => {
     refreshBtn.disabled = true;
-    refreshBtn.textContent = 'Refreshing…';
+    refreshBtn.textContent = 'Refreshingâ€¦';
     await silentRefresh(true);
     await router.render();
     refreshBtn.disabled = false;
@@ -207,7 +208,7 @@ function initApp() {
   // ERP records still sync by refetching; web push delivers alerts. Refresh
   // whenever the tab regains focus (someone switching back to check on
   // something) and on a slow background timer for tabs left open and
-  // visible — but never for a hidden/minimized tab, which has no one
+  // visible â€” but never for a hidden/minimized tab, which has no one
   // watching it anyway and would otherwise burn Supabase egress
   // re-fetching all ~36 tables on a timer no one benefits from.
   document.addEventListener('visibilitychange', () => {
@@ -246,7 +247,7 @@ async function boot() {
     const requestedPath = window.location.hash.replace('#/', '').split('?')[0] || 'home';
     const requestedRoute = ROUTES.find((route) => route.path === requestedPath);
     if (requestedRoute) void requestedRoute.load().catch(() => {});
-    loadingMessage.textContent = 'Checking your staff account…';
+    loadingMessage.textContent = 'Checking your staff accountâ€¦';
     await store.refreshCollection('employees');
     const employee = await restoreSession({ employeesLoaded: true });
     loadingScreen.classList.remove('open');
