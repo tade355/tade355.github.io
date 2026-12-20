@@ -1,3 +1,4 @@
+import {christmasMotivation} from './holidaySeason.js';
 // A local daily greeting: no network requests, timers or blocking dialog.
 const messages = [
   'Small steps, done well, create lasting progress.',
@@ -20,6 +21,8 @@ const shown = new Set();
 // The message of the day needs no user, storage or network, so the loading
 // screens can show it instantly. Same Lagos-day rule as the welcome card.
 export function motivationFor(now = new Date()) {
+  const seasonal = christmasMotivation(now);
+  if (seasonal) return seasonal;
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(now).map(p => [p.type, p.value]));

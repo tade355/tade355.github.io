@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-20 (Codex): Lightweight Christmas header, static SVG cap on existing ERP logos, dismissible banner and seasonal daily/loading encouragement. Deferred initialization; no network assets, animation, interval or database changes. Fixed Nigeria-time cutoff: 4 January 2027 at midnight, including open/background tabs.
+  Waiting on owner: nothing. Normal logo image and theme return automatically; existing daily welcome dismissal remains respected.
+  Next agent: holidaySeason.test.js and tools/christmas_smoke.cjs cover boundary dates, phone/desktop themes, dynamic login logo, dismissal and expiry without losing draft/focus.
+
 - 2026-12-20 (Codex): Accounting print, Daily Dashboard and Operations Profitability Report now share explicit Operations Profit (reported work less included costs), Verified Profit (invoices less the same costs), and Total Profit (operations plus included recovery less included dozer maintenance). A compact 12-category cost selector, synchronized across the report controls during the session, defaults to all costs after reload. Exclusions are printed/exported. Source records never change. Rental recovery is disabled if rental is excluded. Disjoint cost buckets separate diesel transport from other logistics and reconcile project/dozer costs. Mobilisation is included on its recorded day, including single-day reports. Invoice-only/cost-only dates remain reportable.
   Waiting on owner: nothing. No SQL, financial rows, approvals or payments changed.
   Next agent: profitCostSelection.test.js checks all 4096 selections; profitStats.test.js compares three report paths with invoices, presets, cost-only days and print labels. tools/profit_cost_selection_smoke.cjs covers phone/desktop themes, synchronized controls, print/downloads, reset to all and unchanged source ledger. Verified invoice profit stays distinct from operating estimates and cash.
@@ -135,14 +139,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
   Waiting on the owner: run `erp/supabase/20261218_dozer_movements.sql` once (written, NOT run); until then the move form works but shows a notice and does not log, and the Movements tab shows a setup message. Move Emma/Bobo or any future dozer from the page instead of SQL; `demob_emma_bobo.sql` given in chat is still separate (it also records the tank loss).
   Next agent: `tools/dozer_move_smoke.cjs` covers the form; diesel left in a tank is not moved between project stocks by this form (book a Tank Transfer if the project split matters). The smoke also covers logging, editing and the missing-table notice. 675 tests pass.
 
-- 2026-12-16 (Codex): request forms suggest permitted approved/paid item names, units, supplier names and common descriptions; text choices never copy prices or quantities. Category hints require reviewed evidence or agreement with established correction guidance; the user must confirm, and item/category edits reset confirmation. Supplier and payee stay separate.
-  Waiting on the owner: run `erp/supabase/20261216030250_request_entry_suggestions.sql` once. It adds supplier_name/category_review, stamps actor provenance and preserves every existing approval hash; no financial rows are backfilled. Before setup supplier entry is disabled and submissions omit new columns; category confirmation/text hints still work.
-  Next agent: run request_entry_suggestions_smoke and request_entry_suggestions_db_test plus unit/request/approval checks. Keep logistics cost_basis reserved for logistics. The migration verifies old hashes and excludes review metadata from material hashes, while supplier changes remain material. Never learn categories from unreviewed erroneous Other records.
-
-
-- 2026-12-16 (Claude): option lists for choosing a project or person no longer show completed or on-hold projects, or suspended, dismissed or archived staff: Daily Dashboard project picker, fuel credit, fuel workflow, diesel management, imprest import, budgets, dozer issues, machine handover and the allowance reconciliation operator list now use `selectableProjects` / `selectableEmployees` (`selectionOptions.js`). Left alone on purpose, because they read history: Profitability, Income and Expenditure, revenue reconciliation, contract rates, Staff Activity, Person History, allowance statements and report downloads.
-  Waiting on the owner: nothing. A record whose project or person is no longer selectable still displays; it just cannot be picked for new entries.
-  Next agent: a new select for projects or staff must go through the two helpers. 658 tests pass; 15 routes opened at phone and desktop width.
 
 ## Migrations
 

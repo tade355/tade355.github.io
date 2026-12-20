@@ -24,6 +24,8 @@ const loadingMessage = document.getElementById('loadingMessage');
 initModalRoot();
 initToastRoot();
 initThemeSwitch();
+// Decorative code loads after the first paint and never blocks sign-in.
+setTimeout(()=>{void import('./festiveTheme.js').then(m=>m.initFestiveTheme()).catch(()=>{});},0);
 
 // Every date field in the app is a plain <input type="date">, built fresh
 // each time a form/modal opens â€” rather than wiring a picker per field,
