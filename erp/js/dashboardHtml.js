@@ -704,7 +704,7 @@ ${contribRows.join('\n')}
         <th class="nosort">Late vs ${esc(idealStart)}</th>
         <th data-type="num">Hrs Today</th>
         <th class="nosort">Productivity (${rangeLabel})</th>
-        <th data-type="num">Rank score (from ${onDay(rk.from)})</th>
+        <th data-type="num">Rank score (${rk.windowDays} days)</th>
         <th data-type="num">Since ${onDay(d.since)}</th>
       </tr>
     </thead>

@@ -31,8 +31,10 @@ const tone = (n) => (n >= 0 ? 'text-good' : 'text-critical');
 
 // A small table builder with click-to-sort headers (numeric columns sort by
 // `sortValue`, text columns alphabetically) and an optional row highlight.
-function sortableTable(columns, rows, { rowClass, footer, compact = !footer, variant = '' } = {}) {
-  const table = el('table', { class: 'data-table dd-table compact-record-table' + (compact ? ' table-responsive-list' : '') + (variant ? ' dd-register-table dd-register-'+variant : '') });
+function sortableTable(columns, rows, { rowClass, footer, compact = !footer, variant = '', tableClass = '', widths = null } = {}) {
+  const table = el('table', { class: 'data-table dd-table compact-record-table' + (compact ? ' table-responsive-list' : '') + (variant ? ' dd-register-table dd-register-'+variant : '') + (tableClass ? ' ' + tableClass : '') });
+  // Fixed column widths (percent) keep two tables on one page on the same vertical lines.
+  if (widths) table.appendChild(el('colgroup', {}, widths.map((w) => el('col', { style: `width:${w}%` }))));
   const tbody = el('tbody');
   let sortKey = null;
   let asc = true;
@@ -558,9 +560,9 @@ function staffSection(d) {
     { label: 'Late vs 7:00 AM', render: (r) => r.lateToday, text: (r) => r.lateToday },
     { label: 'Hrs Today', num: true, render: (r) => num(r.hoursToday), sortValue: (r) => r.hoursToday },
     { label: 'Productivity trend (last 3 days)', sort: false, render: (r) => r.productivity.map((p) => (p === null ? '—' : `${p.toFixed(1)}%`)).join(' → ') },
-    { label: `Rank score (from ${formatDate(rk.from)})`, num: true, render: (r) => (r.rolling === null ? el('span', { class: 'dd-muted', title: `Under ${rk.minHours} recorded hours: not ranked` }, `— (${num(r.rankHours)} hrs)`) : pctText(r.rolling)), sortValue: (r) => r.rolling ?? -1 },
+    { label: `Rank score (${rk.windowDays} days)`, num: true, render: (r) => (r.rolling === null ? el('span', { class: 'dd-muted', title: `Under ${rk.minHours} recorded hours: not ranked` }, `— (${num(r.rankHours)} hrs)`) : pctText(r.rolling)), sortValue: (r) => r.rolling ?? -1 },
     { label: `Since ${formatDate(d.since)}`, num: true, render: (r) => pctText(r.cumulative), sortValue: (r) => r.cumulative ?? -1 },
-  ], rows, { rowClass: (r) => (r.lateMinutesToday !== null && r.lateMinutesToday >= 60 ? 'row-warning' : undefined) });
+  ], rows, { rowClass: (r) => (r.lateMinutesToday !== null && r.lateMinutesToday >= 60 ? 'row-warning' : undefined), tableClass: 'dd-staff-table', widths: [6, 15, 17, 9, 8, 17, 14, 14] });
   const operators = d.staff.filter((r) => r.role !== 'Supervisor');
   const supervisors = d.staff.filter((r) => r.role === 'Supervisor');
   return section('staff', 6, 'Staff Performance', [
