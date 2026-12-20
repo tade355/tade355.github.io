@@ -108,7 +108,10 @@ export function initRouter(viewContainer, onRouteChange) {
     try {
       if(path!=='home'){
         const required=dataForRoute(path),progress=el('small');
-        viewContainer.replaceChildren(el('div',{class:'table-empty'},[el('p',{role:'status'},'Loading records for this page…'),progress]));
+        const panel=el('div',{class:'table-empty'},[el('p',{role:'status'},'Loading records for this page…'),progress]);
+        viewContainer.replaceChildren(panel);
+        // Local, already-cached module; only shown if this page has to wait for data.
+        import('./dailyWelcome.js').then(m=>{if(token===renderToken&&panel.isConnected)panel.append(m.motivationNode(document));}).catch(()=>{});
         const update=()=>{const health=store.getHealth();progress.textContent=required.filter(key=>health[key]?.ok&&!health[key]?.loading).length+' of '+required.length+' data collections ready';};
         update();const timer=setInterval(()=>{if(token!==renderToken)clearInterval(timer);else update();},250);
         try{await store.ensureCollections(required);}finally{clearInterval(timer);}

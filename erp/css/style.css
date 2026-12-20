@@ -2375,3 +2375,18 @@ a.btn { text-decoration: none; }
 .rental-owner-messages>summary{font-weight:700;cursor:pointer;padding:8px 0}.rental-owner-previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}.rental-owner-preview{min-width:0}.rental-owner-preview textarea{width:100%;box-sizing:border-box;min-height:300px;white-space:pre-wrap;line-height:1.6;font:inherit;padding:12px}.rental-owner-preview button{min-height:44px;margin-top:8px}.rental-owner-messages .filter-field{min-width:0}
 
 .osaro-financial-update{grid-column:1/-1;border-top:1px solid var(--border);padding-top:16px;margin-top:12px;min-width:0}.osaro-financial-update>summary{font-weight:700;cursor:pointer;padding:10px 0}.osaro-financial-update textarea{width:100%;box-sizing:border-box;line-height:1.6;min-height:340px;font:inherit;padding:12px}.osaro-financial-update .toolbar-actions{margin-top:12px;flex-wrap:wrap}
+
+/* Motivation: first loading screen, page-loading panel and the daily welcome card. */
+.gate-quote{margin:.25rem 0 0;padding:1rem 1.1rem;text-align:left;border-radius:var(--radius-md);border-left:4px solid var(--brand);background:color-mix(in srgb,var(--brand) 9%,var(--surface-1));animation:quote-in .5s ease-out both}
+.gate-quote[hidden]{display:none}
+.gate-quote figcaption{font-size:.68rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:color-mix(in srgb,var(--brand) 55%,var(--text-primary));margin-bottom:.35rem}
+.gate-quote blockquote{margin:0;font-size:1.02rem;line-height:1.5;font-weight:600;color:var(--text-primary);overflow-wrap:anywhere}
+.loading-quote{margin:1rem auto 0;max-width:34rem;padding:.7rem 1rem;border-left:4px solid var(--brand);border-radius:var(--radius-md);background:color-mix(in srgb,var(--brand) 9%,var(--surface-1));font-size:.95rem;font-weight:600;line-height:1.45;color:var(--text-primary);text-align:left;animation:quote-in .5s ease-out both}
+.daily-welcome{display:flex;align-items:center;gap:12px;margin:12px 16px 0;padding:14px 16px;border:1px solid var(--border);border-left:5px solid var(--brand);border-radius:var(--radius-lg);background:color-mix(in srgb,var(--brand) 9%,var(--surface-1));color:var(--text-primary)}
+.daily-welcome-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.daily-welcome-greeting{display:block;font-size:1.1rem;line-height:1.35}
+.daily-welcome-message{margin-top:.2rem;font-size:1rem;line-height:1.5;font-weight:500;color:var(--text-secondary)}
+.daily-welcome-dismiss{flex:none;min-width:44px;min-height:44px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:24px;cursor:pointer}
+.daily-welcome-dismiss:hover{background:color-mix(in srgb,var(--brand) 14%,transparent)}
+@keyframes quote-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.gate-quote,.loading-quote{animation:none}}

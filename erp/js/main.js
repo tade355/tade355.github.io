@@ -198,7 +198,7 @@ function initApp() {
 
   refreshBtn.addEventListener('click', async () => {
     refreshBtn.disabled = true;
-    refreshBtn.textContent = 'Refreshingâ€¦';
+    refreshBtn.textContent = 'Refreshing\u2026';
     await silentRefresh(true);
     await router.render();
     refreshBtn.disabled = false;
@@ -247,7 +247,7 @@ async function boot() {
     const requestedPath = window.location.hash.replace('#/', '').split('?')[0] || 'home';
     const requestedRoute = ROUTES.find((route) => route.path === requestedPath);
     if (requestedRoute) void requestedRoute.load().catch(() => {});
-    loadingMessage.textContent = 'Checking your staff accountâ€¦';
+    loadingMessage.textContent = 'Checking your staff account\u2026';
     await store.refreshCollection('employees');
     const employee = await restoreSession({ employeesLoaded: true });
     loadingScreen.classList.remove('open');

@@ -2,7 +2,7 @@
 const messages = [
   'Small steps, done well, create lasting progress.',
   'Your care and attention make a difference to the whole team.',
-  'Work safely, support each other, and take pride in todayâ€™s progress.',
+  'Work safely, support each other, and take pride in today\u2019s progress.',
   'Consistent effort turns a good plan into real results.',
   'A careful start helps everyone finish the day well.',
   'Every honest report helps the team make better decisions.',
@@ -17,6 +17,35 @@ const messages = [
 ];
 const shown = new Set();
 
+// The message of the day needs no user, storage or network, so the loading
+// screens can show it instantly. Same Lagos-day rule as the welcome card.
+export function motivationFor(now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now).map(p => [p.type, p.value]));
+  const index = Math.floor(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86400000);
+  return messages[index % messages.length];
+}
+
+// Fills the quote block on the first loading screen (index.html). Cheap and
+// synchronous once this module is loaded: no timers, fetches or layout work.
+export function showLoadingMotivation(doc = document, now = new Date()) {
+  const box = doc.getElementById('loadingQuote');
+  const text = doc.getElementById('loadingQuoteText');
+  if (!box || !text) return false;
+  text.textContent = motivationFor(now);
+  box.hidden = false;
+  return true;
+}
+
+// A small quote for the "Loading records for this page" panel.
+export function motivationNode(doc = document, now = new Date()) {
+  const note = doc.createElement('p');
+  note.className = 'loading-quote';
+  note.textContent = motivationFor(now);
+  return note;
+}
+
 export function welcomeFor(user, now = new Date()) {
   if (!user?.id) return null;
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
@@ -27,10 +56,9 @@ export function welcomeFor(user, now = new Date()) {
   const hour = Number(parts.hour);
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const name = String(user.name || '').trim().split(/\s+/)[0];
-  const index = Math.floor(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86400000);
   return { key: `emagrims_daily_welcome:${user.id}`, day,
     greeting: name ? `${greeting}, ${name}.` : `${greeting}.`,
-    message: messages[index % messages.length] };
+    message: motivationFor(now) };
 }
 
 export function showDailyWelcome(user, { now = new Date(), storage, doc = document } = {}) {
@@ -48,22 +76,23 @@ export function showDailyWelcome(user, { now = new Date(), storage, doc = docume
   shown.add(token);
   const card = doc.createElement('section');
   card.id = 'dailyWelcome';
+  card.className = 'daily-welcome';
   card.setAttribute('aria-label', 'Daily encouragement');
-  card.style.cssText = 'display:flex;align-items:center;gap:12px;margin:12px 16px 0;padding:12px 14px;border:1px solid var(--border,#cddbd2);border-left:3px solid var(--accent,#1f7045);border-radius:12px;background:var(--surface-1,#fcfcfb);color:var(--text-primary,#18342a);';
   const text = doc.createElement('div');
-  text.style.cssText = 'flex:1;min-width:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere;';
+  text.className = 'daily-welcome-text';
   const title = doc.createElement('strong');
+  title.className = 'daily-welcome-greeting';
   title.textContent = content.greeting;
   const message = doc.createElement('div');
+  message.className = 'daily-welcome-message';
   message.textContent = content.message;
-  message.style.color = 'var(--text-secondary,#52514e)';
   text.append(title, message);
   const dismiss = doc.createElement('button');
   dismiss.type = 'button';
-  dismiss.textContent = 'Ã—';
+  dismiss.className = 'daily-welcome-dismiss';
+  dismiss.textContent = '\u00d7';
   dismiss.setAttribute('aria-label', 'Dismiss daily encouragement');
   dismiss.title = 'Dismiss';
-  dismiss.style.cssText = 'flex:none;min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;font-size:24px;cursor:pointer;border-radius:8px;';
   dismiss.addEventListener('click', () => card.remove());
   card.append(text, dismiss);
   view.before(card);
