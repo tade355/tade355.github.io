@@ -215,14 +215,16 @@ async function openForm(record, refresh, defaults={}) {
         const manual = dieselCorrectionMode || (record?.dieselManualOverride && !clearDieselOverride);
         const measured = measuredClosingField.querySelector('input').value;
         currentDieselPreview = safeguards && !manual ? reportDieselPreview({reports:reportRows(), distributions:store.get('dieselSiteDistributions'),draft:dieselDraft(),reportedSupply:dieselSuppliedField.querySelector('input').value,used:fuelField.querySelector('input').value,measuredClosing:measured}) : null;
-        const expected = currentDieselPreview?.expectedClosing ?? Number(closingDieselField.querySelector('input').value);
+        // Display and compare the exact same rounded balance as the detailed
+        // field that is saved. Physical readings must not reset this preview.
+        const expected = Number(closingDieselField.querySelector('input').value);
         physicalVariance = measured === '' ? null : Number(measured)-expected;
         expectedClosingText.textContent = `${expected.toFixed(1)} L`;
         const previousDay=previousDayDieselClosing(reportRows(),dieselDraft(),store.get('dieselSiteDistributions'));
         previousDayText.textContent=previousDay===null?'Not recorded':previousDay.toFixed(1)+' L';
         usedDieselText.textContent='Diesel used for this report: '+Number(fuelField.querySelector('input').value||0).toFixed(1)+' L';
         const pending = currentDieselPreview?.pendingTotal || 0;
-        pendingSupplyText.textContent = pending > 0 ? `Includes ${pending.toFixed(1)} L awaiting confirmation` : manual ? 'Approved correction figures' : 'Using site-confirmed supply';
+        pendingSupplyText.textContent = pending > 0 ? `${pending.toFixed(1)} L awaiting confirmation; not included in calculated closing` : manual ? 'Approved correction figures' : 'Using site-confirmed supply';
         if (currentDieselPreview?.previousClosing === null) pendingSupplyText.textContent += ' · No earlier balance recorded; estimate starts at 0 L';
         if (physicalVariance !== null && Math.abs(physicalVariance) > 0.05) pendingSupplyText.textContent += ` · Actual reading ${Math.abs(physicalVariance).toFixed(1)} L ${physicalVariance > 0 ? 'higher' : 'lower'}`;
         measurementNoteField.hidden = !(physicalVariance !== null && Math.abs(physicalVariance) > DIESEL_READING_VARIANCE_LITRES) && !measurementNoteField.querySelector('input').value;
@@ -444,7 +446,7 @@ async function openForm(record, refresh, defaults={}) {
 
       const dieselGrid = el('div', { class:'form-grid-2' }, [dieselSuppliedField, ...(safeguards ? [measuredClosingField] : [])]);
       calculationDetails.appendChild(el('div', {class:'form-grid-2'}, [openingDieselField,fuelField,closingDieselField]));
-      calculationDetails.appendChild(el('p', {class:'section-subtitle'}, 'These saved figures use confirmed distributions only. Pending supply is included in the expected closing above, never added to confirmed stock.'));
+      calculationDetails.appendChild(el('p', {class:'section-subtitle'}, 'Both sections use the same calculation: previous calculated closing + confirmed supply and transfers − diesel used. Physical readings stay separate. Supply awaiting confirmation is not included.'));
       const refreshDieselPreview = () => {
         if (!container.isConnected) { window.removeEventListener('erp-data-health',refreshDieselPreview); return; }
         recomputeDieselSupplied(); recomputeOpeningDiesel(); recomputeDieselUsed(); recomputeClosingDiesel();

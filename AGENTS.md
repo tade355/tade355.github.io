@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-20 (Codex): Daily Report summary now displays the exact rounded closing field from Detailed calculation. Shared reportDieselPreview uses calculated carry-forward plus confirmed site issues/transfers minus usage; physical readings affect variance only. Pending reported supply is labelled as excluded until confirmed. This removes the hidden physical-reading offset that made the two sections disagree.
+  Waiting on owner: nothing for this code fix. No database rows, tank readings, rates or consumption records changed; no SQL migration.
+  Next agent: reportDieselPreview.test.js, tools/diesel_safeguards_smoke.cjs and tools/multi_activity_smoke.cjs cover physical zero, confirmed/pending supply, edited reports and mobile/desktop. Preserve the single displayed/saved calculated balance and separate physical readings.
+
 - 2026-12-18 (Codex): Resource Management > Diesel > Diesel Statement adds a read-only date-range report with historical multi-dozer selection, six agreed default columns, optional ordered columns, per-user column preferences, preview, Print, PDF, HTML and formula-based Excel. Downloads use complete scoped data, not the paged preview. Approved corrections are explained; unexplained saved-balance gaps are flagged without invented deductions. Physical readings stay separate.
   Waiting on the owner: nothing for this feature; no migration or financial/data changes. Existing unrelated migration setup notices remain as previously documented.
   Next agent: run dieselStatement unit tests and tools/diesel_statement_smoke.cjs. The tab lazily loads only five collections; PDF-LIB 1.17.1 and ExcelJS load only on export. Keep project scope, hidden numeric-only Excel basis, all-row exports and unknown-versus-zero handling intact. Unselected source remarks are not copied into reconciliation footnotes.
@@ -134,9 +138,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
   Waiting on the owner: nothing. Regenerate a downloaded dashboard to get the folded card; old files are unchanged.
   Next agent: `flags` items are `{text, action, tone}`; keep the on-screen and downloaded versions in step. 654 tests pass; dailyDashboard smoke passes at 390 and 1440 px.
 
-- 2026-12-16 (Codex): allowance statements retain excluded trekking/maintenance/repair/test-running/idling activity with recorded excluded hours, zero allowance and source reason/remark in preview, CSV and print. Mixed days keep payable hours separate; informational entries do not change earnings, payments, checkpoints or balances.
-  Waiting on the owner: nothing for the display change; the separate allowance-claim overlap blocker needs a current read-only SQL check before a database correction. No payroll or payment records changed.
-  Next agent: run allowance_excluded_days_smoke, allowance_settlement_cutoff_smoke and allowance_records_layout_smoke; preserve saved payroll and prevent excluded activity from accruing pay.
 
 ## Migrations
 
