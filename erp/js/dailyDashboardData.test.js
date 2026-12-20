@@ -132,6 +132,20 @@ test('resumption and productivity trends cover only the last 3 days, while the r
   assert.equal(Math.round(p.cumulative), 83); // (1.3 + 0.65 + 1.3) / 3.9 over all three worked days
 });
 
+test('a trekking row stored with a quantity is not counted as hectares in staff productivity', () => {
+  // Onu, 17 Dec 2026: 2 h Phase 1 clearing (0.2 ha) plus 2 h trekking saved with quantity 2.
+  // Trekking has no hectares and no expected output, so the day is 0.2 / 0.325 = 61.5%, not 676.9%.
+  const d = buildDailyDashboard(ctx({
+    date: '2026-10-13',
+    operations: [
+      op({ date: '2026-10-13', equipment: 'EMG-1', operatorId: 'E1', supervisorId: 'S1', hoursWorked: 2, quantity: 0.2, fuelUsed: 50, timeResumed: '08:00', timeClosed: '12:00' }),
+      op({ date: '2026-10-13', equipment: 'EMG-1', operatorId: 'E1', supervisorId: 'S1', operationType: 'Trekking', hoursWorked: 2, quantity: 2, fuelUsed: 40, timeResumed: '08:00', timeClosed: '12:00' }),
+    ],
+  }));
+  const p = d.staff.find((s) => s.id === 'E1');
+  assert.equal(Math.round(p.productivity[p.productivity.length - 1] * 10) / 10, 61.5);
+});
+
 test('the trend window never starts before the since date', () => {
   const d = buildDailyDashboard(ctx({ date: '2026-10-11', since: '2026-10-10' }));
   assert.deepEqual(d.staff[0].days, ['2026-10-10', '2026-10-11']);

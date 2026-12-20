@@ -249,7 +249,7 @@ export function buildDailyDashboard(ctx) {
     const distributed = issuedToTank - drilledFromTank;
     const rows = dayOps.filter((o) => o.equipment === name);
     const used = sum(rows, (o) => o.fuelUsed);
-    const ha = sum(rows, (o) => creditedOperationQuantity(o));
+    const ha = sum(rows, hectaresFor);
     const firstCanonical = rows.filter(row => row.dieselSafeguardVersion === 1).slice().sort(compareDieselReports)[0];
     const opening = firstCanonical ? Number(firstCanonical.openingDiesel) : closingBefore + issuedToTank + tankTransferDelta(ctx.distributions, name, date, addDays(date, -1));
     const calculatedClosing = opening - used;
@@ -385,8 +385,8 @@ export function buildDailyDashboard(ctx) {
     const exp = expectedFor(o);
     const rate = ctx.projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0;
     return {
-      expected: exp, equipment: o.equipment, operator: empName(o.operatorId), hours: o.hoursWorked || 0, ha: creditedOperationQuantity(o) || 0,
-      outputPct: pct(creditedOperationQuantity(o) || 0, exp), breakEvenPct: exp * rate > 0 ? (cost / (exp * rate)) * 100 : null,
+      expected: exp, equipment: o.equipment, operator: empName(o.operatorId), hours: o.hoursWorked || 0, ha: hectaresFor(o),
+      outputPct: pct(hectaresFor(o), exp), breakEvenPct: exp * rate > 0 ? (cost / (exp * rate)) * 100 : null,
       revenue, cost, net: revenue - cost,
     };
   }).sort((a, b) => a.net - b.net);
@@ -414,7 +414,7 @@ export function buildDailyDashboard(ctx) {
     p.days[day] = {
       start: starts.length ? Math.min(...starts) : null,
       stop: rows.map((r) => toMinutes(r.timeClosed)).filter((v) => v !== null).reduce((m, v) => Math.max(m, v), -1),
-      hours, ha: sum(rows, (r) => creditedOperationQuantity(r)), expected: expectedForRows(rows),
+      hours, ha: sum(rows, hectaresFor), expected: expectedForRows(rows),
     };
   };
   siteDays.forEach((day) => {
