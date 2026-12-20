@@ -48,8 +48,8 @@ export function projectDieselStatement(ctx,{project,date,roster=[],ledgerRows=[]
     const otherMovement=transferIn-drilledOut-tankLoss-maintenance;
     const carryover=ledger?.statementBasis?.carryover ?? null;
     const used=ledger? n(ledger.used):sum(reports,row=>n(row.fuelUsed));
-    const movementClosing=carryover===null?null:carryover+confirmed+provisional+otherMovement-used;
-    const expected=ledger? n(ledger.calculatedClosing):null;
+    const movementClosing=carryover===null?null:carryover+confirmed+otherMovement-used;
+    const expected=ledger?.calculatedClosing??null;
     const basisDifference=expected===null||movementClosing===null?null:expected-movementClosing;
     const physicalReport=reports.filter(row=>reading(row.measuredClosingDiesel)).at(-1);
     const physical=physicalReport?Number(physicalReport.measuredClosingDiesel):null;

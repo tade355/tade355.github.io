@@ -25,7 +25,7 @@ test('split reports carry pending supply once and exclude the edited report',()=
  assert.equal(confirmed.expectedClosing,245);assert.equal(confirmed.pendingTotal,0);
 });
 test('physical readings do not reset the calculated carry-forward',()=>{
- const first={...draft,id:'first',timeClosed:'10:00',managerDieselSupplied:240,dieselSupplied:0,closingDiesel:30,measuredClosingDiesel:260,dieselSafeguardVersion:1};
+ const first={...draft,id:'first',timeClosed:'10:00',managerDieselSupplied:240,dieselSupplied:0,fuelUsed:50,closingDiesel:30,measuredClosingDiesel:260,dieselSafeguardVersion:1};
  const next={...draft,timeResumed:'10:00'};
  assert.equal(reportDieselPreview({draft:next,reports:[previous,first],used:25}).expectedClosing,5);
  assert.equal(reportDieselPreview({draft:next,reports:[previous,{...first,dieselSupplied:240,closingDiesel:270}],distributions:[confirm(240)],used:25}).expectedClosing,245);
@@ -37,7 +37,7 @@ test('other projects, machines, superseded confirmations and non-tank fuel canno
 });
 
 test('later same-day fueling is retained once after an earlier physical reading',()=>{
- const first={...draft,id:'first',timeClosed:'10:00',managerDieselSupplied:240,dieselSupplied:0,closingDiesel:30,measuredClosingDiesel:260,dieselSafeguardVersion:1};
+ const first={...draft,id:'first',timeClosed:'10:00',managerDieselSupplied:240,dieselSupplied:0,fuelUsed:50,closingDiesel:30,measuredClosingDiesel:260,dieselSafeguardVersion:1};
  const next={...draft,timeResumed:'10:00'};
  const pending=reportDieselPreview({draft:next,reports:[previous,first],reportedSupply:100,used:25});
  assert.equal(pending.expectedClosing,5);
@@ -69,5 +69,5 @@ test('previous-day comparison excludes earlier reports today and preserves missi
  assert.equal(previousDayDieselClosing(reports,draft),80);
  assert.equal(previousDayDieselClosing([{...previous,closingDiesel:0}],draft),0);
  assert.equal(previousDayDieselClosing([],draft),null);
- assert.equal(previousDayDieselClosing(reports,{...draft,date:'2026-12-12'}),900);
+ assert.equal(previousDayDieselClosing(reports,{...draft,date:'2026-12-12'}),80);
 });

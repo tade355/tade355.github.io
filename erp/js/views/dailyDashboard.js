@@ -317,7 +317,7 @@ function dieselSection(d) {
     { label: 'Opening (L)', num: true, render: (r) => lit(r.opening), sortValue: (r) => r.opening },
     { label: 'Distributed (L)', num: true, render: (r) => lit(r.distributed), sortValue: (r) => r.distributed },
     { label: 'Used (L)', num: true, render: (r) => lit(r.used), sortValue: (r) => r.used },
-    { label: 'Closing (L)', num: true, render: (r) => lit(r.reportedClosing ?? r.closing), sortValue: (r) => r.reportedClosing ?? r.closing },
+    { label: 'Closing (L)', num: true, render: (r) => lit(r.closing), sortValue: (r) => r.closing },
     { label: 'Efficiency (L/ha)', num: true, render: (r) => num(r.efficiency), sortValue: (r) => r.efficiency ?? -1 },
     { label: 'Status', render: (r) => statusPill(r.status === 'Closing restated' ? `Closing restated (reported ${num(r.reportedClosing, 0)}L)` : r.status), text: (r) => r.status },
   ], x.rows, { compact: true, variant:'balance', rowClass: (r) => (r.status === 'Closing restated' ? 'row-warning' : undefined) });
@@ -348,8 +348,8 @@ function dieselSection(d) {
 function fuelingRequestCard(d) {
   const x = d.diesel;
   const chosen = new Set(x.fuelingRequest.map((r) => r.equipment));
-  // A closing reported by the site is the physical tank level, so it wins over the calculated one.
-  const closingOf = (name) => x.fuelingChoices.find((row) => row.equipment === name)?.closing ?? 0;
+  // Physical readings are comparisons; calculated stock remains the planning basis.
+  const closingOf = (name) => x.fuelingChoices.find((row) => row.equipment === name)?.closing ?? null;
   const names = x.fuelingChoices.map((row) => row.equipment);
   const onGroundInput = el('input', { type: 'number', min: '0', step: '1', value: x.onGround ?? 0, class: 'dd-small-input' });
   const list = el('div', { class: 'dd-kv' });
@@ -360,7 +360,7 @@ function fuelingRequestCard(d) {
     let total = 0;
     names.forEach((name) => {
       const closing = closingOf(name);
-      const need = Math.max(0, DIESEL_FILL_LITRES - closing);
+      const need = Math.max(0, DIESEL_FILL_LITRES - Math.max(0,closing || 0));
       const box = el('input', { type: 'checkbox' });
       box.checked = chosen.has(name);
       box.addEventListener('change', () => { if (box.checked) chosen.add(name); else chosen.delete(name); redraw(); });
@@ -369,7 +369,7 @@ function fuelingRequestCard(d) {
     });
     const onGround = Number(onGroundInput.value) || 0;
     const actual = Math.max(0, total - onGround);
-    d.diesel.fuelingState = { rows: names.filter((n) => chosen.has(n)).map((n) => ({ equipment: n, closing: closingOf(n), need: Math.max(0, DIESEL_FILL_LITRES - closingOf(n)) })), onGround };
+    d.diesel.fuelingState = { rows: names.filter((n) => chosen.has(n)).map((n) => ({ equipment: n, closing: closingOf(n), need: Math.max(0, DIESEL_FILL_LITRES - Math.max(0,closingOf(n) || 0)) })), onGround };
     totals.innerHTML = '';
     [['Total to balance', `${lit(total)} L`], ['Less on ground', `${lit(onGround)} L`], ['Actually needed', `${lit(actual)} L (${money(actual * x.dieselRate)})`]]
       .forEach(([k, v], i) => totals.appendChild(el('div', { class: 'dd-kv-row' }, [el('span', {}, k), el('strong', {}, v)])));

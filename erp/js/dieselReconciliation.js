@@ -1,3 +1,4 @@
+import {dieselTankDays} from './dieselTankLedger.js';
 import { siteFuelIssues, siteFuelRecoveries, isTankLoss, maintenanceFuelDetails } from './fuelLedger.js';
 import { dieselUsedFor } from './constants.js';
 import { compareDieselReports, lastDieselReading, transferAfterDieselReading } from './dieselReportChain.js';
@@ -88,7 +89,7 @@ export function reconcileDozerDay({ project, date, distributions, operations, fl
   return machines.map((equipment) => {
     const machineIssues = issues.filter((row) => row.equipment === equipment);
     const nonTank = (row) => /not tank fuel|maintenance diesel/i.test(row.notes || '');
-    const issued = sum(machineIssues.filter((row) => !nonTank(row)), 'litres');
+    const issued = sum(distributions.filter(row=>!row.dieselSuperseded&&row.date===date&&row.project===project&&row.equipment===equipment&&(row.purpose||'Dozer')==='Dozer'&&!nonTank(row)), 'litres');
     const otherUse = sum(machineIssues.filter(nonTank), 'litres');
     const rows = reports.filter((row) => row.equipment === equipment).sort(compareDieselReports);
     const reportIssued = sum(rows, 'dieselSupplied');
@@ -97,15 +98,14 @@ export function reconcileDozerDay({ project, date, distributions, operations, fl
     const asset = fleet.find((row) => row.name === equipment);
     const normative = rows.reduce((total, row) => total + dieselUsedFor(asset, row.operationType, litres(row.hoursWorked)), 0);
     const overConsumption = normative > 0 && used > Math.max(normative * 1.25, normative + 20);
-    const last = lastDieselReading(rows) || rows[rows.length - 1];
-    const first = rows[0];
-    const opening = first?.openingDiesel == null ? null : litres(first.openingDiesel) - litres(first.dieselSupplied);
+    const last = rows.at(-1);
+    const ledger = dieselTankDays({operations,distributions,inventory:fleet},{equipment,from:date,to:date}).rows.at(-1);
+    const opening = ledger?.basis.previous ?? (ledger?.opening == null ? null : ledger.opening-ledger.suppliedDrilled-ledger.correction);
     const losses = lossRows.filter(row => row.equipment === equipment);
     const tankLoss = sum(losses.filter(row => isTankLoss(row)), 'litres');
     const maintenanceFuel = sum(losses.filter(row => maintenanceFuelDetails(row)), 'litres');
-    const expected = opening === null ? null : opening + issued - used - tankLoss - maintenanceFuel;
-    const reported = last?.closingDiesel == null ? null : litres(last.closingDiesel)
-      - sum(losses.filter(row => transferAfterDieselReading(row, last)), 'litres');
+    const expected = ledger?.closing ?? null;
+    const reported = ledger?.physicalComparable ? ledger.physical ?? null : null;
     const variance = reported === null || expected === null ? null : reported - expected;
     const tolerance = Math.max(5, Math.abs(expected || 0) * 0.02);
     return {

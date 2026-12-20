@@ -16,7 +16,7 @@ function ctx(extra = {}) {
   return {
     project: P, date: '2026-10-12', since: '2026-10-10',
     operations: [
-      op({ date: '2026-10-10', equipment: 'EMG-1', operatorId: 'E1', supervisorId: 'S1', hoursWorked: 8, quantity: 1, fuelUsed: 200, timeResumed: '09:00', timeClosed: '17:00' }),
+      op({ openingDiesel:220, date: '2026-10-10', equipment: 'EMG-1', operatorId: 'E1', supervisorId: 'S1', hoursWorked: 8, quantity: 1, fuelUsed: 200, timeResumed: '09:00', timeClosed: '17:00' }),
       op({ date: '2026-10-12', equipment: 'EMG-1', operatorId: 'E1', supervisorId: 'S1', hoursWorked: 4, quantity: 0.5, fuelUsed: 100, timeResumed: '10:00', timeClosed: '14:00' }),
     ],
     inventory: [{ name: 'EMG-1', category: 'Heavy Equipment', ownership: 'Company', fleetStatus: 'Active', currentProject: P }],
@@ -37,7 +37,7 @@ function ctx(extra = {}) {
   };
 }
 
-test('diesel chain starts at the since date and skips repair diesel', () => {
+test('diesel chain keeps its historical opening and skips repair diesel', () => {
   const d = buildDailyDashboard(ctx());
   const row = d.diesel.rows.find((r) => r.equipment === 'EMG-1');
   // 10 Oct: 220 in, 200 used → 20 left; 12 Oct: opening 20 + 100, used 100 → closing 20
@@ -153,20 +153,20 @@ test('a dozer given tank diesel today joins the fueling request even if it has n
   const names = d.diesel.fuelingRequest.map((r) => r.equipment);
   assert.ok(names.includes('EMG-4'));
   assert.ok(!names.includes('EMG-6'));
-  assert.equal(d.diesel.fuelingRequest.find((r) => r.equipment === 'EMG-4').need, 190);
+  assert.equal(d.diesel.rows.find(r=>r.equipment==='EMG-4').closing,null); // Supply alone cannot prove an empty starting tank.
 });
 
-test('a reported closing that differs from the calculated one is flagged and drives the fueling request', () => {
+test('a physical closing is flagged but never replaces the calculated closing or fueling basis', () => {
   const base = ctx();
   const d = buildDailyDashboard(ctx({
-    operations: base.operations.map((o) => (o.date === '2026-10-12' ? { ...o, closingDiesel: 10 } : o)),
+    operations: base.operations.map((o) => (o.date === '2026-10-12' ? { ...o, measuredClosingDiesel: 10 } : o)),
   }));
   const row = d.diesel.rows.find((r) => r.equipment === 'EMG-1');
   assert.equal(row.status, 'Closing restated');
-  assert.equal(row.closing, 10);
+  assert.equal(row.closing, 20);
   assert.equal(row.calculatedClosing, 20);
   assert.ok(d.flags.some((f) => /reported 10 L vs calculated 20 L/.test(f.text)));
-  assert.equal(d.diesel.fuelingRequest.find((r) => r.equipment === 'EMG-1').closing, 10);
+  assert.equal(d.diesel.fuelingRequest.find((r) => r.equipment === 'EMG-1').closing, 20);
 });
 
 test('diesel against work is reported per dozer for the period', () => {
@@ -308,14 +308,14 @@ test('tomorrow fueling uses five planned-active dozers while retaining today bal
  const d=buildDailyDashboard(input);
  assert.equal(d.diesel.fuelingPlanDate,'2026-12-02');
  assert.equal(d.diesel.fuelingChoices.length,5);assert.equal(d.diesel.fuelingRequest.length,5);
- assert.equal(d.diesel.fuelingChoices.find(r=>r.equipment==='TEST-5').closing,50);
+ assert.equal(d.diesel.rows.find(r=>r.equipment==='TEST-5').closing,null);
  assert.equal(d.fleet.find(r=>r.equipment==='TEST-5').fleetStatus,'Under Maintenance');
 });
 test('AGO planner uses its requested plan date without advancing it an extra day', async () => {
  const {planDefaults}=await import('./agoPlanData.js');
  const input=ctx({today:'2026-12-01',inventory:[{name:'TEST-PLAN',category:'Heavy Equipment',currentProject:P,fleetStatus:'Under Maintenance'}],operations:[],distributions:[{equipment:'TEST-PLAN',project:P,date:'2026-12-01',purpose:'Dozer',litres:80}],machineStatusReports:[{date:'2026-12-02',project:P,lines:[{equipment:'TEST-PLAN',status:'Active'}]},{date:'2026-12-03',project:P,lines:[{equipment:'TEST-PLAN',status:'Breakdown'}]}]});
  const plan=planDefaults(input,P,'2026-12-01','2026-12-01','2026-12-02');
- assert.equal(plan.dozers.length,1);assert.equal(plan.dozers[0].name,'TEST-PLAN');assert.equal(plan.dozers[0].closing,80);assert.equal(plan.dozers[0].active,true);
+ assert.equal(plan.dozers.length,1);assert.equal(plan.dozers[0].name,'TEST-PLAN');assert.equal(plan.dozers[0].closing,null); // Unknown opening requires a planner verification.assert.equal(plan.dozers[0].active,true);
 });
 
 test('all assigned statuses are listed and a submitted manual choice is preserved',()=>{
@@ -371,7 +371,7 @@ test('diesel rows rank actual work, dated active, idle, maintenance and unreport
   const names = ['A Repair', 'B Unknown', 'C Idle', 'D Active', 'E Zero Report', 'F Worker', 'G Worker'];
   const operations = [
     op({ date: '2026-10-12', equipment: 'E Zero Report', hoursWorked: 0, fuelUsed: 0, quantity: 0 }),
-    op({ date: '2026-10-12', equipment: 'F Worker', hoursWorked: 4, fuelUsed: 100, quantity: 0.5 }),
+    op({ date: '2026-10-12', equipment: 'F Worker', openingDiesel:300, hoursWorked: 4, fuelUsed: 100, quantity: 0.5 }),
     op({ date: '2026-10-12', equipment: 'G Worker', hoursWorked: 8, fuelUsed: 200, quantity: 1 }),
   ];
   const inventory = names.map(name => ({ name, category: 'Heavy Equipment', currentProject: P }));

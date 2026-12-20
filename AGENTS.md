@@ -52,13 +52,13 @@ Dashboard basis starts **10 Oct 2026** (`DASHBOARD_BASIS_FROM`). Dates before it
 
 **Diesel**
 - Chain per dozer from the basis date: opening = previous closing + diesel supplied; used = 25 L per hour (20 L per hour after 8 hrs); closing = opening - used. Diesel marked "not tank fuel" or "maintenance diesel" in the distribution notes is outside the chain.
-- A closing reported by the site (`operations.closing_diesel`) is the physical tank level. The dashboard flags a difference ("Closing restated") and builds the next fueling request from the reported closing.
+- `operations.closing_diesel` is a saved calculated value. Physical readings are in `measured_closing_diesel` and stay separate. dieselTankLedger.js is the shared calculation; only explicit approved corrections reset the calculated chain.
 - Fueling request for tomorrow: 250 L target (8 hrs x 25 L + 50 L reserve) less closing, for the dozers working tomorrow, less diesel on ground.
 - Diesel on ground = latest stock count + diesel collected since (excluding collections whose notes say sold) - diesel distributed since.
 - Diesel moved from one machine to another (drilled out of one tank into another): book it with `purpose` = `Tank Transfer` (or `Tank Drill`) and a `recipient` (`fuelLedger.js`); `siteFuelIssues` leaves these out so the site total shows only what came from site stock. Older data uses a positive row for the receiver and a negative row (litres below zero) for the donor; both still work. Tank loss, `[MAINTENANCE FUEL]` and drilled recovery returned to site stock are also handled in `fuelLedger.js`.
 - Site issues: a confirmed row in `diesel_site_distributions` overrides the manager's reported supply; an unconfirmed report counts provisionally (`pendingSiteFuelIssues`); a guarded report (`dieselSafeguardVersion` 1) is kept out of stock. Multi-activity reports tier fuel across activities in the same report and across earlier reports that day.
 - Diesel rates: the 25 L and 20 L per hour live in `rules.js`; `constants.js` (`DEFAULT_DIESEL_RATES`), `fuelWorkflow.js` and `dozerRentalPolicy.js` now read them from there and `rules.test.js` fails if a copy drifts. Do not type 25, 20 or 10,000 into another file.
-- Known open point (12 Dec 2026): for non-REX projects the chain starts at the dashboard's "Cumulative since" date (`dailyDashboardData.js:65`), not always at 10 Oct 2026. Waiting on the owner to decide which is right.
+- Tank balances retain full historical carry-forward for every project; changing the cumulative display date does not reset them.
 - Station collections: a collection whose notes say "sold to" (matched anywhere in the note, `isSoldOn` in `dieselSupply.js`) is not site diesel; the usual wording is "Sold to the CEO". When part of a collection is sold, split it into two rows (supplied and sold).
 - Station price history is in `rateHistory.js`; the Midejab station is `Midejab Ltd`.
 - Station ledger and tracker: collections minus payments; the Excel tracker must agree with the ERP station balance.
@@ -77,7 +77,7 @@ Dashboard basis starts **10 Oct 2026** (`DASHBOARD_BASIS_FROM`). Dates before it
 - Duplicates: the site manager resends requests. Check for an existing request with the same description and amount before adding one.
 
 **Other**
-- Revenue is hectares x the project rate per hectare (Phase 1 Kangidi: 845,000 per ha). Expected output defaults to 1.3 ha per 8 hrs. WeeWood D7-equivalent dozers target 1 ha per 8 hrs for Phase 1 and 3.5 ha for Phase 2; shared expectedHaForOperation in rules.js drives dashboards, reports and staff comparisons.
+- Revenue is hectares x the project rate per hectare (Phase 1 Kangidi: 845,000 per ha). Expected output is 1.3 ha per 8 hrs.
 - PMS (petrol) is collected at the station, priced as recorded, and costed under "PMS - Tacoma" unless the note says maintenance or unexplained.
 - Diesel logistics: 50 per litre supplied to company-owned and rented dozers.
 - Rex work-order invoices, letterhead and CEO signature live in `rexInvoice*.js`, `views/workOrderInvoices.js` and `erp/assets`.
@@ -99,6 +99,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-20 (Codex): WeeWood D7-equivalent output targets are 1 ha / 8h Phase 1 and 3.5 ha / 8h Phase 2, prorated by clearing hours. Shared rules use inventory ownerName (WeeWood); existing exact Francis/Muhammed/Shaibu aliases cover unpopulated owners, while explicit other owners keep the default. Mixed phases sum per-report expected output in dashboards, staff productivity, economics, profit reports and Ask ERP. Fuel/ha benchmarks follow the output target; hourly fuel and all monetary calculations are unchanged.
   Waiting on owner: nothing; no SQL or data migration.
   Next agent: expectedOutput.test.js and tools/weewood_output_smoke.cjs cover mixed fleet/phases, partial shifts, standard fleet and real phone/desktop dashboard HTML exports. Phase-specific rules apply to Phase 1/Phase 2 types; other clearing types retain their existing target.
+
+- 2026-12-20 (Codex): Shared dieselTankLedger now supplies forms, operation record displays, dashboards, project workspace, reconciliation, tracking, planning and Diesel Statement exports. All historical events are read before the selected period. Confirmed tank supply/transfers minus recorded consumption determine closing; physical dips and pending supply never reset the calculated chain. Approved manual corrections remain explicit, and movements after a correction still apply. Saved legacy closing gaps are flagged rather than silently carried or rewritten.
+  Waiting on owner: nothing; no SQL migration or database records changed. Regenerate old downloaded files. Unknown opening remains blank until verified.
+  Next agent: dieselClosingConsistency.test.js tests the 39.2 L case across consumers, date filters, project moves, 60 prior records and post-correction drilling. Keep physical readings separate and never use display pagination to truncate the ledger. Run unit tests plus safeguards, multi-activity, statement export and project workspace smokes.
 
 - 2026-12-20 (Codex): Daily Report summary now displays the exact rounded closing field from Detailed calculation. Shared reportDieselPreview uses calculated carry-forward plus confirmed site issues/transfers minus usage; physical readings affect variance only. Pending reported supply is labelled as excluded until confirmed. This removes the hidden physical-reading offset that made the two sections disagree.
   Waiting on owner: nothing for this code fix. No database rows, tank readings, rates or consumption records changed; no SQL migration.
@@ -133,39 +137,4 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-16 (Codex): expanded beneficiary suggestions to operator allowance requests and optional account lookup panels in salary, allowance payment, expense, owner settlement and loan repayment forms. Signed/legacy request payment lookups use only the approved request. Lookup fields are unnamed/reference-only and do not enter financial payloads or drafts. No SQL or financial records changed.
   Waiting on the owner: nothing; refresh after deployment.
   Next agent: payment_account_suggestions_smoke verifies lazy scoped reads, claim payload/token integrity, no Enter-key auto-submit and unchanged payment payloads; run HR/payroll, allowance and payment queue checks too. Preserve beneficiaryAccountAccess as a lazy data boundary: all route requirements remain unchanged; history asserts its two required collections on first use.
-
-- 2026-12-16 (Codex): Fund Request forms suggest complete previously used beneficiaries from filterFundRequests-permitted history. Explicit selection fills name/number/bank together, retains leading zeros, permits edits and clears stale autofilled values when the selected name changes. No financial records, browser bank-detail storage, extra data loads or SQL changes.
-  Waiting on the owner: nothing; refresh after deployment.
-  Next agent: beneficiaryHistory unit tests and beneficiary_suggestions_smoke cover scoped visibility, ambiguous names, editable details, keyboard use, leading zeros and phone/desktop themes. Never feed unfiltered payroll or request data into suggestions.
-
-## Migrations
-
-SQL files in `erp/supabase/` (what each does: `INDEX.md`; the order to run them and the ones that must never be re-run: `RUN_ORDER.md`) are run by hand in the Supabase SQL editor. Shipping a migration file is not running it: after adding one, tell the owner to run it, and write the app code so it still works until then. Numbered and dated files interleave, so never sort alphabetically. What is live as of 14 Dec 2026 is recorded at the bottom of `RUN_ORDER.md`; re-run `CHECK_MIGRATIONS.sql` to refresh it.
-
-## Daily runbook
-
-1. **Receive the day's WhatsApp material** (end-of-day reports, diesel distribution list, requests, receipts, station collection report, machine status).
-2. **Record it**, preferring the Data Import page (`tools/import_upload.cjs`, template in `erp/templates`) for reports, supply, collections, requests and payments. Use REST (`tools/erp_rest.py`) for anything the template cannot hold (payroll lines, machine status, maintenance logs, stock counts, closing diesel).
-   - Daily Reports: one row per dozer; hours as reported by the manager; the ERP works out diesel used. Name ambiguous people by staff id.
-   - Diesel Supply: litres per dozer per day (net of internal transfers between dozers).
-   - Station collections from the station's own "Grand Total / Analysis" message, which is the authority; cross-check each day and the running grand total.
-   - Stock count: Oki's on-site diesel at end of day.
-   - Fund requests and payments: mark paid requests Paid and move their date; new receipts match existing requests first.
-   - Also: dozer payroll run for the day, machine status report, maintenance logs for breakdowns and repairs, rent settlement update for rented dozers.
-3. **Dashboard**: `node tools/dashboard_download.cjs <date> out.html "<dozers working tomorrow>"`, read it for flags, then send it.
-4. **AGO planner** for the next day: `python tools/build_ago_planner.py ...`; raise fueling vouchers (diesel and PMS) when told; write the supply message ("No 1. Please supply Christopher with N liters Diesel tomorrow - dd Mon yyyy. Thank you.").
-5. **Midejab tracker**: `python tools/midejab_tracker.py`; the closing balance must equal the ERP station balance.
-6. Run `npm test` for any code change, push, confirm the deploy.
-
-Every response to the owner should state what was recorded, what was assumed, and what needs a decision. Answer "straight": the decision first, the working second. Excel outputs should be simple tables; screenshots full width and uncut.
-
-## Gotchas learned the hard way
-
-- Never `pkill -f http.server` (it kills the agent's own shell). Playwright needs a Chromium; set `CHROMIUM_PATH` if it is not found.
-- A table inside a view can be wider than the screen if a cell has a very long unbroken text; give the column `wrap: true` in `renderTable`.
-- Dashboard downloads are generated by the real page, so deploy before regenerating.
-- The reported-vs-calculated closing difference accumulates. Restating the calculated chain to the site's figure is a decision for the owner.
-- Fractional hours: use the hours the manager reports; the start and stop times are kept as reported even if they disagree.
-- Collection figures typed in chat can be wrong; the station manager's daily message wins. The 15 Oct 2026 AGO collection was entered as 2,550 L instead of 2,250 L and caused a 300 L gap that took a day to find.
-- Do not mark requests Approved on the owner's behalf; leave them Pending unless told.
 

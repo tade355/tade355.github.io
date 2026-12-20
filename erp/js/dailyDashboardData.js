@@ -1,3 +1,4 @@
+import {dieselTankDays} from './dieselTankLedger.js';
 import { creditedOperationQuantity } from './constants.js';
 import { isHaOperationType,isCorrectionOperationType } from './constants.js';
 import { buildFuelingRoster } from './fuelingRoster.js';
@@ -63,7 +64,8 @@ export function buildDailyDashboard(ctx) {
   // retain their full carry-over chain from the dashboard basis date.
   const selectedSince = ctx.since || DASHBOARD_BASIS_FROM;
   const since = selectedSince <= date ? selectedSince : date;
-  const dieselSince = rexFortnightStart(project, date) ? DASHBOARD_BASIS_FROM : since;
+  // A display filter must never restart the tank ledger.
+  const dieselSince = ctx.operations.concat(ctx.distributions).filter(r=>r.date<=date).map(r=>r.date).sort()[0] || since;
   const inv = ctx.inventory.filter((i) => i.category === 'Heavy Equipment' && (!i.demobilizedAt || i.demobilizedAt > date));
   const invByName = new Map(ctx.inventory.map((i) => [i.name, i]));
   const expectedFor = row => expectedHaForOperation(row, invByName.get(row.equipment));
@@ -201,8 +203,8 @@ export function buildDailyDashboard(ctx) {
   const latestCount = stock.countDate ? { date: stock.countDate, countedLitres: stock.countBase } : null;
   const rolledIn = stock.receivedSince;
   const rolledOut = stock.issuedSince;
-  // The diesel chain starts on the "since" date with each dozer at zero, the
-  // way the dashboards track it (opening = previous closing + diesel
+  // The diesel chain retains all historical evidence, independently of the
+  // selected period (opening = previous closing + diesel
   // distributed, used = standard litres, closing = opening − used). Diesel
   // issued for a repair rather than for the tank ("not tank fuel" /
   // "maintenance diesel" in the distribution notes) is left out of the chain.
@@ -224,43 +226,24 @@ export function buildDailyDashboard(ctx) {
         || tankDist.some((row) => row.equipment === name && row.date === date);
     });
   const diesel = chainNames.map((name) => {
-    // A submitted tank dip is the last known physical balance. Carry it
-    // forward with later tank distributions and usage instead of restarting
-    // every day from the unadjusted, zero-based ledger.
-    // A dozer can move projects. Its last tank reading follows the machine,
-    // including a reading submitted at the previous site.
-    const lastReading = lastDieselReading(ctx.operations.filter((o) =>
-      currentDozerName(o.equipment) === name && o.date < date));
-    const afterReading = (row) => !lastReading || row.date > lastReading.date;
-    const carriedTransfers = sum(ctx.distributions.filter((row) =>
-      (row.purpose === 'Tank Transfer' || row.purpose === 'Tank Drill') &&
-      row.date < date && transferAfterDieselReading(row, lastReading)), (row) =>
-      (dieselEquipmentName(row.recipient) === name ? Number(row.litres || 0) : 0)
-      - (dieselEquipmentName(row.equipment) === name ? Number(row.litres || 0) : 0));
-    const closingBefore = (lastReading ? Number(lastReading.closingDiesel) : 0)
-      + sum(tankDist.filter((d) => d.equipment === name && d.date < date && afterReading(d)), (d) => d.litres)
-      - sum(chainOps.filter((o) => o.equipment === name && o.date < date && afterReading(o)), (o) => o.fuelUsed)
-      + carriedTransfers;
-    const issuedToTank = sum(tankDist.filter((d) => d.equipment === name && d.date === date), (d) => d.litres);
-    const drilledFromTank = sum(ctx.distributions.filter((d) => d.equipment === name && d.date === date && d.purpose === 'Tank Drill'), (d) => d.litres);
-    // Show fuel recovered from this dozer as negative distribution. Keep the
-    // physical opening calculation on the existing transfer ledger so drilling
-    // changes the tank balance exactly once.
-    const distributed = issuedToTank - drilledFromTank;
-    const rows = dayOps.filter((o) => o.equipment === name);
-    const used = sum(rows, (o) => o.fuelUsed);
-    const ha = sum(rows, (o) => creditedOperationQuantity(o));
-    const firstCanonical = rows.filter(row => row.dieselSafeguardVersion === 1).slice().sort(compareDieselReports)[0];
-    const opening = firstCanonical ? Number(firstCanonical.openingDiesel) : closingBefore + issuedToTank + tankTransferDelta(ctx.distributions, name, date, addDays(date, -1));
-    const calculatedClosing = opening - used;
-    const reading = lastDieselReading(rows);
-    const reportedClosing = reading ? Number(reading.closingDiesel) : undefined;
-    // A saved tank reading already includes movements entered before its last correction.
-    const tankMovementToday = tankTransferDelta(ctx.distributions.filter((row) =>
-      transferAfterDieselReading(row, reading)), name, date, addDays(date, -1));
-    const closing = reportedClosing === undefined ? calculatedClosing : reportedClosing + tankMovementToday;
+    const ledger = dieselTankDays(ctx,{equipment:name,from:date,to:date}).rows.at(-1);
+    const rows = dayOps.filter(o => o.equipment === name);
+    const closingBefore = ledger?.basis.previous ?? null;
+    const opening = ledger?.opening ?? null;
+    const used = ledger?.used ?? 0;
+    const closing = ledger?.closing ?? null;
+    const calculatedClosing = closing;
+    const reportedClosing = ledger?.physicalComparable ? ledger.physical ?? undefined : undefined;
+    const distributed = ledger?.suppliedDrilled ?? 0;
+    const ha = sum(rows, o => creditedOperationQuantity(o));
+    const tankMovementToday = ctx.distributions.some(row => !row.dieselSuperseded && row.date === date
+      && ['Tank Transfer','Tank Drill'].includes(row.purpose)
+      && (dieselEquipmentName(row.equipment) === name || dieselEquipmentName(row.recipient) === name));
     let status = 'Idle';
-    if (rows.length) status = tankMovementToday ? (ctx.distributions.some(row => (isTankLoss(row) || maintenanceFuelDetails(row)) && row.equipment === name && row.date === date && transferAfterDieselReading(row, reading)) ? 'Tank deduction recorded' : 'Tank transfer after report') : reportedClosing !== undefined && Math.abs(reportedClosing - calculatedClosing) > 0.5 ? 'Closing restated' : 'Reconciled';
+    if (rows.length) status = opening === null ? 'Opening balance needed'
+      : reportedClosing !== undefined && Math.abs(reportedClosing - calculatedClosing) > 0.5 ? 'Closing restated'
+      : tankMovementToday ? 'Tank movement recorded' : 'Reconciled';
+    else if (opening === null) status = 'Opening balance needed';
     else if (!opening && !closing) status = 'No balance';
     const safeguardReview = rows.find(row => row.dieselSafeguardVersion === 1 && !row.dieselFinalized);
     if (safeguardReview) status = safeguardReview.dieselState || 'Diesel review pending';
@@ -272,8 +255,8 @@ export function buildDailyDashboard(ctx) {
     // then dated Active, Idle and maintenance states; unknown status stays last.
     const activityRank = hasActivity ? 0 : reportedState === 'Active' ? 1
       : reportedState === 'Idle' ? 2 : reportedState === 'Under Maintenance' ? 3 : 4;
-    return { equipment: name, opening, distributed, used, closing, calculatedClosing, efficiency: ha > 0 ? used / ha : null, status, reportedClosing, worked: rows.length > 0, activityHours, activityRank,
-      statementBasis: { carryover:closingBefore, carryoverSource:lastReading?{id:lastReading.id,date:lastReading.date,closing:Number(lastReading.closingDiesel),project:lastReading.siteName}:null, openingSource:firstCanonical?.id||null } };
+    return { equipment: name, opening, distributed, used, closing, calculatedClosing, efficiency: ha > 0 ? used / ha : null, status, reportedClosing, savedClosing:ledger?.erpClosing??null, sourceGap:ledger?.basis.sourceGap??0, worked: rows.length > 0, activityHours, activityRank,
+      statementBasis: {carryover:closingBefore,carryoverSource:null,openingSource:null} };
   }).filter((r) => r.opening || r.distributed || r.used || r.closing || r.worked)
     .sort((a, b) => a.activityRank - b.activityRank || b.activityHours - a.activityHours || a.equipment.localeCompare(b.equipment));
 
@@ -292,9 +275,9 @@ export function buildDailyDashboard(ctx) {
   const fuelingChoices = [...projectRequestNames].sort().map((name) => {
     const row = diesel.find((d) => d.equipment === name)
       || diesel.find((d) => currentDozerName(d.equipment) === name);
-    // A site-reported closing is the physical tank level and takes precedence.
-    const closing = Math.max(0, row?.reportedClosing ?? row?.closing ?? 0);
-    return { equipment: name, closing, need: Math.max(0, DIESEL_FILL_LITRES - closing) };
+    // Plan against the same calculated ledger used in the table and exports.
+    const closing = row?.closing ?? null;
+    return { equipment: name, closing, need: Math.max(0, DIESEL_FILL_LITRES - Math.max(0,closing || 0)) };
   });
   const fuelingRequest = fuelingChoices.filter((row) => recommendedNames.has(row.equipment)&&suggestedRequestNames.has(row.equipment));
   const stationBalance = ctx.stationBalance;
@@ -468,10 +451,12 @@ export function buildDailyDashboard(ctx) {
   if (corrections.length) flags.push({ tone: 'info', text: `Correction work: ${corrections.map((o) => `${o.equipment} ${o.hoursWorked} hrs`).join(', ')}. Hours and costs included; no new hectares or revenue.` });
   const zeroOutput = dayOps.filter((o) => (o.hoursWorked || 0) > 0 && o.operationType!=='Trekking'&&!isCorrectionOperationType(o.operationType)&&!(creditedOperationQuantity(o)>0));
   if(zeroOutput.length)flags.push({tone:'warning',text:`Zero output despite hours worked: ${zeroOutput.map(o=>`${o.equipment} ${o.hoursWorked} hrs`).join(', ')}.`});
+  const savedGaps=diesel.filter(row=>Math.abs(row.sourceGap)>0.5);
+  if(savedGaps.length)flags.push({tone:'warning',text:'Saved diesel closing differs from the shared calculation: '+savedGaps.map(row=>`${row.equipment}: saved ${row.savedClosing} L; calculated ${row.closing} L`).join('; '),action:'Review the original records. No adjustment has been invented.'});
   const restated = diesel.filter((r) => r.status === 'Closing restated');
   const pendingDiesel = diesel.filter(row => /review|reading differs/i.test(row.status));
   if (pendingDiesel.length) flags.push({ tone: 'warning', text: `Diesel not finalised: ${pendingDiesel.map(row => `${row.equipment}: ${row.status}`).join('; ')}.`, action: 'Review confirmed site supply, consumption and physical tank readings.' });
-  if (restated.length) flags.push({ tone: 'warning', text: `Closing diesel differs from the calculated closing: ${restated.map((r) => `${r.equipment} reported ${r.reportedClosing} L vs calculated ${Math.round(r.calculatedClosing * 10) / 10} L (${r.reportedClosing - r.calculatedClosing > 0 ? '+' : '−'}${Math.round(Math.abs(r.reportedClosing - r.calculatedClosing) * 10) / 10} L)`).join(', ')}.`, action: 'Confirm the physical tank levels; the fueling request uses the reported closing.' });
+  if (restated.length) flags.push({ tone: 'warning', text: `Closing diesel differs from the calculated closing: ${restated.map((r) => `${r.equipment} reported ${r.reportedClosing} L vs calculated ${Math.round(r.calculatedClosing * 10) / 10} L (${r.reportedClosing - r.calculatedClosing > 0 ? '+' : '−'}${Math.round(Math.abs(r.reportedClosing - r.calculatedClosing) * 10) / 10} L)`).join(', ')}.`, action: 'Confirm the physical tank levels. Calculated closing remains unchanged until a documented correction is approved.' });
   // Diesel against work over the whole period (not just today). Shown as a table with the high burners highlighted; no flag is raised for diesel (see the test).
   const efficiency = fuelEfficiency(rangeOps, ctx.inventory);
   const down = fleet.filter((f) => f.fleetStatus === 'Down' || f.fleetStatus === 'Under Maintenance');

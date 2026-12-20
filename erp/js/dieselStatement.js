@@ -1,7 +1,5 @@
-import {dieselRatesFor,dieselUsedFor,unitForOperationType} from './constants.js';
-import {dieselEquipmentName,compareDieselReports} from './dieselReportChain.js';
-import {isTankLoss,maintenanceFuelDetails,pendingSiteFuelIssues} from './fuelLedger.js';
-import {addDays} from './dateUtils.js';
+import {dieselEquipmentName} from './dieselReportChain.js';
+import {dieselTankDays} from './dieselTankLedger.js';
 
 export const DIESEL_STATEMENT_COLUMNS=[
  {key:'date',label:'Date',kind:'date'},
@@ -53,89 +51,16 @@ export function buildDieselStatement(ctx,{from,to,project='',dozers=[],columns=D
  const eligible=new Set(dieselStatementDozers(ctx,{project,from,to}));
  const selected=[...new Set(dozers.map(dieselEquipmentName))].filter(n=>eligible.has(n));
  if(!selected.length)throw new Error('Select at least one dozer for this project and period.');
- const operations=(ctx.operations||[]).filter(r=>r.date<=to).slice().sort(compareDieselReports);
- const distributions=(ctx.distributions||[]).filter(r=>!r.dieselSuperseded&&r.date<=to);
- const provisional=pendingSiteFuelIssues(distributions,operations).filter(tankIssue);
- const people=new Map((ctx.employees||[]).map(r=>[r.id,r.name]));
  const groups=[];
  for(const equipment of selected){
   const asset=(ctx.inventory||[]).find(a=>dieselEquipmentName(a.name)===equipment);
-  const rates=dieselRatesFor(asset);
-  const reports=operations.filter(r=>dieselEquipmentName(r.equipment)===equipment);
-  const movements=[...distributions,...provisional].filter(r=>(tankIssue(r)&&dieselEquipmentName(r.equipment)===equipment)
-   ||(transfer(r)&&(dieselEquipmentName(r.equipment)===equipment||dieselEquipmentName(r.recipient)===equipment)));
-  const reportDays=new Map(),moveDays=new Map();
-  for(const r of reports){const rows=reportDays.get(r.date)||[];rows.push(r);reportDays.set(r.date,rows);}
-  for(const r of movements){const rows=moveDays.get(r.date)||[];rows.push(r);moveDays.set(r.date,rows);}
-  const eventDays=[...new Set([...reportDays.keys(),...moveDays.keys()])].sort();
-  const firstEvidence=eventDays[0]||from;
-  const days=new Set(eventDays);
-  for(let date=from;date<=to;date=addDays(date,1))days.add(date);
-  let balance=null,lastProject='',lastErpClosing=null;
-  const rows=[],exceptions=[];
-  for(const date of [...days].sort()){
-   const dayReports=reportDays.get(date)||[],dayMoves=moveDays.get(date)||[];
-   const projects=[...new Set([...dayReports.map(r=>r.siteName),...dayMoves.map(r=>r.project)].filter(Boolean))];
-   const notes=[],sourceNotes=[];let net=0,correction=0,used=0,workHours=0,trekHours=0,hasUse=false;
-   for(const r of dayMoves){
-    if(tankIssue(r)){net+=number(r.litres);if(r.legacyReport)notes.push('Reported supply is provisional; site confirmation is missing.');}
-    else if(transfer(r)){
-     if(dieselEquipmentName(r.equipment)===equipment){net-=number(r.litres);
-      notes.push(`${r.litres} L ${isTankLoss(r)?'tank loss':maintenanceFuelDetails(r)?'maintenance fuel':r.recipient?'transferred to '+r.recipient:'drilled out'}${r.notes?' — '+r.notes:''}.`);}
-     if(dieselEquipmentName(r.recipient)===equipment){net+=number(r.litres);notes.push(`${r.litres} L transferred from ${r.equipment}.`);}
-    }
-   }
-   const previous=balance;
-   let opening=balance===null?null:round(balance+net),running=opening;
-   const sourceOpen=dayReports.find(r=>dieselNumber(r.openingDiesel));
-   if(running===null&&sourceOpen){opening=running=number(sourceOpen.openingDiesel);notes.push('Starting balance uses the first saved ERP opening; earlier balance is not verified.');}
-   for(const r of dayReports){
-    const h=number(r.hoursWorked),trek=r.operationType==='Trekking';
-    const calculated=trek?dieselUsedFor(asset,'Trekking',h):dieselUsedFor(asset,r.operationType,workHours+h)-dieselUsedFor(asset,r.operationType,workHours);
-    const fuel=dieselNumber(r.fuelUsed)?number(r.fuelUsed):calculated;
-    if(trek)trekHours+=h;else workHours+=h;used+=fuel;hasUse=true;
-    if(r.dieselManualOverride&&dieselNumber(r.openingDiesel)&&dieselNumber(r.closingDiesel)){
-     if(running!==null){const change=round(number(r.openingDiesel)-running);correction+=change;opening=round(opening+change);}
-     else{opening=number(r.openingDiesel)+used-fuel;}
-     running=number(r.closingDiesel);
-     const endChange=round(running-(number(r.openingDiesel)-fuel));
-     if(endChange){correction+=endChange;opening=round(opening+endChange);}
-     notes.push('Approved correction: '+(r.dieselOverrideReason||'see ERP report')+'.');
-    }else if(running!==null)running=round(running-fuel);
-    if(r.notes)sourceNotes.push(r.notes);
-   }
-   balance=running;
-   const lastActivity=dayReports.at(-1);
-   const physical=lastActivity&&dieselNumber(lastActivity.measuredClosingDiesel)?number(lastActivity.measuredClosingDiesel):null;
-   if(physical===null&&dayReports.some(r=>dieselNumber(r.measuredClosingDiesel)))notes.push('A tank reading was entered before the final activity; an end-of-day reading is still needed.');
-   const saved=dayReports.filter(r=>dieselNumber(r.closingDiesel)).at(-1);
-   const erpClosing=saved?number(saved.closingDiesel):null;if(saved)lastErpClosing=erpClosing;
-   const sourceGap=balance!==null&&erpClosing!==null?round(balance-erpClosing):0;
-   if(Math.abs(sourceGap)>0.5)notes.unshift(`Balance review: statement ${balance} L; ERP saved closing ${erpClosing} L. No balancing deduction has been invented.`);
-   const physicalDifference=physical===null||balance===null?null:round(balance-physical);
-   if(physicalDifference!==null&&Math.abs(physicalDifference)>0.5)notes.push('Recorded physical reading differs from expected closing. Select Physical Tank Reading and Difference columns to view the figures.');
-   const hasEvidence=dayReports.length||dayMoves.length;
-   if(projects.length)lastProject=projects.join(', ');
-   // No rows before a machine's first evidence; missing site dates remain
-   // explicit and do not acquire another project's consumption or transfers.
-   const inProject=!project||projects.includes(project)||(!hasEvidence&&lastProject===project)
-    ||(!hasEvidence&&date>=firstEvidence&&asset?.currentProject===project&&lastProject==='');
-   if(date<from||date>to||!inProject)continue;
-   const status=date<firstEvidence?'No record for this date':dayReports.length?'Recorded work':'No work report recorded';
-   if(!dayReports.length)notes.push('No work report recorded; zero recorded use does not verify actual consumption.');
-   if(opening===null)notes.unshift('Opening balance is not recorded. Closing cannot be confirmed.');
-   const hours=hasUse?round(workHours+trekHours):null;
-   const normative=dieselUsedFor(asset,'Phase 1',workHours)+dieselUsedFor(asset,'Trekking',trekHours);
-   const row={date,equipment,opening,suppliedDrilled:round(net),hours,used:round(used),closing:balance,
-    activity:[...new Set(dayReports.map(r=>r.operationType).filter(Boolean))].join(', '),
-    hectares:round(dayReports.reduce((s,r)=>s+(unitForOperationType(r.operationType)==='Ha'&&r.operationType!=='Corrections'?number(r.quantity):0),0)),
-    physical,difference:physicalDifference,project:projects.join(', ')||lastProject||project,
-    manager:[...new Set(dayReports.map(r=>people.get(r.supervisorId)).filter(Boolean))].join(', '),
-    correction:round(correction),erpClosing,remarks:[...new Set([...notes,...sourceNotes])].join(' '),status,
-    basis:{previous,net:round(net),correction:round(correction),opening,rates,trekHours,usedAdjustment:round(used-normative),sourceGap,hasReport:!!dayReports.length}};
-   rows.push(row);
-   if(opening===null||correction||Math.abs(sourceGap)>0.5||Math.abs(physicalDifference||0)>0.5||dayMoves.some(r=>transfer(r)||r.legacyReport)||dayReports.some(r=>r.dieselManualOverride))exceptions.push({date,text:[...new Set(notes)].join(' ')});
-  }
+  const ledger=dieselTankDays(ctx,{equipment,from,to});
+  const rows=ledger.rows.filter(row=>{
+   return !project || row.project.split(', ').includes(project) || (!row.project&&asset?.currentProject===project);
+  });
+  const dates=new Set(rows.map(r=>r.date));
+  const exceptions=ledger.exceptions.filter(r=>dates.has(r.date));
+  const lastErpClosing=ledger.lastErpClosing;
   groups.push({equipment,rows,exceptions,lastErpClosing,
    totals:{hours:round(rows.reduce((s,r)=>s+number(r.hours),0)),suppliedDrilled:round(rows.reduce((s,r)=>s+r.suppliedDrilled,0)),
     used:round(rows.reduce((s,r)=>s+r.used,0)),hectares:round(rows.reduce((s,r)=>s+r.hectares,0)),
