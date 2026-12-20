@@ -1,4 +1,4 @@
-import { dieselEquipmentName } from './dieselReportOrder.js';
+import { dieselEquipmentName } from './dieselReportChain.js';
 
 export function stationAdvanceBalances(prepayments, receipts, credits) {
   const stations = [...new Set([...prepayments.map((p) => p.station), ...receipts.map((r) => r.station), ...credits.map((c) => c.station)].filter(Boolean))];
@@ -107,7 +107,7 @@ export function siteFuelRecoveries(distributions) {
 // A direct tank transfer changes only machine balances. A drill removes fuel
 // from the donor tank and adds it to the project's ground stock.
 export function tankTransferDelta(distributions, equipment, throughDate, afterDate = '') {
-  return (distributions || []).filter(r => !r.dieselSuperseded && (r.purpose === 'Tank Transfer' || r.purpose === 'Tank Drill') && r.date <= throughDate && (!afterDate || r.date > afterDate))
+  return (distributions || []).filter(r => (r.purpose === 'Tank Transfer' || r.purpose === 'Tank Drill') && r.date <= throughDate && (!afterDate || r.date > afterDate))
     .reduce((sum, r) => sum + (dieselEquipmentName(r.recipient) === dieselEquipmentName(equipment) ? Number(r.litres || 0) : 0)
       - (dieselEquipmentName(r.equipment) === dieselEquipmentName(equipment) ? Number(r.litres || 0) : 0), 0);
 }

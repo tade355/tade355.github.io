@@ -1,4 +1,3 @@
-import {dieselTankDays} from '../dieselTankLedger.js';
 import { selectableProjects, selectableEmployees } from '../selectionOptions.js';
 import { store } from '../store.js';
 import { todayISOString } from '../dateUtils.js';
@@ -56,8 +55,10 @@ function avgFuelPerHourFor(name, windowDays = 14) {
 // "what's really left in the tank right now" for the Replenishment
 // Request below, as opposed to a company-wide computed running balance.
 function latestClosingDieselFor(name) {
-  return dieselTankDays({operations:store.get('operations'),distributions:store.get('dieselSiteDistributions'),inventory:store.get('inventory')},
-    {equipment:name,to:todayISOString()}).rows.at(-1)?.closing??null;
+  const rows = store.get('operations')
+    .filter((o) => o.equipment === name && o.closingDiesel !== null && o.closingDiesel !== undefined)
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+  return rows.length ? rows[0].closingDiesel : null;
 }
 
 function receiptFields() {

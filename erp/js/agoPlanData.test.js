@@ -60,7 +60,7 @@ test('vouchers: one for AGO and one for PMS, for the site, pending approval', ()
 test('defaults come from the ERP diesel chain: closing diesel, active dozers, on ground, supervisor', () => {
   const P = 'Site A';
   const ctx = {
-    operations: [{ openingDiesel:240, siteName: P, operationType: 'Phase 1', date: '2026-10-12', equipment: 'EMG-1', operatorId: 'E1', supervisorId: 'S1', hoursWorked: 4, quantity: 0.5, fuelUsed: 100, timeResumed: '08:00', timeClosed: '12:00' }],
+    operations: [{ siteName: P, operationType: 'Phase 1', date: '2026-10-12', equipment: 'EMG-1', operatorId: 'E1', supervisorId: 'S1', hoursWorked: 4, quantity: 0.5, fuelUsed: 100, timeResumed: '08:00', timeClosed: '12:00' }],
     inventory: [
       { name: 'EMG-1', category: 'Heavy Equipment', ownership: 'Company', fleetStatus: 'Active', currentProject: P },
       { name: 'EMG-2', category: 'Heavy Equipment', ownership: 'Company', fleetStatus: 'Down', currentProject: P },

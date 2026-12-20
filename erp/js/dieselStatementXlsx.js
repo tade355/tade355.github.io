@@ -35,7 +35,7 @@ export function buildDieselStatementWorkbook(ExcelJS,model){
    for(const [j,c]of columns.entries()){
     const cell=ws.getCell(row,j+1),value=r[c.key];
     if(['opening','used','closing'].includes(c.key)){formula(cell,ref(basis.name,`${{opening:'L',used:'M',closing:'N'}[c.key]}${b}`),value);}
-    else if(c.key==='difference'){if(r.physicalComparable===false){cell.value=null;continue;}const physical=main('physical');if(physical)formula(cell,`IF(OR(${main('closing')||ref(basis.name,'N'+b)}="",${physical}=""),"",${main('closing')||ref(basis.name,'N'+b)}-${physical})`,r.difference);else if(r.physical!==null)formula(cell,`IF(${ref(basis.name,'N'+b)}="","",${ref(basis.name,'N'+b)}-${r.physical})`,r.difference);else cell.value=null;}
+    else if(c.key==='difference'){const physical=main('physical');if(physical)formula(cell,`IF(OR(${main('closing')||ref(basis.name,'N'+b)}="",${physical}=""),"",${main('closing')||ref(basis.name,'N'+b)}-${physical})`,r.difference);else if(r.physical!==null)formula(cell,`IF(${ref(basis.name,'N'+b)}="","",${ref(basis.name,'N'+b)}-${r.physical})`,r.difference);else cell.value=null;}
     else cell.value=value===null||value===undefined?null:value;
     if(c.kind==='number'){cell.numFmt=nf;cell.alignment={horizontal:'right'};}
    }

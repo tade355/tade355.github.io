@@ -1,4 +1,3 @@
-import {dieselReportBalances} from '../dieselTankLedger.js';
 import {activityFuel, validateActivities, splitActivityReport, groupActivityReports} from '../multiActivityReport.js';
 import { reportDieselPreview, previousDayDieselClosing } from '../reportDieselPreview.js';
 import { recentReportRemarks } from '../reportRemarks.js';
@@ -215,13 +214,13 @@ async function openForm(record, refresh, defaults={}) {
       function updateDieselPreview() {
         const manual = dieselCorrectionMode || (record?.dieselManualOverride && !clearDieselOverride);
         const measured = measuredClosingField.querySelector('input').value;
-        currentDieselPreview = safeguards && !manual ? reportDieselPreview({reports:reportRows(), distributions:store.get('dieselSiteDistributions'),inventory:store.get('inventory'),draft:dieselDraft(),reportedSupply:dieselSuppliedField.querySelector('input').value,used:fuelField.querySelector('input').value,measuredClosing:measured}) : null;
+        currentDieselPreview = safeguards && !manual ? reportDieselPreview({reports:reportRows(), distributions:store.get('dieselSiteDistributions'),draft:dieselDraft(),reportedSupply:dieselSuppliedField.querySelector('input').value,used:fuelField.querySelector('input').value,measuredClosing:measured}) : null;
         // Display and compare the exact same rounded balance as the detailed
         // field that is saved. Physical readings must not reset this preview.
         const expected = Number(closingDieselField.querySelector('input').value);
         physicalVariance = measured === '' ? null : Number(measured)-expected;
         expectedClosingText.textContent = `${expected.toFixed(1)} L`;
-        const previousDay=previousDayDieselClosing(reportRows(),dieselDraft(),store.get('dieselSiteDistributions'),store.get('inventory'));
+        const previousDay=previousDayDieselClosing(reportRows(),dieselDraft(),store.get('dieselSiteDistributions'));
         previousDayText.textContent=previousDay===null?'Not recorded':previousDay.toFixed(1)+' L';
         usedDieselText.textContent='Diesel used for this report: '+Number(fuelField.querySelector('input').value||0).toFixed(1)+' L';
         const pending = currentDieselPreview?.pendingTotal || 0;
@@ -276,7 +275,7 @@ async function openForm(record, refresh, defaults={}) {
         if (dieselCorrectionMode || (record?.dieselManualOverride && !clearDieselOverride)) return;
         const equipment = equipmentField.querySelector('select').value;
         const date = dateField.querySelector('input').value;
-        const prevClosing = previousDieselClosing(reportRows(), dieselDraft(), store.get('dieselSiteDistributions'),store.get('inventory'));
+        const prevClosing = previousDieselClosing(reportRows(), dieselDraft(), store.get('dieselSiteDistributions'));
         const confirmed = unallocatedDieselSupply(reportRows(), dieselDraft(), store.get('dieselSiteDistributions'));
         const supplied = safeguards ? Number(confirmed || 0) : Number(dieselSuppliedField.querySelector('input').value) || 0;
         if (prevClosing === null && !supplied && !safeguards) return;
@@ -740,7 +739,6 @@ export function renderOperations(container) {
       ], rows: milestones, emptyText: 'No milestones for the selected project and dates.',
     });
 
-    const tankBalances=dieselReportBalances({operations:store.get('operations'),distributions:store.get('dieselSiteDistributions'),inventory:store.get('inventory')});
     renderTable(tableContainer, {pageSize:50,
       compactColumns: ["date","equipment","operationType","hoursWorked","quantity","fuelUsed","closingDiesel","dieselState","actions"],
       priorityColumns: ["date","equipment","operator","hoursWorked","quantity","status","actions"],
@@ -773,7 +771,7 @@ export function renderOperations(container) {
         { key: 'operationType', label: 'Activities', wrap:true, render:r=>r._activities ? r._activities.map(line=>line.operationType+' · '+line.hoursWorked+' h').join(' / ') : r.operationType },
         { key: 'quantity', label: 'Quantity', render: (r) => r._activities ? r._activities.map(line=>line.operationType+': '+(isCorrectionOperationType(line.operationType)?'No new area':line.quantity+' '+unitForOperationType(line.operationType))).join(' / ') : isCorrectionOperationType(r.operationType)?'No new area':`${r.quantity} ${unitForOperationType(r.operationType)}` },
         { key: 'fuelUsed', label: 'Diesel used', shortLabel: 'Used', numeric: true, render: (r) => `${r.fuelUsed} L` },
-        { key: 'closingDiesel', label: 'Closing diesel', shortLabel: 'Closing', numeric: true, render: (r) => (() => {const last=r._activities?.at(-1)||r;const value=tankBalances.get(last.id)?.closing;return value==null?'—':`${Number(value.toFixed(1))} L`;})() },
+        { key: 'closingDiesel', label: 'Closing diesel', shortLabel: 'Closing', numeric: true, render: (r) => (r.closingDiesel === null || r.closingDiesel === undefined ? '—' : `${r.closingDiesel} L`) },
         { key: 'dieselState', label: 'Diesel check', shortLabel: 'Check', render: (r) => r.dieselState ? statusPill(r.dieselState) : 'Legacy report' },
         { key: 'measuredClosingDiesel', label: 'Measured tank', render: (r) => r.measuredClosingDiesel == null ? '—' : `${r.measuredClosingDiesel} L` },
         { key: 'workType', label: 'Work Type', render: (r) => (r.workType ? statusPill(r.workType) : '—') },

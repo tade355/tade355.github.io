@@ -9,7 +9,7 @@ const tankSupply = row => !row.dieselSuperseded && (row.purpose || 'Dozer') === 
 // One calculated balance for the form summary and detailed fields. Physical
 // readings and reported-but-unconfirmed supply are separate comparisons;
 // neither silently changes the confirmed tank ledger.
-export function reportDieselPreview({ reports = [], distributions = [], inventory = [], draft, reportedSupply = 0, used = 0, measuredClosing = null }) {
+export function reportDieselPreview({ reports = [], distributions = [], draft, reportedSupply = 0, used = 0, measuredClosing = null }) {
   const prior = precedingDieselReports(reports, draft);
   const supplies = distributions.filter(tankSupply);
   const confirmedOn = (date,project) => supplies.some(row => row.date === date && row.project === project && machine(row.equipment,draft.equipment));
@@ -18,7 +18,7 @@ export function reportDieselPreview({ reports = [], distributions = [], inventor
     if (row.dieselManualOverride || row.dieselSafeguardVersion !== 1) anchor = i;
   });
   const pendingPrior = prior.slice(anchor+1).reduce((sum,row) => sum + (confirmedOn(row.date,row.siteName) ? 0 : Math.max(0,Number(row.managerDieselSupplied || 0))),0);
-  const previous = previousDieselClosing(reports,draft,distributions,inventory);
+  const previous = previousDieselClosing(reports,draft,distributions);
   const confirmedSupply = Number(unallocatedDieselSupply(reports,draft,supplies) || 0);
   const firstToday = !prior.some(row => row.date === draft.date);
   const movements = firstToday ? tankTransferDelta(distributions.filter(row => row.date === draft.date),draft.equipment,draft.date) : 0;
@@ -35,6 +35,6 @@ export function reportDieselPreview({ reports = [], distributions = [], inventor
 
 // Display-only carry-forward for the previous day; earlier reports from today
 // must not be labelled as yesterday's closing.
-export function previousDayDieselClosing(reports, draft, distributions = [], inventory = []) {
-  return previousDieselClosing(reports.filter(row => row.date < draft.date), draft, distributions, inventory);
+export function previousDayDieselClosing(reports, draft, distributions = []) {
+  return previousDieselClosing(reports.filter(row => row.date < draft.date), draft, distributions);
 }
