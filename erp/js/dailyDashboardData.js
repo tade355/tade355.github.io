@@ -18,7 +18,7 @@ import { mergeDieselReceipts } from './dieselSupply.js';
 import { siteFuelIssues, siteFuelRecoveries, tankTransferDelta, isTankLoss, maintenanceFuelDetails } from './fuelLedger.js';
 import { siteOnGroundAsOf } from './dieselReconciliation.js';
 
-import { EXPECTED_HA_PER_8HRS, IDEAL_START, DIESEL_FILL_LITRES, LATE_FLAG_MINUTES } from './rules.js';
+import { expectedHaForOperation, EXPECTED_OUTPUT_NOTE, EXPECTED_HA_PER_8HRS, IDEAL_START, DIESEL_FILL_LITRES, LATE_FLAG_MINUTES } from './rules.js';
 
 export { EXPECTED_HA_PER_8HRS, IDEAL_START, DIESEL_FILL_LITRES, LATE_FLAG_MINUTES };
 
@@ -41,7 +41,7 @@ export const lateLabel = (mins) => {
   return `${Math.floor(late / 60)}h ${String(late % 60).padStart(2, '0')}m`;
 };
 const sum = (arr, fn) => arr.reduce((s, x) => s + (fn(x) || 0), 0);
-const expectedHa = (hours) => (hours / 8) * EXPECTED_HA_PER_8HRS;
+
 const pct = (actual, expected) => (expected > 0 ? (actual / expected) * 100 : null);
 export const KNOWN_PROJECT_REDEPLOYMENTS = {
   'EMG-004': { project: 'Blue Sky Project - Ajue-Ore', since: '2026-11-20' },
@@ -66,6 +66,8 @@ export function buildDailyDashboard(ctx) {
   const dieselSince = rexFortnightStart(project, date) ? DASHBOARD_BASIS_FROM : since;
   const inv = ctx.inventory.filter((i) => i.category === 'Heavy Equipment' && (!i.demobilizedAt || i.demobilizedAt > date));
   const invByName = new Map(ctx.inventory.map((i) => [i.name, i]));
+  const expectedFor = row => expectedHaForOperation(row, invByName.get(row.equipment));
+  const expectedForRows = rows => sum(rows, expectedFor);
   const rentalLookup=createDozerCostLookup(ctx.operations,name=>invByName.get(name)?.ownership||'Company',ctx.hourlyRateAsOf,(name,date)=>ctx.dozerRatesAsOf?.(name,date)?.rentalRatePerDay||0);
   // BIG-001 is the former record name of the machine now listed as EMG-005.
   // Normalize report and distribution names before joining dashboard sections.
@@ -119,8 +121,8 @@ export function buildDailyDashboard(ctx) {
       supervisor: empName(rows[0]?.supervisorId),
       block: rows.length ? [...new Set(rows.map((o) => o.blockNumber).filter(Boolean))].join(', ') || '—' : null,
       hours, ha,
-      expected: expectedHa(hours),
-      pctExpected: pct(ha, expectedHa(hours)),
+      expected: expectedForRows(rows),
+      pctExpected: pct(ha, expectedForRows(rows)),
       cumulativeHa: cumHa,
     };
   }).sort((a, b) => (b.reported - a.reported) || a.equipment.localeCompare(b.equipment));
@@ -380,10 +382,10 @@ export function buildDailyDashboard(ctx) {
     }
     const allowance = ctx.operatorAllowanceForRows([o]);
     const cost = dozer + dsl + logistics + allowance;
-    const exp = expectedHa(o.hoursWorked || 0);
+    const exp = expectedFor(o);
     const rate = ctx.projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0;
     return {
-      equipment: o.equipment, operator: empName(o.operatorId), hours: o.hoursWorked || 0, ha: creditedOperationQuantity(o) || 0,
+      expected: exp, equipment: o.equipment, operator: empName(o.operatorId), hours: o.hoursWorked || 0, ha: creditedOperationQuantity(o) || 0,
       outputPct: pct(creditedOperationQuantity(o) || 0, exp), breakEvenPct: exp * rate > 0 ? (cost / (exp * rate)) * 100 : null,
       revenue, cost, net: revenue - cost,
     };
@@ -412,7 +414,7 @@ export function buildDailyDashboard(ctx) {
     p.days[day] = {
       start: starts.length ? Math.min(...starts) : null,
       stop: rows.map((r) => toMinutes(r.timeClosed)).filter((v) => v !== null).reduce((m, v) => Math.max(m, v), -1),
-      hours, ha: sum(rows, (r) => creditedOperationQuantity(r)), expected: expectedHa(hours),
+      hours, ha: sum(rows, (r) => creditedOperationQuantity(r)), expected: expectedForRows(rows),
     };
   };
   siteDays.forEach((day) => {
@@ -471,14 +473,14 @@ export function buildDailyDashboard(ctx) {
   if (pendingDiesel.length) flags.push({ tone: 'warning', text: `Diesel not finalised: ${pendingDiesel.map(row => `${row.equipment}: ${row.status}`).join('; ')}.`, action: 'Review confirmed site supply, consumption and physical tank readings.' });
   if (restated.length) flags.push({ tone: 'warning', text: `Closing diesel differs from the calculated closing: ${restated.map((r) => `${r.equipment} reported ${r.reportedClosing} L vs calculated ${Math.round(r.calculatedClosing * 10) / 10} L (${r.reportedClosing - r.calculatedClosing > 0 ? '+' : '−'}${Math.round(Math.abs(r.reportedClosing - r.calculatedClosing) * 10) / 10} L)`).join(', ')}.`, action: 'Confirm the physical tank levels; the fueling request uses the reported closing.' });
   // Diesel against work over the whole period (not just today). Shown as a table with the high burners highlighted; no flag is raised for diesel (see the test).
-  const efficiency = fuelEfficiency(rangeOps);
+  const efficiency = fuelEfficiency(rangeOps, ctx.inventory);
   const down = fleet.filter((f) => f.fleetStatus === 'Down' || f.fleetStatus === 'Under Maintenance');
   if (down.length) flags.push({ tone: 'warning', text: `Not available: ${down.map((f) => `${f.equipment} (${f.fleetStatus})`).join(', ')}.` });
   // Requests waiting too long, duplicates, vouchers, old stock count, missing reports, backup: same list the main Dashboard uses.
   flags.push(...buildAttention({ ...ctx, fundRequests: recentRequests }, { date })); // no backup flag here: that lives in the browser, and a downloaded dashboard has none
 
   return {
-    project, date, since,
+    project, date, since, expectedOutputNote: EXPECTED_OUTPUT_NOTE,
     operations: { rows: operations, reporting: operations.filter((o) => o.reported).length, fleetCount: reportingFleetNames.length, todayHa, todayHours, cumulativeHa: cumStats.areaCleared },
     diesel: { fuelingPlanDate, fuelingRoster: fuelingRoster.rows, fuelingWarnings:fuelingRoster.warnings, chainSince: dieselSince, efficiency, normLitresPerHa: NORM_LITRES_PER_HA, collectedAgo, soldAgo, collectedPms, stationSupplies, distributedToday, otherUseToday, usedToday, usedCost, dieselRate, onGround, onGroundDate: latestCount?.date || null, onGroundBase: latestCount ? latestCount.countedLitres : null, onGroundIn: rolledIn, onGroundOut: rolledOut, rows: diesel, fuelingChoices, fuelingRequest, stationBalance, distributionChart: [...distributionByDozer].map(([label, value]) => ({ label, value })) },
     fleet, vendorAccrual, requests,

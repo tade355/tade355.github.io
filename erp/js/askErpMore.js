@@ -1,3 +1,4 @@
+import { EXPECTED_OUTPUT_NOTE } from './rules.js';
 import { creditedOperationQuantity } from './constants.js';
 // "Ask the ERP", part two: the questions a manager, accountant, supervisor or
 // member of staff asks day to day that are not about a single day's profit —
@@ -70,7 +71,7 @@ const POLICIES = [
   },
   {
     when: (t) => /(expected|target|required|standard).*(output|hectares?|\bha\b)|how many (hectares?|ha) (should|must|is a dozer|per day)|(what time|when).*(should|must|do|is).*(start|resume|resumption)|ideal (start|resum)|late (start|rule|resum)/.test(t) && !/yesterday|today|\bon \d|did |has |have /.test(t),
-    text: `Expected output is ${EXPECTED_HA_PER_8HRS} hectares for every 8 hours worked. The ideal start is ${Math.floor(IDEAL_START_MINUTES / 60)}:00 AM; a start ${LATE_MINUTES} minutes or more after that is flagged as late. Productivity is hectares cleared against the hectares expected for the hours worked.`,
+    text: `${EXPECTED_OUTPUT_NOTE} The ideal start is ${Math.floor(IDEAL_START_MINUTES / 60)}:00 AM; a start ${LATE_MINUTES} minutes or more after that is flagged as late. Productivity is hectares cleared against the hectares expected for the hours worked.`,
   },
   {
     when: (t) => /fueling voucher|fuel voucher|voucher/.test(t) && /how|what|raise|create|make|where/.test(t),

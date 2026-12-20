@@ -77,7 +77,7 @@ Dashboard basis starts **10 Oct 2026** (`DASHBOARD_BASIS_FROM`). Dates before it
 - Duplicates: the site manager resends requests. Check for an existing request with the same description and amount before adding one.
 
 **Other**
-- Revenue is hectares x the project rate per hectare (Phase 1 Kangidi: 845,000 per ha). Expected output is 1.3 ha per 8 hrs.
+- Revenue is hectares x the project rate per hectare (Phase 1 Kangidi: 845,000 per ha). Expected output defaults to 1.3 ha per 8 hrs. WeeWood D7-equivalent dozers target 1 ha per 8 hrs for Phase 1 and 3.5 ha for Phase 2; shared expectedHaForOperation in rules.js drives dashboards, reports and staff comparisons.
 - PMS (petrol) is collected at the station, priced as recorded, and costed under "PMS - Tacoma" unless the note says maintenance or unexplained.
 - Diesel logistics: 50 per litre supplied to company-owned and rented dozers.
 - Rex work-order invoices, letterhead and CEO signature live in `rexInvoice*.js`, `views/workOrderInvoices.js` and `erp/assets`.
@@ -95,6 +95,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 7. **Leave a hand-off note** at the end of a session: add a dated entry below (three lines: what changed, what is waiting on the owner, what the next agent should check). Keep the last ten entries; delete older ones.
 
 ### Hand-off notes (newest first)
+
+- 2026-12-20 (Codex): WeeWood D7-equivalent output targets are 1 ha / 8h Phase 1 and 3.5 ha / 8h Phase 2, prorated by clearing hours. Shared rules use inventory ownerName (WeeWood); existing exact Francis/Muhammed/Shaibu aliases cover unpopulated owners, while explicit other owners keep the default. Mixed phases sum per-report expected output in dashboards, staff productivity, economics, profit reports and Ask ERP. Fuel/ha benchmarks follow the output target; hourly fuel and all monetary calculations are unchanged.
+  Waiting on owner: nothing; no SQL or data migration.
+  Next agent: expectedOutput.test.js and tools/weewood_output_smoke.cjs cover mixed fleet/phases, partial shifts, standard fleet and real phone/desktop dashboard HTML exports. Phase-specific rules apply to Phase 1/Phase 2 types; other clearing types retain their existing target.
 
 - 2026-12-20 (Codex): Daily Report summary now displays the exact rounded closing field from Detailed calculation. Shared reportDieselPreview uses calculated carry-forward plus confirmed site issues/transfers minus usage; physical readings affect variance only. Pending reported supply is labelled as excluded until confirmed. This removes the hidden physical-reading offset that made the two sections disagree.
   Waiting on owner: nothing for this code fix. No database rows, tank readings, rates or consumption records changed; no SQL migration.
@@ -133,11 +137,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-16 (Codex): Fund Request forms suggest complete previously used beneficiaries from filterFundRequests-permitted history. Explicit selection fills name/number/bank together, retains leading zeros, permits edits and clears stale autofilled values when the selected name changes. No financial records, browser bank-detail storage, extra data loads or SQL changes.
   Waiting on the owner: nothing; refresh after deployment.
   Next agent: beneficiaryHistory unit tests and beneficiary_suggestions_smoke cover scoped visibility, ambiguous names, editable details, keyboard use, leading zeros and phone/desktop themes. Never feed unfiltered payroll or request data into suggestions.
-
-- 2026-12-16 (Claude): the Actions/Flags card is folded by default in the Daily Operations Dashboard (on screen, `views/dailyDashboard.js`) and in the downloaded HTML (`dashboardHtml.js`). It is a native `<details>` showing the flag count and the critical count; it opens on click, opens automatically for printing, and the on-screen open state is remembered in `localStorage` (`ddFlagsOpen`).
-  Waiting on the owner: nothing. Regenerate a downloaded dashboard to get the folded card; old files are unchanged.
-  Next agent: `flags` items are `{text, action, tone}`; keep the on-screen and downloaded versions in step. 654 tests pass; dailyDashboard smoke passes at 390 and 1440 px.
-
 
 ## Migrations
 
