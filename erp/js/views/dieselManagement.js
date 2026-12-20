@@ -1,3 +1,4 @@
+import {buildDieselStatement} from '../dieselStatement.js';
 import {loadDataView} from '../pageModules.js';
 import { dieselRateAsOf } from '../rateHistory.js';
 import { selectableProjects, selectableEmployees, selectableMachines, machineProjectAsOf } from '../selectionOptions.js';
@@ -742,12 +743,12 @@ function dozerDiscrepancies(from, to, equipmentFilter) {
       .filter((o) => o.equipment === d.name && dateInRange(o.date, from, to))
       .slice()
       .sort((a, b) => (a.date < b.date ? -1 : 1));
-    const distributed = rows.reduce((sum, r) => sum + (r.dieselSupplied || 0), 0);
-    const used = rows.reduce((sum, r) => sum + (r.fuelUsed || 0), 0);
-    const last = rows[rows.length - 1];
-    const closingReported = last && last.closingDiesel !== null && last.closingDiesel !== undefined ? last.closingDiesel : null;
-    const closingExpected = last ? (Number(last.openingDiesel || 0) - Number(last.fuelUsed || 0)) : null;
-    const discrepancy = (closingReported !== null && closingExpected !== null) ? closingReported - closingExpected : null;
+    const model = buildDieselStatement({operations:store.get('operations'),distributions:store.get('dieselSiteDistributions'),inventory:[{...d,category:'Heavy Equipment'}]},
+      {from,to,dozers:[d.name]});
+    const group=model.groups[0],end=group?.rows.at(-1);
+    const distributed=group?.totals.suppliedDrilled??0, used=group?.totals.used??0;
+    const last=rows.at(-1),closingReported=end?.physical??null,closingExpected=end?.closing??null;
+    const discrepancy=closingReported!==null&&closingExpected!==null?closingReported-closingExpected:null;
     let status = 'OK';
     if (discrepancy !== null) {
       const threshold = Math.max(5, Math.abs(closingExpected) * 0.02);
@@ -788,7 +789,7 @@ function renderDiscrepancyReportTab(container) {
         { key: 'distributed', label: 'Distributed', render: (r) => `${r.distributed.toLocaleString()} L` },
         { key: 'used', label: 'Used', render: (r) => `${r.used.toLocaleString()} L` },
         { key: 'closingExpected', label: 'Closing Expected', render: (r) => (r.closingExpected === null ? '—' : `${r.closingExpected.toLocaleString()} L`) },
-        { key: 'closingReported', label: 'Closing Reported', render: (r) => (r.closingReported === null ? '—' : `${r.closingReported.toLocaleString()} L`) },
+        { key: 'closingReported', label: 'Physical Tank Reading', render: (r) => (r.closingReported === null ? '—' : `${r.closingReported.toLocaleString()} L`) },
         {
           key: 'discrepancy',
           label: 'Discrepancy',
@@ -837,6 +838,8 @@ export function renderDieselManagement(container) {
   const body = el('div');
   const statementTab=el('button',{class:'tab-btn',type:'button',onClick:()=>setTab('statement')},'Daily Statement');
   tabBar.appendChild(statementTab);
+  const rangeStatementTab=el('button',{class:'tab-btn',type:'button',onClick:()=>setTab('rangeStatement')},'Diesel Statement');
+  tabBar.appendChild(rangeStatementTab);
   container.appendChild(body);
 
   function setTab(next) {
@@ -844,6 +847,7 @@ export function renderDieselManagement(container) {
     tab = next;
     const version = ++tabVersion;
     statementTab.classList.toggle('active',tab==='statement');
+    rangeStatementTab.classList.toggle('active',tab==='rangeStatement');
     workflowTabBtn.classList.toggle('active',tab==='workflow');
     stationTabBtn.classList.toggle('active', tab === 'station');
     siteTabBtn.classList.toggle('active', tab === 'site');
@@ -853,6 +857,7 @@ export function renderDieselManagement(container) {
     vouchersTabBtn.classList.toggle('active', tab === 'vouchers');
     plannerTabBtn.classList.toggle('active', tab === 'planner');
     const loaders = {
+      rangeStatement: () => loadDataView('views/dieselStatement.js',() => import('./dieselStatement.js').then(m => m.renderDieselStatement)),
       statement: () => loadDataView('views/projectWorkspace.js',() => import('./projectWorkspace.js').then(m => m.renderProjectDieselStatement)),
       workflow: () => loadDataView('views/fuelWorkflow.js',() => import('./fuelWorkflow.js').then(m => m.renderFuelWorkflow)),
       tracking: () => loadDataView('views/dieselTracking.js',() => import('./dieselTracking.js').then(m => m.renderDieselTracking)),

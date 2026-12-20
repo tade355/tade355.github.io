@@ -10,7 +10,8 @@ import { creditedOperationQuantity } from './constants.js';
 //
 // Pure (no store / DOM imports): `ctx` is built by reportContext.js.
 import { addDays, mondayOf } from './dateUtils.js';
-import { economicsByOp, expectedHa, toMinutes, EXPECTED_HA_PER_8HRS } from './opEconomics.js';
+import { EXPECTED_OUTPUT_NOTE, expectedHaForOperation } from './rules.js';
+import { economicsByOp, toMinutes, EXPECTED_HA_PER_8HRS } from './opEconomics.js';
 import { buildDailyDashboard, DIESEL_FILL_LITRES } from './dailyDashboardData.js';
 import { IDEAL_START_MINUTES, LATE_MINUTES } from './profitReportData.js';
 import { DASHBOARD_BASIS_FROM } from './dashboardBasis.js';
@@ -106,10 +107,11 @@ function rowsFor(ctx, project, from, to, ent) {
 function agg(rows) {
   const hours = sum(rows, (r) => r.op.hoursWorked);
   const ha = sum(rows, (r) => creditedOperationQuantity(r.op));
+  const expected = sum(rows, r => r.expected);
   const starts = rows.map((r) => toMinutes(r.op.timeResumed)).filter((v) => v !== null);
   return {
-    days: new Set(rows.map((r) => r.op.date)).size, hours, ha, expected: expectedHa(hours),
-    outputPct: expectedHa(hours) > 0 ? (ha / expectedHa(hours)) * 100 : null,
+    days: new Set(rows.map((r) => r.op.date)).size, hours, ha, expected,
+    outputPct: expected > 0 ? (ha / expected) * 100 : null,
     revenue: sum(rows, (r) => r.revenue), cost: sum(rows, (r) => r.cost), net: sum(rows, (r) => r.net),
     diesel: sum(rows, (r) => r.op.fuelUsed), avgStart: starts.length ? starts.reduce((a, b) => a + b, 0) / starts.length : null,
   };
@@ -190,9 +192,9 @@ export function answerQuestion(question, ctx, { today, project }) {
       const lastOp = [...allOps].reverse().find((o) => o.equipment === i.name);
       const allowance = ctx.operatorAllowanceForRows([{ equipment: i.name, operatorId: lastOp?.operatorId, date: '2026-10-14', hoursWorked: 8 }]);
       const cost = 8 * ctx.hourlyRateAsOf(i.name, lastDate || today) + 8 * 25 * price + 8 * 25 * 50 + allowance + 27700 / 4;
-      return [`${i.name}${lastOp ? ` · ${nameOf(ctx, lastOp.operatorId)}` : ''}`, money(cost), fmt(cost / rate, 2), fmt(cost / (1 - margin) / rate, 2), pct((cost / (1 - margin) / rate / EXPECTED_HA_PER_8HRS) * 100)];
+      return [`${i.name}${lastOp ? ` · ${nameOf(ctx, lastOp.operatorId)}` : ''}`, money(cost), fmt(cost / rate, 2), fmt(cost / (1 - margin) / rate, 2), pct((cost / (1 - margin) / rate / expectedHaForOperation({ equipment:i.name, operationType:'Phase 1', hoursWorked:8 },i)) * 100)];
     });
-    return reply(`To make ${Math.round(margin * 100)}% profit in an 8-hour day, each active dozer must clear about the hectares below (revenue ${money(rate)} per ha; cost = dozer rate + 200L diesel + diesel logistics + operator allowance + a share of PMS).`, { head: ['Dozer', 'Cost per day', 'Break-even ha', `Ha for ${Math.round(margin * 100)}% profit`, '% of expected output'], rows }, [`Expected output is ${EXPECTED_HA_PER_8HRS} ha per 8 hrs.`]);
+    return reply(`To make ${Math.round(margin * 100)}% profit in an 8-hour day, each active dozer must clear about the hectares below (revenue ${money(rate)} per ha; cost = dozer rate + 200L diesel + diesel logistics + operator allowance + a share of PMS).`, { head: ['Dozer', 'Cost per day', 'Break-even ha', `Ha for ${Math.round(margin * 100)}% profit`, '% of expected output'], rows }, [`${EXPECTED_OUTPUT_NOTE}`]);
   }
 
   // ----------------------------------------------------------------- fuel credit
@@ -312,7 +314,7 @@ export function answerQuestion(question, ctx, { today, project }) {
     if (!rows.length) return reply(`No Daily Operations reports for ${range.label}${entLabel ? ` for ${entLabel}` : ''}.`);
     const a = agg(rows);
     const by = groupBy(ctx, rows, ent.people.length && !ent.dozers.length ? 'operator' : 'dozer').sort((x, y) => (y.outputPct ?? -1) - (x.outputPct ?? -1));
-    return reply(`${entLabel ? `${entLabel}, ` : ''}${range.label}: ${fmt(a.ha, 1)} ha cleared in ${fmt(a.hours, 1)} hrs by ${new Set(rows.map((r) => r.op.equipment)).size} dozer(s) over ${a.days} day(s) — ${pct(a.outputPct)} of the expected ${EXPECTED_HA_PER_8HRS} ha per 8 hrs.`, { head: ['Name', 'Days', 'Hrs', 'Ha', 'Expected ha', 'Output'], rows: by.map((g) => [g.label, String(g.days), fmt(g.hours, 1), fmt(g.ha, 1), fmt(g.expected, 2), pct(g.outputPct)]) }, notes);
+    return reply(`${entLabel ? `${entLabel}, ` : ''}${range.label}: ${fmt(a.ha, 1)} ha cleared in ${fmt(a.hours, 1)} hrs by ${new Set(rows.map((r) => r.op.equipment)).size} dozer(s) over ${a.days} day(s) — ${pct(a.outputPct)} of expected output. ${EXPECTED_OUTPUT_NOTE}`, { head: ['Name', 'Days', 'Hrs', 'Ha', 'Expected ha', 'Output'], rows: by.map((g) => [g.label, String(g.days), fmt(g.hours, 1), fmt(g.ha, 1), fmt(g.expected, 2), pct(g.outputPct)]) }, notes);
   }
 
   // ------------------------------------------------------------ maintenance

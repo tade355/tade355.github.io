@@ -18,6 +18,29 @@ export const DIESEL_LOGISTICS_PER_LITRE = 50; // naira per litre supplied to Com
 
 // Output
 export const EXPECTED_HA_PER_8HRS = 1.3;
+export const WEEWOOD_PHASE1_HA_PER_8HRS = 1;
+export const WEEWOOD_PHASE2_HA_PER_8HRS = 3.5;
+export const EXPECTED_OUTPUT_NOTE = `Standard target: ${EXPECTED_HA_PER_8HRS} ha per 8 hrs. WeeWood D7-equivalent: Phase 1: ${WEEWOOD_PHASE1_HA_PER_8HRS} ha; Phase 2: ${WEEWOOD_PHASE2_HA_PER_8HRS} ha per 8 hrs. Targets are prorated by clearing hours.`;
+
+export function isWeeWoodDozer(machine = {}, equipment = '') {
+  const owner = String(machine.ownerName || '').trim();
+  if (owner) return /\bwee\s*wood\b/i.test(owner);
+  // Existing WeeWood register entries are named after their operators.
+  // Exact aliases support those records until ownerName is populated.
+  return /^(?:francis|muhammed|mohammed|shaibu|shuaib)$/i.test(String(machine.name || equipment).trim());
+}
+
+export function expectedHaForOperation(row, machine = {}) {
+  const hours = Math.max(0, Number(row?.hoursWorked) || 0);
+  const type = String(row?.operationType || '').trim();
+  if (/^(?:Trekking|Road|Corrections)$/i.test(type)) return 0;
+  let rate = EXPECTED_HA_PER_8HRS;
+  if (isWeeWoodDozer(machine, row?.equipment)) {
+    if (/^(?:phase\s*1|first\s+phase)$/i.test(type)) rate = WEEWOOD_PHASE1_HA_PER_8HRS;
+    if (/^(?:phase\s*2|second\s+phase)$/i.test(type)) rate = WEEWOOD_PHASE2_HA_PER_8HRS;
+  }
+  return hours / TARGET_HOURS * rate;
+}
 export const IDEAL_START = '07:00';
 export const LATE_FLAG_MINUTES = 60; // a start this much past IDEAL_START is flagged
 

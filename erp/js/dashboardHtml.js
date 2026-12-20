@@ -7,6 +7,7 @@ import { RENTED_RENTAL_COST_BASIS_TEXT, OWNED_RENTAL_COST_BASIS_TEXT } from './d
 // dailyDashboardData.js) and returns the HTML text. The CSS and the small
 // chart/sort script are the report template, kept verbatim.
 
+import { EXPECTED_OUTPUT_NOTE } from './rules.js';
 import { DIESEL_FILL_LITRES } from './dailyDashboardData.js';
 import { formatDate } from './utils.js';
 import { SUNDAY_BONUS_BASIS_TEXT } from './dashboardBasis.js';
@@ -343,7 +344,7 @@ export function buildDashboardHtml(d, { expectedHaPer8 = 1.3, idealStart = '7:00
     const text = r.status === 'Closing restated' ? `Closing restated (reported ${lit(r.reportedClosing)}L)` : r.status;
     return `      <tr${r.status === 'Closing restated' ? ' class="flag"' : ''}><td><strong>${esc(r.equipment)}</strong></td><td class="num">${lit(r.opening)}</td><td class="num">${lit(r.distributed)}</td><td class="num">${lit(r.used)}</td><td class="num">${lit(r.closing)}</td><td class="num">${r.efficiency === null ? '—' : fmt(r.efficiency, 1)}</td><td>${badge(cls, text)}</td></tr>`;
   }).join('\n');
-  const efficiencyRows = (x.efficiency || []).map((r) => `      <tr${r.high ? ' class="flag"' : ''}><td><strong>${esc(r.equipment)}</strong></td><td class="num">${fmt(r.hours, 1)}</td><td class="num">${fmt(r.ha, 2)}</td><td class="num">${lit(r.litres)}</td><td class="num">${r.litresPerHour === null ? '—' : fmt(r.litresPerHour, 1)}</td><td class="num">${r.litresPerHa === null ? '—' : fmt(r.litresPerHa, 0)}</td><td class="num">${pct(r.vsNorm)}</td></tr>`).join('\n');
+  const efficiencyRows = (x.efficiency || []).map((r) => `      <tr${r.high ? ' class="flag"' : ''}><td><strong>${esc(r.equipment)}</strong></td><td class="num">${fmt(r.hours, 1)}</td><td class="num">${fmt(r.ha, 2)}</td><td class="num">${lit(r.litres)}</td><td class="num">${r.litresPerHour === null ? '—' : fmt(r.litresPerHour, 1)}</td><td class="num">${r.litresPerHa === null ? '—' : fmt(r.litresPerHa, 0)}</td><td class="num">${fmt(r.normLitresPerHa, 0)}</td><td class="num">${pct(r.vsNorm)}</td></tr>`).join('\n');
   const dieselTiles = [
     `<div class="tile supplied-today-tile"><div class="label">Supplied today</div><dl class="supplied-today-totals"><div><dt>AGO</dt><dd>${lit(x.collectedAgo)} L</dd></div><div><dt>PMS</dt><dd>${lit(x.collectedPms)} L</dd></div></dl><div class="supplied-station-lines">${(x.stationSupplies||[]).map(row=>`<div class="supplied-station-line"><span>${esc(row.station)}</span><strong>${esc([row.ago?'AGO '+lit(row.ago)+' L':'',row.pms?'PMS '+lit(row.pms)+' L':''].filter(Boolean).join(' · ')||'0 L')}</strong></div>`).join('')||'<span class="note">No station collections recorded today</span>'}</div></div>`,
 
@@ -419,7 +420,7 @@ export function buildDashboardHtml(d, { expectedHaPer8 = 1.3, idealStart = '7:00
   });
   d.profit.extraRows.forEach((e) => contribRows.push(`      <tr><td>${esc(e.label)}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">0</td><td class="num">${fmt(e.cost)}</td><td class="num">${signed(-e.cost)}</td></tr>`));
   const totHours = contribution.reduce((s, r) => s + r.hours, 0); const totHa = contribution.reduce((s, r) => s + r.ha, 0);
-  const expTot = (totHours / 8) * expectedHaPer8;
+  const expTot = contribution.reduce((s, r) => s + (r.expected || 0), 0);
   contribRows.push(`      <tr ${flagRow}><td>Operations Profit</td><td class="num">${fmt(totHours, 1)}</td><td class="num">${fmt(totHa, 1)}</td><td class="num">${expTot > 0 ? pct((totHa / expTot) * 100) : '—'}</td><td class="num"></td><td class="num">${fmt(t.provisionalRevenue)}</td><td class="num">${fmt(t.totalCost)}</td><td class="num">${signed(t.opsProfit)}</td></tr>`);
   const profTiles = [
     tile('Revenue, cumulative', money(c.provisionalRevenue), { note: `${money(t.provisionalRevenue)} today` }),
@@ -493,7 +494,7 @@ ${flagItems}
 <!-- ============ SECTION 1 — OPERATIONS ============ -->
 <section id="operations">
   <h2><span class="n">1.</span> Operation Reports — Hours Worked &amp; Hectares Cleared</h2>
-  <p class="lead">Expected: ${expectedHaPer8} ha per 8 hrs. Cumulative Ha = each dozer's total since ${onDay(d.since)}, including transferred, demobilised and archived machines. The reporting count uses the roster for the viewed day.</p>
+  <p class="lead">${esc(d.expectedOutputNote || EXPECTED_OUTPUT_NOTE)} Cumulative Ha = each dozer's total since ${onDay(d.since)}, including transferred, demobilised and archived machines. The reporting count uses the roster for the viewed day.</p>
 
   <div class="tiles">
 ${opsTiles}
@@ -562,7 +563,7 @@ ${dieselRows}
   </table></div>
 
   <h3 class="sub-h">Diesel Against Work</h3>
-  <p class="lead" style="margin:0 0 8px">${onDay(d.since)} to ${onDay(d.date)}. Norm ${fmt(x.normLitresPerHa, 0)} L per hectare (8 hrs x 25 L for 1.3 ha); flagged above 125% of it. Needs at least 1 ha in the period.</p>
+  <p class="lead" style="margin:0 0 8px">${onDay(d.since)} to ${onDay(d.date)}. Benchmarks follow each dozer’s phase-specific output target, using the existing hourly fuel norm. Flagged above 125% of its benchmark. Needs at least 1 ha in the period.</p>
   <div class="table-wrap"><table id="tbl-effic">
     <thead>
       <tr>
@@ -572,7 +573,7 @@ ${dieselRows}
         <th data-type="num">Diesel used (L)</th>
         <th data-type="num">L per hour</th>
         <th data-type="num">L per hectare</th>
-        <th data-type="num">% of norm</th>
+        <th data-type="num">Norm L/ha</th><th data-type="num">% of norm</th>
       </tr>
     </thead>
     <tbody>

@@ -18,7 +18,7 @@ test('fuel delivery is not duplicated on a second same-day report',()=>{
  const later={...business,date:'2026-11-12',timeResumed:'18:00'};
  assert.equal(unallocatedDieselSupply([first],later,[{equipment:first.equipment,date:first.date,project:'Site',litres:470}]),0);
 });
-test('additional supply is allocated only once',()=>assert.equal(unallocatedDieselSupply([first],{...business,date:first.date,timeResumed:'18:00'},[{equipment:first.equipment,date:first.date,project:'Site',litres:500}]),30));
-test('confirmed physical tank reading remains authoritative',()=>assert.equal(previousDieselClosing([{...office,closingDiesel:260}],business),260));
+test('the first activity owns all confirmed supply, including later confirmations',()=>assert.equal(unallocatedDieselSupply([first],{...business,date:first.date,timeResumed:'18:00'},[{equipment:first.equipment,date:first.date,project:'Site',litres:500}]),0));
+test('saved closing cannot reset an existing calculated chain',()=>assert.equal(previousDieselClosing([{...office,closingDiesel:260}],business),270));
 test('separate machines never share a tank balance',()=>assert.equal(previousDieselClosing([office],{...business,equipment:'Other'}),null));
 

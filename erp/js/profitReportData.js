@@ -7,7 +7,8 @@ import { isTankLoss, maintenanceFuelDetails } from './fuelLedger.js';
 // sections the user picks.
 //
 // Pure: everything is passed in through `ctx` (see reportContext.js).
-import { economicsByOp, expectedHa, toMinutes, EXPECTED_HA_PER_8HRS } from './opEconomics.js';
+import { EXPECTED_OUTPUT_NOTE } from './rules.js';
+import { economicsByOp, toMinutes, EXPECTED_HA_PER_8HRS } from './opEconomics.js';
 
 export const IDEAL_START_MINUTES = 7 * 60;
 export const LATE_MINUTES = 60;
@@ -32,13 +33,14 @@ const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : nul
 function aggregate(rows) {
   const hours = sum(rows, (r) => r.op.hoursWorked);
   const ha = sum(rows, (r) => creditedOperationQuantity(r.op));
+  const expected = sum(rows, r => r.expected);
   const revenue = sum(rows, (r) => r.revenue);
   const cost = sum(rows, (r) => r.cost);
   const starts = rows.map((r) => toMinutes(r.op.timeResumed)).filter((v) => v !== null);
   return {
     days: new Set(rows.map((r) => r.op.date)).size,
-    hours, ha, expected: expectedHa(hours),
-    outputPct: pct(ha, expectedHa(hours)),
+    hours, ha, expected,
+    outputPct: pct(ha, expected),
     revenue, cost, net: revenue - cost,
     margin: revenue > 0 ? ((revenue - cost) / revenue) * 100 : null,
     avgStart: avg(starts),
@@ -204,6 +206,7 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
     byCategory: Object.values(byCat).sort((a, b) => b.requested - a.requested),
   };
   report.expectedHaPer8 = EXPECTED_HA_PER_8HRS;
+  report.expectedOutputNote = EXPECTED_OUTPUT_NOTE;
   report.clarifications = buildProfitClarifications(report);
   return report;
 }

@@ -35,9 +35,10 @@ const {chromium}=require('playwright-core');const ROOT=path.resolve(__dirname,'.
   await page.locator('.activity-report-card select').nth(1).selectOption('Phase 1');
   await page.locator('input[name="activityHours"]').nth(1).fill('5');
   await page.locator('input[name="activityQuantity"]').fill('1.2');
-  assert.match(await page.getByTestId('expected-diesel-closing').innerText(),/245.0 L/);
+  assert.equal(await page.getByTestId('expected-diesel-closing').innerText(),'-105.0 L');
   assert.equal(await page.locator('input[name="fuelUsed"]').inputValue(),'185.0');
   await page.locator('input[name="measuredClosingDiesel"]').fill('245');
+  await page.locator('input[name="dieselMeasurementNote"]').fill('Reported supply is awaiting site confirmation.');
   await page.evaluate(async()=>{const {store}=await import('/erp/js/store.js');store.saveActivityReport=async(group,entries,previous)=>{window.saved={group,entries,previous};};});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'phone form overflow');
   await page.getByRole('button',{name:'Log Report',exact:true}).click();

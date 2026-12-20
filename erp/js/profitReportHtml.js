@@ -89,7 +89,7 @@ export function buildProfitReportHtml(r, { title = 'Operations Profitability Rep
     lineRows.push(`      <tr style="font-weight:700;background:var(--serious-bg)"><td>Operations Profit</td><td class="num">${signed(t.opsProfit)}</td><td>Revenue less all costs above</td></tr>`);
     out.push(`<section id="summary">
   <h2><span class="n">1.</span> Summary</h2>
-  <p class="lead">${esc(siteName)} · ${rangeText} · ${r.workingDays} working day(s). Expected output ${r.expectedHaPer8} ha per 8 hrs.</p>
+  <p class="lead">${esc(siteName)} · ${rangeText} · ${r.workingDays} working day(s). ${esc(r.expectedOutputNote || `Expected output ${r.expectedHaPer8} ha per 8 hrs.`)}</p>
   <div class="tiles">
     ${tile('Revenue', money(t.provisionalRevenue), { note: `${fmt(t.areaCleared, 1)} ha cleared` })}
     ${tile('Total Cost', money(t.totalCost))}

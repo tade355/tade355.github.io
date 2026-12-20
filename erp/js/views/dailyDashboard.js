@@ -1,3 +1,4 @@
+import { EXPECTED_OUTPUT_NOTE } from '../rules.js';
 import { RENTED_RENTAL_COST_BASIS_TEXT, OWNED_RENTAL_COST_BASIS_TEXT } from '../dashboardBasis.js';
 import { renderOperatorDashboard } from './operatorDashboard.js';
 import { isOperatorAccount } from '../operatorPortalData.js';
@@ -230,7 +231,7 @@ export function renderDailyDashboard(container) {
       return;
     }
     const projectLabel = project === 'all' ? 'All Projects' : project;
-    body.appendChild(el('p', { class: 'section-subtitle' }, `${projectLabel} — ${formatDate(date)}. Expected output ${EXPECTED_HA_PER_8HRS} ha per 8 hrs; ideal start ${IDEAL_START} AM; cumulative figures since ${formatDate(since)}.`));
+    body.appendChild(el('p', { class: 'section-subtitle' }, `${projectLabel} — ${formatDate(date)}. ${EXPECTED_OUTPUT_NOTE} Ideal start ${IDEAL_START} AM; cumulative figures since ${formatDate(since)}.`));
     body.appendChild(flagsBanner(d.flags));
     const reportRemarks = filterByProject(store.get('operations'), 'siteName')
       .filter(row => row.date === date && (project === 'all' || row.siteName === project) && String(row.notes || '').trim());
@@ -280,7 +281,7 @@ function operationsSection(d) {
     { label: 'Cumulative Ha', num: true, render: (r) => num(r.cumulativeHa), sortValue: (r) => r.cumulativeHa },
   ], o.rows, { compact: true, rowClass: (r) => (!r.reported ? 'dd-missing' : (r.pctExpected !== null && r.pctExpected < 71.9 ? 'row-warning' : undefined)) });
   return section('operations', 1, 'Operation Reports — Hours Worked & Hectares Cleared', [
-    el('p', { class: 'section-subtitle' }, `Expected: ${EXPECTED_HA_PER_8HRS} ha per 8 hrs. Cumulative Ha = each dozer's total since ${formatDate(d.since)}, including transferred, demobilised and archived machines. The reporting count uses the roster for the viewed day.`),
+    el('p', { class: 'section-subtitle' }, `${d.expectedOutputNote || EXPECTED_OUTPUT_NOTE} Cumulative Ha = each dozer's total since ${formatDate(d.since)}, including transferred, demobilised and archived machines. The reporting count uses the roster for the viewed day.`),
     tiles, table,
   ]);
 }
@@ -316,7 +317,7 @@ function dieselSection(d) {
     { label: 'Opening (L)', num: true, render: (r) => lit(r.opening), sortValue: (r) => r.opening },
     { label: 'Distributed (L)', num: true, render: (r) => lit(r.distributed), sortValue: (r) => r.distributed },
     { label: 'Used (L)', num: true, render: (r) => lit(r.used), sortValue: (r) => r.used },
-    { label: 'Closing (L)', num: true, render: (r) => lit(r.reportedClosing ?? r.closing), sortValue: (r) => r.reportedClosing ?? r.closing },
+    { label: 'Closing (L)', num: true, render: (r) => lit(r.closing), sortValue: (r) => r.closing },
     { label: 'Efficiency (L/ha)', num: true, render: (r) => num(r.efficiency), sortValue: (r) => r.efficiency ?? -1 },
     { label: 'Status', render: (r) => statusPill(r.status === 'Closing restated' ? `Closing restated (reported ${num(r.reportedClosing, 0)}L)` : r.status), text: (r) => r.status },
   ], x.rows, { compact: true, variant:'balance', rowClass: (r) => (r.status === 'Closing restated' ? 'row-warning' : undefined) });
@@ -328,7 +329,7 @@ function dieselSection(d) {
     table,
     el('details',{class:'dd-register-help'},[el('summary',{},'How the balance is calculated'),el('p',{},`Sorted by activity: worked today (highest hours first), active with no recorded work, idle, under maintenance, then unreported. Distributed shows tank issues less any litres drilled from that dozer (negative when only drilling occurred). Opening = previous closing + tank issues and transfers; used = standard litres from daily reports. Chain starts ${formatDate(d.diesel.chainSince)}.`)]),
     el('div',{class:'dd-register-heading'},[el('h4',{},'Diesel against work'),el('span',{},formatDate(d.since)+' – '+formatDate(d.date))]),
-    el('p',{class:'dd-register-note'},`Benchmark: ${num(x.normLitresPerHa,0)} L/ha. Amber rows exceed 125% of the benchmark; comparisons require at least 1 ha.`),
+    el('p',{class:'dd-register-note'},`Benchmarks follow each dozer’s phase-specific output target. Amber rows exceed 125% of their benchmark; comparisons require at least 1 ha.`),
     sortableTable([
       { label: 'Dozer', render: (r) => el('strong', {}, r.equipment), text: (r) => r.equipment },
       { label: 'Hours', num: true, render: (r) => num(r.hours), sortValue: (r) => r.hours },
@@ -336,6 +337,7 @@ function dieselSection(d) {
       { label: 'Diesel used (L)', num: true, render: (r) => lit(r.litres), sortValue: (r) => r.litres },
       { label: 'L per hour', num: true, render: (r) => num(r.litresPerHour), sortValue: (r) => r.litresPerHour ?? -1 },
       { label: 'L per hectare', num: true, render: (r) => num(r.litresPerHa, 0), sortValue: (r) => r.litresPerHa ?? -1 },
+      { label: 'Norm L/ha', num: true, render: r => num(r.normLitresPerHa,0), sortValue: r => r.normLitresPerHa },
       { label: '% of norm', num: true, render: (r) => el('span',{class:'dd-norm-value'+(r.high?' is-high':'')},pctText(r.vsNorm)), sortValue: (r) => r.vsNorm ?? -1 },
     ], x.efficiency, { compact: true, variant:'efficiency', rowClass: (r) => (r.high ? 'row-warning' : undefined) }),
     el('h4', { class: 'subsection-title' }, 'Diesel Balance at Stations'),
@@ -346,8 +348,8 @@ function dieselSection(d) {
 function fuelingRequestCard(d) {
   const x = d.diesel;
   const chosen = new Set(x.fuelingRequest.map((r) => r.equipment));
-  // A closing reported by the site is the physical tank level, so it wins over the calculated one.
-  const closingOf = (name) => x.fuelingChoices.find((row) => row.equipment === name)?.closing ?? 0;
+  // Physical readings are comparisons; calculated stock remains the planning basis.
+  const closingOf = (name) => x.fuelingChoices.find((row) => row.equipment === name)?.closing ?? null;
   const names = x.fuelingChoices.map((row) => row.equipment);
   const onGroundInput = el('input', { type: 'number', min: '0', step: '1', value: x.onGround ?? 0, class: 'dd-small-input' });
   const list = el('div', { class: 'dd-kv' });
@@ -358,7 +360,7 @@ function fuelingRequestCard(d) {
     let total = 0;
     names.forEach((name) => {
       const closing = closingOf(name);
-      const need = Math.max(0, DIESEL_FILL_LITRES - closing);
+      const need = Math.max(0, DIESEL_FILL_LITRES - Math.max(0,closing || 0));
       const box = el('input', { type: 'checkbox' });
       box.checked = chosen.has(name);
       box.addEventListener('change', () => { if (box.checked) chosen.add(name); else chosen.delete(name); redraw(); });
@@ -367,7 +369,7 @@ function fuelingRequestCard(d) {
     });
     const onGround = Number(onGroundInput.value) || 0;
     const actual = Math.max(0, total - onGround);
-    d.diesel.fuelingState = { rows: names.filter((n) => chosen.has(n)).map((n) => ({ equipment: n, closing: closingOf(n), need: Math.max(0, DIESEL_FILL_LITRES - closingOf(n)) })), onGround };
+    d.diesel.fuelingState = { rows: names.filter((n) => chosen.has(n)).map((n) => ({ equipment: n, closing: closingOf(n), need: Math.max(0, DIESEL_FILL_LITRES - Math.max(0,closingOf(n) || 0)) })), onGround };
     totals.innerHTML = '';
     [['Total to balance', `${lit(total)} L`], ['Less on ground', `${lit(onGround)} L`], ['Actually needed', `${lit(actual)} L (${money(actual * x.dieselRate)})`]]
       .forEach(([k, v], i) => totals.appendChild(el('div', { class: 'dd-kv-row' }, [el('span', {}, k), el('strong', {}, v)])));

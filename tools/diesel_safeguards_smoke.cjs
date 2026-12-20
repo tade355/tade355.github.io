@@ -37,13 +37,13 @@ const {chromium}=require('playwright-core');const ROOT=path.resolve(__dirname,'.
   await page.locator('input[name="hoursWorked"]').fill('8');
   await page.locator('input[name="dieselSupplied"]').fill('240');
   assert.equal(await page.locator('input[name="closingDiesel"]').inputValue(),'-120.0','confirmed balance must exclude unconfirmed proposal');
-  assert.match(await page.getByTestId('expected-diesel-closing').innerText(),/120.0 L/);
+  assert.equal(await page.getByTestId('expected-diesel-closing').innerText(),'-120.0 L');
   assert.match(await page.getByTestId('pending-diesel-supply').innerText(),/240.0 L awaiting confirmation/);
   assert.equal(await page.locator('input[name="closingDiesel"]').isVisible(),false,'technical figures stay collapsed');
   await page.locator('input[name="hoursWorked"]').fill('4');
-  assert.match(await page.getByTestId('expected-diesel-closing').innerText(),/220.0 L/);
+  assert.equal(await page.getByTestId('expected-diesel-closing').innerText(),'-20.0 L');
   await page.locator('input[name="hoursWorked"]').fill('10');
-  assert.match(await page.getByTestId('expected-diesel-closing').innerText(),/80.0 L/,'tiered overtime fuel rate');
+  assert.equal(await page.getByTestId('expected-diesel-closing').innerText(),'-160.0 L','tiered overtime fuel rate');
   await page.locator('input[name="measuredClosingDiesel"]').fill('75');
   assert.equal(await page.locator('input[name="dieselMeasurementNote"]').isVisible(),true);
   for(const [litres,expected] of [[240,'80.0 L'],[220,'60.0 L'],[0,'-160.0 L']]) {
@@ -54,7 +54,8 @@ const {chromium}=require('playwright-core');const ROOT=path.resolve(__dirname,'.
   await page.evaluate(async()=>{(await import('/erp/js/store.js')).store.all().dieselSiteDistributions=[];window.dispatchEvent(new CustomEvent('erp-data-health'));});
   await page.locator('input[name="hoursWorked"]').fill('8');
   await page.locator('input[name="measuredClosingDiesel"]').fill('120');
-  assert.equal(await page.locator('input[name="dieselMeasurementNote"]').isVisible(),false);
+  assert.equal(await page.locator('input[name="dieselMeasurementNote"]').isVisible(),true);
+  await page.locator('input[name="dieselMeasurementNote"]').fill('Reported supply is awaiting site confirmation.');
   assert.equal(await page.locator('input[name="openingDiesel"]').isDisabled(),true);
   if(tier==='Admin') {
   await page.getByRole('switch',{name:'Edit diesel figures'}).check();
@@ -76,6 +77,23 @@ const {chromium}=require('playwright-core');const ROOT=path.resolve(__dirname,'.
   assert.equal(saved.payload.managerDieselSupplied,240);
   assert.equal(saved.payload.closingDiesel,-120,'provisional estimate must not be saved as confirmed fuel');
   assert.equal(saved.payload.measuredClosingDiesel,120,'physical reading stays separately reported');
-  assert.deepEqual(errors,[]);await context.close();console.log(`PASS: live pending preview, tiered hours, confirmation replacement, safe save, physical variance and compact layout for ${tier} at ${width}px.`);
+  assert.deepEqual(errors,[]);console.log(`PASS: matching calculation, tiered hours, confirmation replacement, safe save, physical variance and compact layout for ${tier} at ${width}px.`);
+  // Reproduce the reported 50 L mismatch in both create/edit form code paths.
+  await page.evaluate(async()=>{const {store}=await import('/erp/js/store.js');store.all().operations[0].closingDiesel=50;store.all().operations[0].measuredClosingDiesel=0;
+   store.all().dieselSiteDistributions=[{date:'2026-12-11',project:'REX Forestry Project - Kangidi',equipment:'Test dozer',litres:90}];
+   store.all().operations.push({id:'CURRENT-TEST',date:'2026-12-11',siteName:'REX Forestry Project - Kangidi',equipment:'Test dozer',operatorId:store.all().employees[0].id,supervisorId:store.all().employees[0].id,operationType:'Phase 1',hoursWorked:4.032,quantity:0.5,openingDiesel:140,dieselSupplied:90,managerDieselSupplied:90,fuelUsed:100.8,closingDiesel:39.2,measuredClosingDiesel:0,status:'Completed',dieselSafeguardVersion:1});
+   await (await import('/erp/js/views/operations.js')).openProjectOperationReport({project:'REX Forestry Project - Kangidi',date:'2026-12-11',reportId:'CURRENT-TEST'});
+  });
+  await page.locator('input[name="date"]').fill('2026-12-11');
+  await page.locator('input[name="hoursWorked"]').fill('4.032');
+  await page.locator('input[name="measuredClosingDiesel"]').fill('0');
+  assert.equal(await page.locator('input[name="openingDiesel"]').inputValue(),'140.0');
+  assert.equal(await page.locator('input[name="fuelUsed"]').inputValue(),'100.8');
+  assert.equal(await page.locator('input[name="closingDiesel"]').inputValue(),'39.2');
+  assert.equal(await page.getByTestId('expected-diesel-closing').innerText(),'39.2 L');
+  assert.match(await page.getByTestId('pending-diesel-supply').innerText(),/39.2 L lower/);
+  await page.locator('.report-diesel-details').evaluate(node=>{node.open=true;});
+  await page.locator('.report-erp-panel').screenshot({path:path.join(ROOT,'smoke-tmp',`closing-39-${tier}-${width}-${theme}.png`)});
+  assert.deepEqual(errors,[]);await context.close();
  }}finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

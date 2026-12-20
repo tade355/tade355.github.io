@@ -43,7 +43,7 @@ export function planDefaults(ctx, project, closingDate, since = DASHBOARD_BASIS_
     return {
       name, operator: operatorOf(name), status:roster.get(name)?.status||'Unreported', planningBasis:roster.get(name)?.basis||'',
       distributed: r ? r.distributed : 0,
-      closing: r ? Math.max(0, round1(r.reportedClosing ?? r.closing)) : 0,
+      closing: r?.closing == null ? null : round1(r.closing),
       active: activeDefault.has(name),
     };
   });

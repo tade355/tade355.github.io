@@ -6,7 +6,8 @@ import { creditedOperationQuantity } from './constants.js';
 // Pure: everything comes in through `ctx` (see reportContext.js).
 import { onDashboardBasis, createDozerCostLookup, dieselLogisticsCost } from './dashboardBasis.js';
 
-export const EXPECTED_HA_PER_8HRS = 1.3;
+import { expectedHaForOperation, EXPECTED_HA_PER_8HRS } from './rules.js';
+export { EXPECTED_HA_PER_8HRS };
 
 export function toMinutes(hhmm) {
   if (!hhmm) return null;
@@ -21,6 +22,7 @@ export function expectedHa(hours) {
 // Rows must be in date order; diesel logistics (₦50 per litre distributed to
 // Company/Rented dozers) is charged once per dozer per day, on its first row.
 export function economicsByOp(ctx, project, ops) {
+  const inventoryByName = new Map(ctx.inventory.map(i => [i.name, i]));
   const ownershipByName = new Map(ctx.inventory.map((i) => [i.name, i.ownership]));
   const dist = ctx.distributions.filter((d) => d.project === project);
   const assigned = new Set();
@@ -43,7 +45,7 @@ export function economicsByOp(ctx, project, ops) {
     }
     const allowance = ctx.operatorAllowanceForRows([o]);
     const cost = dozer + diesel + logistics + allowance;
-    const exp = expectedHa(o.hoursWorked || 0);
+    const exp = expectedHaForOperation(o, inventoryByName.get(o.equipment));
     return {
       op: o, ownership, revenue, dozer, diesel, logistics, allowance, cost, net: revenue - cost,
       expected: exp,
