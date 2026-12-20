@@ -708,10 +708,10 @@ export function renderOperations(container) {
       withRemarks.forEach(row => {
         const text = el('p', {}, row.notes);
         text.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;';
-        const card = el('article', {}, [
+        const card = el('article', { class: 'manager-report-remarks' }, [
           el('strong', {}, `${formatDate(row.date)} — ${row.equipment} — ${row.siteName}`), text,
         ]);
-        card.style.cssText = 'border-left:4px solid #d69e20;padding:10px 12px;margin:8px 0;background:#fff9eb;';
+        card.style.cssText = 'padding:10px 12px;margin:8px 0;';
         list.appendChild(card);
       });
       remarksPanel.append(el('p', {}, 'Only remarks dated today or yesterday, matching the selected filters. Older remarks remain in the report table below.'), list);

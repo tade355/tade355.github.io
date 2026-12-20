@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-20 (Codex): Manager remarks on Daily Dashboard and Daily Operations now share theme-aware surface/text colours, retaining the amber accent and line breaks. Print CSS resets the root/body canvas to white and automatic height, removing the dark tail below short fund requests while preserving signatures and other document content.
+  Waiting on owner: nothing; no database or calculation changes.
+  Next agent: tools/remarks_print_smoke.cjs checks real dashboard and request printing across phone/desktop and light/dark/system themes, text contrast, white root/body/print backgrounds and unchanged source data.
+
 - 2026-12-20 (Codex): Lightweight Christmas header, static SVG cap on existing ERP logos, dismissible banner and seasonal daily/loading encouragement. Deferred initialization; no network assets, animation, interval or database changes. Fixed Nigeria-time cutoff: 4 January 2027 at midnight, including open/background tabs.
   Waiting on owner: nothing. Normal logo image and theme return automatically; existing daily welcome dismissal remains respected.
   Next agent: holidaySeason.test.js and tools/christmas_smoke.cjs cover boundary dates, phone/desktop themes, dynamic login logo, dismissal and expiry without losing draft/focus.
@@ -134,10 +138,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-18 (Codex): compact dismissible daily encouragement after login; no religious content or blocking popup. Per-user browser storage uses Africa/Lagos day. No SQL or added database calls.
   Waiting on owner: nothing.
   Next agent: dailyWelcome.test.js and daily_welcome_smoke.cjs cover rollover, user isolation, dismissal, mobile themes, blocked storage and preservation of drafts.
-
-- 2026-12-17 (Claude): Fleet > Roster has a Move / Demobilize Dozer button (`dozerMove.js` plans it, `views/fleet.js` is the form). Pick the dozer, the date it left, the new project and the date it starts: it sets `current_project`, `current_project_since`, `deployment_from` and `deployed_to`, clears `demobilized_at`, and moves the assigned operators' `assigned_project` with it (inventory is saved first, because the operator trigger from migration 0059 needs the dozer to be on the project already). Demobilise only sets `demobilized_at`, Idle, no project, and releases the operators. Refused: leaving before the last report at the old project or before it arrived, mobilising to an inactive project, dates more than a week ahead. No SQL needed for the move itself. Each move is also logged in Fleet > Movements (table `dozer_movements`, collection `dozerMovements`, optional and direct). Admin can correct or delete an entry: correcting a dozer's LATEST entry also corrects its `current_project`, `current_project_since` or `demobilized_at` (`planMovementEdit`); older entries are log only; deleting never moves the dozer back. Earlier moves (Pastor, Emma, EMG-004) are not backfilled.
-  Waiting on the owner: run `erp/supabase/20261218_dozer_movements.sql` once (written, NOT run); until then the move form works but shows a notice and does not log, and the Movements tab shows a setup message. Move Emma/Bobo or any future dozer from the page instead of SQL; `demob_emma_bobo.sql` given in chat is still separate (it also records the tank loss).
-  Next agent: `tools/dozer_move_smoke.cjs` covers the form; diesel left in a tank is not moved between project stocks by this form (book a Tank Transfer if the project split matters). The smoke also covers logging, editing and the missing-table notice. 675 tests pass.
 
 
 ## Migrations

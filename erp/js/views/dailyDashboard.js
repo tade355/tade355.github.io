@@ -242,7 +242,7 @@ export function renderDailyDashboard(container) {
     const reportRemarks = filterByProject(store.get('operations'), 'siteName')
       .filter(row => row.date === date && (project === 'all' || row.siteName === project) && String(row.notes || '').trim());
     if (reportRemarks.length) {
-      const remarks = el('section', { 'aria-label': 'Manager report remarks' }, [
+      const remarks = el('section', { class: 'manager-report-remarks', 'aria-label': 'Manager report remarks' }, [
         el('h3', {}, `Manager report remarks (${reportRemarks.length})`),
       ]);
       reportRemarks.forEach(row => {
@@ -250,7 +250,6 @@ export function renderDailyDashboard(container) {
         text.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 12px;';
         remarks.append(el('strong', {}, `${row.equipment} — ${row.siteName} — ${row.id}`), text);
       });
-      remarks.style.cssText = 'border-left:4px solid #d69e20;padding:12px 16px;margin:12px 0;background:#fff9eb;';
       body.appendChild(remarks);
     }
     body.appendChild(el('div', { class: 'dd-jump' }, ['operations:1. Operations', 'diesel:2. Diesel', 'fleet:3. Fleet', 'requests:4. Requests & Expenses', 'profit:5. Profitability', 'staff:6. Staff Performance']

@@ -1024,10 +1024,31 @@ th[aria-sort=descending] .table-sort::after { content: '↓'; opacity: 1; }
   .topbar-mark { display: block; }
 }
 
+/* Report notes share the current theme instead of white text on fixed cream. */
+.manager-report-remarks {
+  border-left: 4px solid #d69e20;
+  padding: 12px 16px;
+  margin: 12px 0;
+  background: var(--surface-1);
+  background: color-mix(in srgb, var(--surface-1) 94%, #d69e20 6%);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
 /* Print documents */
 #printArea { display: none; }
 
 @media print {
+  /* The page canvas extends beyond #printArea for short documents. Reset
+     both root backgrounds so dark mode cannot leave a black tail in PDFs. */
+  html, body {
+    background: #fff !important;
+    color: #000;
+    color-scheme: light;
+    height: auto;
+    min-height: 0;
+  }
+  .manager-report-remarks { background: #fff9eb; color: #000; }
   /* Preserve branded fills, chart colours and icons in PDF output. */
   body, #printArea, #printArea *, .dd-body, .dd-body * {
     -webkit-print-color-adjust: exact !important;
