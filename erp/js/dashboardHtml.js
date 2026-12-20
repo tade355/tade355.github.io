@@ -227,11 +227,39 @@ const SCRIPT_HEAD = String.raw`(function() {
   }
 
 `;
-export const SCRIPT_TAIL = String.raw`  document.querySelectorAll('table').forEach(function(table) {
+export const SCRIPT_TAIL = String.raw`  // Sorting keeps the report's structure: each group (a heading row such as
+  // "Operators" / "Supervisors") is sorted on its own, and heading, cost-line and
+  // total rows stay pinned. Minus signs are real minus signs and blanks sort last.
+  function cellText(row, idx) { return row.children[idx] ? row.children[idx].textContent.trim() : ''; }
+  function cellNumber(text) {
+    if (!text || /^[\u2014\u2013]/.test(text)) return null;
+    var n = parseFloat(text.replace(/\u2212/g, '-').replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? null : n;
+  }
+  function isHeadingRow(row) { return !!row.querySelector('th'); }
+  function isPinnedRow(row) {
+    if (row.classList.contains('pin')) return true;
+    return /^(total|operations profit|total profit|grand total)\b/i.test(cellText(row, 0));
+  }
+  function sortRows(rows, idx, type, asc) {
+    var keyed = rows.map(function(row, pos) {
+      var text = cellText(row, idx);
+      var value = type === 'num' ? cellNumber(text) : (text === '' || /^[\u2014\u2013]$/.test(text) ? null : text);
+      return { row: row, pos: pos, value: value };
+    });
+    keyed.sort(function(a, b) {
+      if (a.value === null || b.value === null) return a.value === b.value ? a.pos - b.pos : (a.value === null ? 1 : -1);
+      var cmp = type === 'num' ? a.value - b.value : a.value.localeCompare(b.value);
+      return (asc ? cmp : -cmp) || a.pos - b.pos;
+    });
+    return keyed.map(function(k) { return k.row; });
+  }
+  document.querySelectorAll('table').forEach(function(table) {
     var thead = table.querySelector('thead');
     if (!thead) return;
     var ths = Array.prototype.slice.call(thead.querySelectorAll('th[data-type]'));
-    ths.forEach(function(th, idx) {
+    ths.forEach(function(th) {
+      var idx = th.cellIndex; // the real column, even when earlier headers are not sortable
       var arrow = document.createElement('span');
       arrow.className = 'arrow';
       arrow.textContent = '⇅';
@@ -244,21 +272,18 @@ export const SCRIPT_TAIL = String.raw`  document.querySelectorAll('table').forEa
         th.setAttribute('data-sort', asc ? 'asc' : 'desc');
         arrow.textContent = asc ? '▲' : '▼';
         var type = th.getAttribute('data-type');
-        rows.sort(function(a, b) {
-          var cellsA = a.children, cellsB = b.children;
-          if (!cellsA[idx] || !cellsB[idx]) return 0;
-          var va = cellsA[idx].textContent.trim();
-          var vb = cellsB[idx].textContent.trim();
-          if (type === 'num') {
-            var na = parseFloat(va.replace(/[^0-9.\-]/g, ''));
-            var nb = parseFloat(vb.replace(/[^0-9.\-]/g, ''));
-            if (isNaN(na)) na = asc ? Infinity : -Infinity;
-            if (isNaN(nb)) nb = asc ? Infinity : -Infinity;
-            return asc ? na - nb : nb - na;
-          }
-          return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+        var groups = [], current = { head: null, data: [], pinned: [] };
+        rows.forEach(function(row) {
+          if (isHeadingRow(row)) { groups.push(current); current = { head: row, data: [], pinned: [] }; }
+          else if (isPinnedRow(row)) current.pinned.push(row);
+          else current.data.push(row);
         });
-        rows.forEach(function(r) { tbody.appendChild(r); });
+        groups.push(current);
+        groups.forEach(function(group) {
+          if (group.head) tbody.appendChild(group.head);
+          sortRows(group.data, idx, type, asc).forEach(function(row) { tbody.appendChild(row); });
+          group.pinned.forEach(function(row) { tbody.appendChild(row); });
+        });
       });
     });
   });
@@ -406,7 +431,7 @@ export function buildDashboardHtml(d, { expectedHaPer8 = 1.3, idealStart = '7:00
     const low = r.outputPct !== null && r.breakEvenPct !== null && r.outputPct < r.breakEvenPct;
     return `      <tr${low ? ' class="flag"' : ''}><td>${esc(r.equipment)}${r.operator ? ` <span class="src">· ${esc(shortName(r.operator))}</span>` : ''}</td><td class="num">${fmt(r.hours, 1)}</td><td class="num">${fmt(r.ha, 1)}</td><td class="num">${pct(r.outputPct)}</td><td class="num">${pct(r.breakEvenPct)}</td><td class="num">${fmt(r.revenue)}</td><td class="num">${fmt(r.cost)}</td><td class="num">${r.net >= 0 ? '+' : ''}${signed(r.net)}</td></tr>`;
   });
-  d.profit.extraRows.forEach((e) => contribRows.push(`      <tr><td>${esc(e.label)}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">0</td><td class="num">${fmt(e.cost)}</td><td class="num">${signed(-e.cost)}</td></tr>`));
+  d.profit.extraRows.forEach((e) => contribRows.push(`      <tr class="pin"><td>${esc(e.label)}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">0</td><td class="num">${fmt(e.cost)}</td><td class="num">${signed(-e.cost)}</td></tr>`));
   const totHours = contribution.reduce((s, r) => s + r.hours, 0); const totHa = contribution.reduce((s, r) => s + r.ha, 0);
   const expTot = contribution.reduce((s, r) => s + (r.expected || 0), 0);
   contribRows.push(`      <tr ${flagRow}><td>Operations Profit</td><td class="num">${fmt(totHours, 1)}</td><td class="num">${fmt(totHa, 1)}</td><td class="num">${expTot > 0 ? pct((totHa / expTot) * 100) : '—'}</td><td class="num"></td><td class="num">${fmt(t.provisionalRevenue)}</td><td class="num">${fmt(t.totalCost)}</td><td class="num">${signed(t.opsProfit)}</td></tr>`);
