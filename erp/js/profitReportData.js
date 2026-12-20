@@ -1,3 +1,4 @@
+import { applyProfitCostSelection, profitCostIncluded } from './profitCostSelection.js';
 import { creditedOperationQuantity,isCorrectionOperationType } from './constants.js';
 import { buildProfitClarifications } from './profitReportClarifications.js';
 import { isTankLoss, maintenanceFuelDetails } from './fuelLedger.js';
@@ -53,7 +54,7 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
   const originalStats = ctx.statsFor;
   ctx = {...ctx,statsFor:(start,end)=>{
     const key=start+'|'+end;
-    if(!statsCache.has(key)) statsCache.set(key,originalStats(start,end));
+    if(!statsCache.has(key)) statsCache.set(key,applyProfitCostSelection(originalStats(start,end),ctx.costSelection));
     return statsCache.get(key);
   }};
   const want = new Set(sections && sections.length ? sections : REPORT_SECTIONS.filter((s) => s.default).map((s) => s.key));
@@ -66,11 +67,19 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
   const totals = ctx.statsFor(from, to);
   const workingDays = days.length;
   for(const row of totals.vehicleMaintenanceRows||[])if(!days.includes(row.date))days.push(row.date);
+  // Include cost-only and invoice-only dates, not only days with dozer reports.
+  const addDate=value=>{if(value&&value>=from&&value<=to&&!days.includes(value))days.push(value);};
+  for(const record of [...(ctx.expenses||[]),...(ctx.invoices||[]),...(ctx.fundRequests||[]),...(ctx.fuelCreditCollections||[])]){
+    if(record.project!==project)continue;
+    addDate(record.date);
+    for(const item of record.items||[])addDate(item.costBasis?.incurredDate);
+  }
   days.sort();
 
   const report = { project, from, to, sections: [...want], days, totals, workingDays, ops: ops.length };
   report.overall = aggregate(rows);
-  report.logistics = totals.logisticsRegister || {rows:[],issues:[],actualTotal:0,estimateTotal:0,reviewCount:0};
+  report.logistics = {...(totals.logisticsRegister || {rows:[],issues:[],actualTotal:0,estimateTotal:0,reviewCount:0})};
+  report.logistics.rows=report.logistics.rows.map(row=>({...row,includedInAnalysis:!!row.counted&&profitCostIncluded(ctx.costSelection,row.component==='Diesel transport'?'dieselTransport':'otherLogistics')}));
 
   // ------------------------------------------------------------ day by day
   report.daily = [...new Set([...days, ...report.logistics.rows.filter(r=>r.counted).map(r=>r.date)])].sort().map((date) => {
@@ -80,9 +89,9 @@ export function buildProfitReport(ctx, { project, from, to, sections }) {
     return {
       date, dozers: new Set(dayRows.map((r) => r.op.equipment)).size, hours: a.hours, ha: a.ha, outputPct: a.outputPct,
       revenue: s.provisionalRevenue, cost: s.totalCost, opsProfit: s.opsProfit, mcRecovered: s.mcRecovered,
-      maintenance: s.maintenanceIncurred, totalProfit: s.totalProfit, avgStart: a.avgStart,
+      verifiedProfit:s.verifiedProfit, maintenance: s.maintenanceIncurred, totalProfit: s.totalProfit, avgStart: a.avgStart,
     };
-  });
+  }).filter(row=>row.dozers||row.cost||row.revenue||row.verifiedProfit||row.maintenance||row.mcRecovered);
 
   // ---------------------------------------------------------------- trends
   report.trend = {

@@ -1,3 +1,5 @@
+import { applyProfitCostSelection, profitCostIncluded, PROFIT_DEFINITIONS } from '../profitCostSelection.js';
+import { createProfitCostPicker } from '../profitCostPicker.js';
 import { creditedOperationQuantity } from '../constants.js';
 import { vehicleMaintenanceCosts } from '../vehicleMaintenanceCosts.js';
 import { isClaimLinkedExpense } from '../allowanceClaims.js';
@@ -196,7 +198,7 @@ function pmsProjectForDate(date) {
   return ranked.length ? ranked[0][0] : null;
 }
 
-export function computeProjectStats(project, from, to) {
+export function computeProjectStats(project, from, to, costSelection) {
   const operations = store.get('operations').filter((o) => o.siteName === project && dateInRange(o.date, from, to));
   const invoices = store.get('invoices').filter((i) => i.project === project && dateInRange(i.date, from, to));
   const expenses = store.get('expenses').filter(e=>!isClaimLinkedExpense({fundRequests:store.get('fundRequests')},e)).filter((e) => e.project === project && !String(e.id).startsWith('FUEL-WF:') && dateInRange(e.date, from, to));
@@ -268,11 +270,9 @@ export function computeProjectStats(project, from, to) {
   // PMS (Tacoma + any unexplained litres) on the dashboard basis; PMS used
   // for maintenance is counted under Maintenance Incurred instead.
   const pmsCost = pms.tacoma + pms.bikes + pms.unexplained + workflow.pms;
-  const projectPeriod = !from || !to || from !== to;
-  const lowbedCost = projectPeriod
-    ? expenses.filter(isLowbedCost).reduce((sum, e) => sum + Number(e.amount || 0), 0)
-      + fundRequests.filter(isLowbedCost).reduce((sum, r) => sum + fundRequestTotal(r), 0)
-    : 0;
+  // Mobilisation has a recorded date too; a single-day report must not drop it.
+  const lowbedCost = expenses.filter(isLowbedCost).reduce((sum, e) => sum + Number(e.amount || 0), 0)
+    + fundRequests.filter(isLowbedCost).reduce((sum, r) => sum + fundRequestTotal(r), 0);
   const totalCost = dozerCost + dieselCost + operatorAllowanceCost + logisticsCost + otherCost + pmsCost + lowbedCost + vehicleMaintenanceCost;
 
   // Machine Recovery (dashboard basis only).
@@ -292,7 +292,7 @@ export function computeProjectStats(project, from, to) {
   // into one profit figure.
   const provisionalRevenue = provisionalRevenueForRows(operations);
 
-  return {
+  return applyProfitCostSelection({
     project,
     areaCleared,
     fuelUsed,
@@ -338,7 +338,7 @@ export function computeProjectStats(project, from, to) {
     margin: revenue ? (profit / revenue) * 100 : null,
     revenuePerHa: areaCleared ? revenue / areaCleared : null,
     costPerHa: areaCleared ? totalCost / areaCleared : null,
-  };
+  }, costSelection);
 }
 
 // Summed across every project — used where a figure needs to be
@@ -355,8 +355,8 @@ export function computeProjectStats(project, from, to) {
 // then added back here as "internal rental revenue" to show the full
 // picture of owned-fleet utilization alongside the externally-reported
 // project profit.
-export function companyWideStats(from, to) {
-  const stats = projectNames().map((p) => computeProjectStats(p, from, to));
+export function companyWideStats(from, to, costSelection) {
+  const stats = projectNames().map((p) => computeProjectStats(p, from, to, costSelection));
   const totals = stats.reduce((acc, s) => ({
     revenue: acc.revenue + s.revenue,
     profit: acc.profit + s.profit,
@@ -442,7 +442,7 @@ export function provisionalRevenueForRows(operations) {
     .reduce((sum, o) => sum + (creditedOperationQuantity(o) || 0) * (projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0), 0);
 }
 
-export function computeGroupedStats({ groupBy, from, to, project }) {
+export function computeGroupedStats({ groupBy, from, to, project, costSelection }) {
   const opsInRange = store.get('operations').filter((o) =>
     dateInRange(o.date, from, to) && (!project || project === 'all' || o.siteName === project));
   const keyFn = GROUP_KEY_FNS[groupBy];
@@ -453,9 +453,9 @@ export function computeGroupedStats({ groupBy, from, to, project }) {
     const rows = opsInRange.filter((o) => keyFn(o) === key);
     const areaCleared = rows.filter((o) => isHaOperationType(o.operationType)).reduce((sum, o) => sum + creditedOperationQuantity(o), 0);
     const fuelUsed = rows.reduce((sum, o) => sum + o.fuelUsed, 0);
-    const dozerCost = dozerCostForRows(rows,rentalLookup);
-    const dieselCost = rows.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date, o.siteName), 0);
-    const operatorAllowanceCost = operatorAllowanceForRows(rows);
+    const dozerCost = profitCostIncluded(costSelection,'rental') ? dozerCostForRows(rows,rentalLookup) : 0;
+    const dieselCost = profitCostIncluded(costSelection,'diesel') ? rows.reduce((sum, o) => sum + (o.fuelUsed || 0) * dieselRateAsOf(o.date, o.siteName), 0) : 0;
+    const operatorAllowanceCost = profitCostIncluded(costSelection,'operator') ? operatorAllowanceForRows(rows) : 0;
     const revenue = provisionalRevenueForRows(rows);
     return {
       key,
@@ -474,8 +474,8 @@ export function computeGroupedStats({ groupBy, from, to, project }) {
   }).sort((a, b) => (a.label < b.label ? -1 : 1));
 }
 
-function renderGroupedTable(body, groupBy, from, to, project) {
-  const stats = computeGroupedStats({ groupBy, from, to, project });
+function renderGroupedTable(body, groupBy, from, to, project, costSelection) {
+  const stats = computeGroupedStats({ groupBy, from, to, project, costSelection });
   const groupColumnLabel = { equipment: 'Dozer', supervisor: 'Supervisor', date: 'Date', week: 'Week', block: 'Project / Block' }[groupBy];
 
   const tableContainer = el('div');
@@ -526,6 +526,9 @@ export function renderProfitability(container) {
   filterBar.appendChild(printBtn);
   container.appendChild(filterBar);
 
+  const costs = createProfitCostPicker({onChange:()=>refresh()});
+  container.appendChild(costs.element);
+  container.appendChild(el('p',{class:'section-subtitle'},PROFIT_DEFINITIONS));
   const body = el('div');
   container.appendChild(body);
 
@@ -537,11 +540,11 @@ export function renderProfitability(container) {
     body.innerHTML = '';
 
     if (groupBy !== 'project') {
-      renderGroupedTable(body, groupBy, from, to, project);
+      renderGroupedTable(body, groupBy, from, to, project, costs.getSelection());
     } else if (project === 'all') {
-      renderAllProjects(body, from, to);
+      renderAllProjects(body, from, to, costs.getSelection());
     } else {
-      renderSingleProject(body, project, from, to);
+      renderSingleProject(body, project, from, to, costs.getSelection());
     }
   }
 
@@ -556,25 +559,26 @@ export function renderProfitability(container) {
     const from = fromInput.value;
     const to = toInput.value;
     const stats = project === 'all'
-      ? projectNames().map((p) => computeProjectStats(p, from, to))
-      : [computeProjectStats(project, from, to)];
+      ? projectNames().map((p) => computeProjectStats(p, from, to, costs.getSelection()))
+      : [computeProjectStats(project, from, to, costs.getSelection())];
     printProfitabilityReport(stats, { from, to, projectLabel: project === 'all' ? 'All Projects' : project });
   });
 
   refresh();
 }
 
-function renderAllProjects(body, from, to) {
-  const stats = projectNames().map((p) => computeProjectStats(p, from, to));
-  const company = companyWideStats(from, to);
+function renderAllProjects(body, from, to, costSelection) {
+  const stats = projectNames().map((p) => computeProjectStats(p, from, to, costSelection));
+  const company = companyWideStats(from, to, costSelection);
 
   const grandStatsGrid = el('div', { class: 'stats-grid' }, [
-    statCard({ label: 'Reported Profit', value: formatCurrency(company.profit), tone: company.profit >= 0 ? 'good' : 'critical' }),
+    statCard({ label: 'Operations Profit', value: formatCurrency(stats.reduce((a,s)=>a+s.opsProfit,0)) }),
+    statCard({ label: 'Verified Profit', value: formatCurrency(company.profit), tone: company.profit >= 0 ? 'good' : 'critical' }),
+    statCard({ label: 'Total Profit', value: formatCurrency(stats.reduce((a,s)=>a+s.totalProfit,0)) }),
     statCard({ label: 'Owned-Dozer Internal Rental', value: formatCurrency(company.ownedDozerRental), hint: 'Not external cash — money the company pays itself for owned-fleet use' }),
     statCard({ label: 'Grand Profit', value: formatCurrency(company.grandProfit), tone: company.grandProfit >= 0 ? 'good' : 'critical', hint: 'Reported Profit + Owned-Dozer Internal Rental' }),
   ]);
   body.appendChild(grandStatsGrid);
-  body.appendChild(el('p', { class: 'section-subtitle' }, 'Grand Profit adds owned-dozer Rental Cost back as internal rental revenue — it\'s not new external cash, just a way to see the full economic picture of owned-fleet utilization alongside reported project profit (which already has that rental cost subtracted once, like any other cost).'));
 
   const chartContainer = el('div', { class: 'charts-grid charts-grid-1' });
   body.appendChild(chartContainer);
@@ -602,6 +606,7 @@ function renderAllProjects(body, from, to) {
       { key: 'otherCost', label: 'Other Cost', render: (r) => formatCurrency(r.otherCost) },
       { key: 'totalCost', label: 'Total Cost', render: (r) => formatCurrency(r.totalCost) },
       { key: 'opsProfit', label: 'Operations Profit', render: (r) => el('strong', { class: r.opsProfit >= 0 ? 'text-good' : 'text-critical' }, formatCurrency(r.opsProfit)) },
+      { key: 'totalProfit', label: 'Total Profit', render: r=>formatCurrency(r.totalProfit) },
       { key: 'profit', label: 'Verified Profit', render: (r) => el('strong', { class: r.profit >= 0 ? 'text-good' : 'text-critical' }, formatCurrency(r.profit)) },
       { key: 'margin', label: 'Margin', render: (r) => (r.margin === null ? '—' : `${r.margin.toFixed(0)}%`) },
       { key: 'revenuePerHa', label: 'Revenue / ha', render: (r) => formatMaybe(r.revenuePerHa) },
@@ -616,17 +621,17 @@ function renderAllProjects(body, from, to) {
 // Operations Dashboards report them (rules in dashboardBasis.js), for the part
 // of the selected range on/after DASHBOARD_BASIS_FROM, with a day-by-day table
 // that reconciles to each day's dashboard.
-function renderDashboardBasis(body, project, from, to) {
+function renderDashboardBasis(body, project, from, to, costSelection) {
   const effFrom = from && from > DASHBOARD_BASIS_FROM ? from : DASHBOARD_BASIS_FROM;
   const dates = [...new Set(store.get('operations')
     .filter((o) => o.siteName === project && dateInRange(o.date, effFrom, to))
     .map((o) => o.date))].sort();
-  const s = computeProjectStats(project, effFrom, to);
+  const s = computeProjectStats(project, effFrom, to, costSelection);
   for (const row of s.logisticsRegister.rows.filter(r=>r.counted)) if(!dates.includes(row.date)) dates.push(row.date);
   for(const row of s.vehicleMaintenanceRows||[])if(!dates.includes(row.date))dates.push(row.date);
   dates.sort();
   if (!dates.length) return;
-  const days = dates.map((d) => ({ date: d, ...computeProjectStats(project, d, d) }));
+  const days = dates.map((d) => ({ date: d, ...computeProjectStats(project, d, d, costSelection) }));
   const neg = (v) => (v >= 0 ? 'text-good' : 'text-critical');
   const money = (v) => el('span', { class: neg(v) }, formatCurrency(v));
 
@@ -722,8 +727,8 @@ function renderDashboardBasis(body, project, from, to) {
   ])]));
 }
 
-function renderSingleProject(body, project, from, to) {
-  const s = computeProjectStats(project, from, to);
+function renderSingleProject(body, project, from, to, costSelection) {
+  const s = computeProjectStats(project, from, to, costSelection);
 
   const statsGrid = el('div', { class: 'stats-grid' }, [
     statCard({ label: 'Area Cleared', value: `${s.areaCleared.toFixed(1)} ha` }),
@@ -731,6 +736,7 @@ function renderSingleProject(body, project, from, to) {
     statCard({ label: 'Verified Revenue', value: formatCurrency(s.revenue), tone: 'good' }),
     statCard({ label: 'Total Cost', value: formatCurrency(s.totalCost), tone: 'critical' }),
     statCard({ label: 'Operations Profit', value: formatCurrency(s.opsProfit), tone: s.opsProfit >= 0 ? 'good' : 'critical', hint: 'Provisional Revenue minus Total Cost — the figure the Daily Dashboards report' }),
+    statCard({ label: 'Total Profit', value: formatCurrency(s.totalProfit), hint: 'Operations Profit plus included net machine recovery' }),
     statCard({ label: 'Ops Margin', value: s.provisionalRevenue ? `${((s.opsProfit / s.provisionalRevenue) * 100).toFixed(0)}%` : '—' }),
     statCard({ label: 'Verified Profit', value: formatCurrency(s.profit), tone: s.profit >= 0 ? 'good' : 'critical', hint: 'Invoiced (verified) revenue minus Total Cost' }),
     statCard({ label: 'Verified Margin', value: s.margin === null ? '—' : `${s.margin.toFixed(0)}%` }),
@@ -758,7 +764,7 @@ function renderSingleProject(body, project, from, to) {
     formatValue: formatCurrency,
   });
 
-  renderDashboardBasis(body, project, from, to);
+  renderDashboardBasis(body, project, from, to, costSelection);
 
 
   body.appendChild(el('h3', { class: 'subsection-title' }, 'Weekly Productivity'));

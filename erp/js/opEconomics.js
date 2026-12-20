@@ -1,3 +1,4 @@
+import { selectedDozerCosts } from './profitCostSelection.js';
 import { creditedOperationQuantity } from './constants.js';
 // Per-report economics for each Daily Operations row — the same cost rules the
 // Daily Operations Dashboard uses (dashboardBasis.js), worked out row by row so
@@ -44,10 +45,11 @@ export function economicsByOp(ctx, project, ops) {
       assigned.add(key);
     }
     const allowance = ctx.operatorAllowanceForRows([o]);
-    const cost = dozer + diesel + logistics + allowance;
+    const selected = selectedDozerCosts({dozer,diesel,logistics,allowance},ctx.costSelection);
+    const cost = Object.values(selected).reduce((a,b)=>a+b,0);
     const exp = expectedHaForOperation(o, inventoryByName.get(o.equipment));
     return {
-      op: o, ownership, revenue, dozer, diesel, logistics, allowance, cost, net: revenue - cost,
+      op: o, ownership, revenue, ...selected, cost, net: revenue - cost,
       expected: exp,
       outputPct: exp > 0 ? ((creditedOperationQuantity(o) || 0) / exp) * 100 : null,
       breakEvenPct: exp * rate > 0 ? (cost / (exp * rate)) * 100 : null,

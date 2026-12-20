@@ -1,3 +1,4 @@
+import { PROFIT_DEFINITIONS, profitCostRows } from './profitCostSelection.js';
 import { RENTED_RENTAL_COST_BASIS_TEXT, OWNED_RENTAL_COST_BASIS_TEXT } from './dashboardBasis.js';
 // Builds the downloadable Operations Profitability Report: a single
 // self-contained HTML file in the same design (colours, fonts, tables, mobile
@@ -70,29 +71,19 @@ export function buildProfitReportHtml(r, { title = 'Operations Profitability Rep
   const out = [];
 
   if (want.has('summary')) {
-    const lines = [
-      ['Revenue', t.provisionalRevenue, `${fmt(t.areaCleared, 1)} ha × contract rate`],
-      ['Diesel Cost', t.dieselCost, `${fmt(t.fuelUsed)} L used`],
-      ['Vehicle maintenance', t.vehicleMaintenanceCost || 0, 'Approved repairs assigned to this project; payments are not a second cost'],
-      ['Manual Operations', t.manualOperationsCost || 0, 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
-      ['Logistics', t.logisticsCost, 'Staff/diesel transport, bike fuel and hotel/accommodation and bike/Tacoma repairs and servicing, by date incurred; excludes lowbed and tank withdrawals'],
-      ['Operator Allowance', t.operatorAllowanceCost, 'Owned EMG operators'],
-      ['Supervisor Sunday Allowance', t.supervisorSundayAllowance, SUNDAY_BONUS_BASIS_TEXT],
-      ['Dozer Cost — Owned', t.dozerOwned, OWNED_RENTAL_COST_BASIS_TEXT],
-      ['Dozer Cost — Rented', t.dozerRented, RENTED_RENTAL_COST_BASIS_TEXT],
-      ['Dozer Cost — Partnership', t.dozerPartnership, 'Hours × hourly rate'],
-      ['PMS — Tacoma', t.pmsTacoma, 'PMS collected at the station'],
+    const lineRows=[
+      `<tr><td>Reported work value</td><td class="num">${fmt(t.provisionalRevenue)}</td><td>Reported output at dated contract rates</td></tr>`,
+      `<tr><td>Invoiced revenue</td><td class="num">${fmt(t.revenue)}</td><td>Invoices dated within the selected period</td></tr>`,
+      ...profitCostRows(t).filter(r=>r.operating).map(r=>`<tr><td>${esc(r.label)}</td><td class="num">${fmt(r.included?r.amount:0)}</td><td>${r.included?'Included':'Excluded from this analysis'}</td></tr>`),
+      `<tr style="font-weight:700;background:var(--serious-bg)"><td>Operations Profit</td><td class="num">${signed(t.opsProfit)}</td><td>Reported work value less included operating costs</td></tr>`,
     ];
-    const other = t.otherCost - t.supervisorSundayAllowance - (t.manualOperationsCost || 0);
-    const lineRows = lines.map(([l, v, b]) => `      <tr><td>${l}</td><td class="num">${fmt(v)}</td><td>${b}</td></tr>`);
-    if (Math.abs(other) > 0.5) lineRows.splice(4, 0, `      <tr><td>Other costs (earlier rules)</td><td class="num">${fmt(other)}</td><td>Requests, manager Sunday allowance (before 10 Oct 2026)</td></tr>`);
-    lineRows.push(`      <tr style="font-weight:700;background:var(--serious-bg)"><td>Operations Profit</td><td class="num">${signed(t.opsProfit)}</td><td>Revenue less all costs above</td></tr>`);
     out.push(`<section id="summary">
   <h2><span class="n">1.</span> Summary</h2>
   <p class="lead">${esc(siteName)} · ${rangeText} · ${r.workingDays} working day(s). ${esc(r.expectedOutputNote || `Expected output ${r.expectedHaPer8} ha per 8 hrs.`)}</p>
   <div class="tiles">
     ${tile('Revenue', money(t.provisionalRevenue), { note: `${fmt(t.areaCleared, 1)} ha cleared` })}
     ${tile('Total Cost', money(t.totalCost))}
+    ${tile('Verified Profit', money(t.verifiedProfit), {cls:tone(t.verifiedProfit),note:'Invoiced revenue minus included operating costs'})}
     ${tile('Operations Profit', money(t.opsProfit), { cls: tone(t.opsProfit), note: t.provisionalRevenue ? `${((t.opsProfit / t.provisionalRevenue) * 100).toFixed(1)}% margin` : '' })}
     ${tile('Total Profit', money(t.totalProfit), { cls: tone(t.totalProfit), note: 'Operations Profit + Net M/c Recovered' })}
     ${tile('Output vs expected', pct(o.outputPct), { note: `${fmt(o.hours, 1)} hrs worked` })}
@@ -109,6 +100,7 @@ ${lineRows.join('\n')}
     <thead><tr><th class="nosort">Line</th><th class="nosort" data-type="num">Amount (₦)</th></tr></thead>
     <tbody>
       <tr><td>Operations Profit</td><td class="num">${signed(t.opsProfit)}</td></tr>
+      <tr><td>Verified Profit</td><td class="num">${signed(t.verifiedProfit)}</td></tr>
       <tr><td>M/c Recovered (Company dozers, cost avoided vs. renting)</td><td class="num">${fmt(t.mcRecovered)}</td></tr>
       <tr><td>Maintenance Incurred</td><td class="num">${fmt(t.maintenanceIncurred)}</td></tr>
       <tr><td>Net M/c Recovered</td><td class="num">${signed(t.netMcRecovered)}</td></tr>
@@ -120,19 +112,19 @@ ${lineRows.join('\n')}
 
   if (want.has('logistics') && r.logistics) {
     const l=r.logistics;
-    const detailRows=l.rows.map(row=>'<tr><td>'+esc(row.date)+'</td><td>'+esc(row.component)+'</td><td>'+esc(row.source)+'</td><td>'+esc(row.ref)+'</td><td>'+esc(row.status)+'</td><td class="num">'+money(row.amount)+'</td><td>'+(row.counted?'Yes':'No')+'</td><td>'+esc(row.note||row.description||'')+'</td></tr>').join('');
-    out.push('<section id="logistics"><h2>Logistics cost register</h2><p>'+money(l.actualTotal)+' actual · '+money(l.estimateTotal)+' estimated · '+l.reviewCount+' item(s) to review. Payments settle costs and are not additional expenses. Items awaiting allocation or overlap review are not added again; unresolved costs make profitability tentative.</p><details><summary>Open dated breakdown</summary><div class="table-wrap"><table><thead><tr><th>Date incurred</th><th>Component</th><th>Source</th><th>Cost reference</th><th>Basis / status</th><th>Amount</th><th>Included</th><th>Explanation</th></tr></thead><tbody>'+detailRows+'</tbody></table></div>'+l.issues.map(issue=>'<p>'+esc(issue.source)+' — '+esc(issue.note)+'</p>').join('')+'</details></section>');
+    const detailRows=l.rows.map(row=>'<tr><td>'+esc(row.date)+'</td><td>'+esc(row.component)+'</td><td>'+esc(row.source)+'</td><td>'+esc(row.ref)+'</td><td>'+esc(row.status)+'</td><td class="num">'+money(row.amount)+'</td><td>'+(row.includedInAnalysis?'Yes':'No')+'</td><td>'+esc(row.note||row.description||'')+'</td></tr>').join('');
+    out.push('<section id="logistics"><h2>Logistics cost register</h2><p>Full source register. The Included in selected costs column shows which entries affect this analysis.</p><p>'+money(l.actualTotal)+' actual · '+money(l.estimateTotal)+' estimated · '+l.reviewCount+' item(s) to review. Payments settle costs and are not additional expenses. Items awaiting allocation or overlap review are not added again; unresolved costs make profitability tentative.</p><details><summary>Open dated breakdown</summary><div class="table-wrap"><table><thead><tr><th>Date incurred</th><th>Component</th><th>Source</th><th>Cost reference</th><th>Basis / status</th><th>Amount</th><th>Included in selected costs</th><th>Explanation</th></tr></thead><tbody>'+detailRows+'</tbody></table></div>'+l.issues.map(issue=>'<p>'+esc(issue.source)+' — '+esc(issue.note)+'</p>').join('')+'</details></section>');
   }
 
   if (want.has('daily')) {
-    const rows = r.daily.map((d) => `      <tr${d.opsProfit < 0 ? ' class="flag"' : ''}><td>${shortDate(d.date)}</td><td class="num">${d.dozers}</td><td class="num">${fmt(d.hours, 1)}</td><td class="num">${fmt(d.ha, 1)}</td><td class="num">${pct(d.outputPct)}</td><td class="num">${clock(d.avgStart)}</td><td class="num">${fmt(d.revenue)}</td><td class="num">${fmt(d.cost)}</td><td class="num">${signed(d.opsProfit)}</td><td class="num">${signed(d.totalProfit)}</td></tr>`).join('\n');
+    const rows = r.daily.map((d) => `      <tr${d.opsProfit < 0 ? ' class="flag"' : ''}><td>${shortDate(d.date)}</td><td class="num">${d.dozers}</td><td class="num">${fmt(d.hours, 1)}</td><td class="num">${fmt(d.ha, 1)}</td><td class="num">${pct(d.outputPct)}</td><td class="num">${clock(d.avgStart)}</td><td class="num">${fmt(d.revenue)}</td><td class="num">${fmt(d.cost)}</td><td class="num">${signed(d.opsProfit)}</td><td class="num">${signed(d.verifiedProfit)}</td><td class="num">${signed(d.totalProfit)}</td></tr>`).join('\n');
     out.push(`<section id="daily">
   <h2><span class="n">2.</span> Day by Day</h2>
   <div class="table-wrap"><table id="tbl-daily">
-    <thead><tr>${th('Date')}${th('Dozers', 1)}${th('Hrs', 1)}${th('Ha', 1)}${th('Output vs expected', 1)}${th('Avg start', 1)}${th('Revenue (₦)', 1)}${th('Cost (₦)', 1)}${th('Operations Profit (₦)', 1)}${th('Total Profit (₦)', 1)}</tr></thead>
+    <thead><tr>${th('Date')}${th('Dozers', 1)}${th('Hrs', 1)}${th('Ha', 1)}${th('Output vs expected', 1)}${th('Avg start', 1)}${th('Revenue (₦)', 1)}${th('Cost (₦)', 1)}${th('Operations Profit (₦)', 1)}${th('Verified Profit (₦)', 1)}${th('Total Profit (₦)', 1)}</tr></thead>
     <tbody>
 ${rows}
-      <tr style="font-weight:700;background:var(--serious-bg)"><td>Total</td><td class="num"></td><td class="num">${fmt(o.hours, 1)}</td><td class="num">${fmt(o.ha, 1)}</td><td class="num">${pct(o.outputPct)}</td><td class="num">${clock(o.avgStart)}</td><td class="num">${fmt(t.provisionalRevenue)}</td><td class="num">${fmt(t.totalCost)}</td><td class="num">${signed(t.opsProfit)}</td><td class="num">${signed(t.totalProfit)}</td></tr>
+      <tr style="font-weight:700;background:var(--serious-bg)"><td>Total</td><td class="num"></td><td class="num">${fmt(o.hours, 1)}</td><td class="num">${fmt(o.ha, 1)}</td><td class="num">${pct(o.outputPct)}</td><td class="num">${clock(o.avgStart)}</td><td class="num">${fmt(t.provisionalRevenue)}</td><td class="num">${fmt(t.totalCost)}</td><td class="num">${signed(t.opsProfit)}</td><td class="num">${signed(t.verifiedProfit)}</td><td class="num">${signed(t.totalProfit)}</td></tr>
     </tbody>
   </table></div>
 </section>`);
@@ -168,7 +160,7 @@ ${rows || '      <tr><td colspan="11">No reports in this period.</td></tr>'}
   };
   let n = (want.has('summary') ? 1 : 0) + (want.has('daily') ? 1 : 0) + (want.has('trend') ? 1 : 0);
   const num = () => { n += 1; return n; };
-  if (want.has('dozers')) out.push(groupTable('dozers', num(), 'By Dozer', 'Ranked by output against expected. Cost = dozer rate + diesel + diesel logistics + operator allowance. PMS and supervisor allowances are site-level and not split by dozer.', r.byDozer, 'Dozer', th('Break-even', 1), (g) => `<td class="num">${pct(g.breakEvenPct)}</td>`));
+  if (want.has('dozers')) out.push(groupTable('dozers', num(), 'By Dozer', 'Ranked by output against expected. Dozer costs include only selected rental, diesel, diesel transport and operator allowance categories. Other selected site costs remain in the project summary.', r.byDozer, 'Dozer', th('Break-even', 1), (g) => `<td class="num">${pct(g.breakEvenPct)}</td>`));
   if (want.has('operators')) out.push(groupTable('operators', num(), 'By Operator', 'Ranked by output against expected for the hours each operator worked.', r.byOperator, 'Operator', th('Dozer(s)'), (g) => `<td>${esc(g.dozers)}</td>`));
   if (want.has('supervisors')) {
     const duty = r.supervisorDays.map((d) => `<li>${shortDate(d.date)}: ${esc(d.supervisors.join(', '))}</li>`).join('');
@@ -272,6 +264,9 @@ ${DASHBOARD_CSS}
 <header class="top">
   <div class="eyebrow">Emagrims Ltd — Internal Operations</div>
   <h1>${esc(title)}</h1>
+  <p>${esc(t.costSelectionLabel || 'All costs included.')}</p>
+  <p>${esc(PROFIT_DEFINITIONS)}</p>
+  <p><strong>Operations Profit:</strong> ${money(t.opsProfit)} &nbsp; <strong>Verified Profit:</strong> ${money(t.verifiedProfit)} &nbsp; <strong>Total Profit:</strong> ${money(t.totalProfit)}</p>
   <div class="sub">${rangeText} &nbsp;·&nbsp; Site: ${esc(siteName)}</div>
 </header>
 

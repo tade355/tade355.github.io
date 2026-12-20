@@ -15,19 +15,19 @@ import { DASHBOARD_BASIS_FROM } from './rules.js';
 // The Daily Operations Dashboard data for one project and day, built from the live
 // store. The Daily Operations Dashboard and the main Dashboard both call this, so
 // they apply the same rules (rules.js) to the same records.
-export function dailyDashboardFor(project, date, since = DASHBOARD_BASIS_FROM) {
-  return buildDailyDashboard({ ...liveContext(project), project, date, since: since <= date ? since : date });
+export function dailyDashboardFor(project, date, since = DASHBOARD_BASIS_FROM, costSelection) {
+  return buildDailyDashboard({ ...liveContext(project,{costSelection}), project, date, since: since <= date ? since : date });
 }
 
 // The dashboard is deliberately scoped before it is rendered. Operators see
 // only their own reported work and dozer; supervisors see their project; the
 // maintenance manager sees all dozer/maintenance status but no money panels.
-export function dailyDashboardForCurrentUser(project, date, since = DASHBOARD_BASIS_FROM) {
+export function dailyDashboardForCurrentUser(project, date, since = DASHBOARD_BASIS_FROM, costSelection) {
   const user = getCurrentUser() || {};
   const tier = getCurrentTier();
   const role = String(user.role || '').toLowerCase();
   const maintenance = /maintenance|mechanical|fleet manager/.test(role);
-  const ctx = liveContext(project);
+  const ctx = liveContext(project,{costSelection});
   if (tier === 'Admin' || tier === 'Accounts') return buildDailyDashboard({ ...ctx, project, date, since: since <= date ? since : date });
   if (maintenance) return buildDailyDashboard({ ...ctx, project, date, since: since <= date ? since : date, operations: ctx.operations, employees: ctx.employees });
   const assignedProject = getAssignedProject();
@@ -40,9 +40,9 @@ export function dailyDashboardForCurrentUser(project, date, since = DASHBOARD_BA
 }
 
 export const CONTENT_COLLECTIONS=['noticeBoardPosts','trainingPrograms'];
-export function liveContext(project,{includeContent=false}={}) {
+export function liveContext(project,{includeContent=false,costSelection}={}) {
   return {
-    project,
+    project, costSelection,
     today: todayISOString(),
     machineStatusReports: store.get('machineStatusReports'),
     fuelWorkflows: store.get('fuelWorkflows'),

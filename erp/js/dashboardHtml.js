@@ -1,3 +1,4 @@
+import { PROFIT_DEFINITIONS, profitCostRows } from './profitCostSelection.js';
 import { RENTED_RENTAL_COST_BASIS_TEXT, OWNED_RENTAL_COST_BASIS_TEXT } from './dashboardBasis.js';
 // Builds the downloadable Daily Operations Dashboard: one self-contained HTML
 // file with the same design, colours, sections and behaviour as the daily
@@ -391,28 +392,15 @@ export function buildDashboardHtml(d, { expectedHaPer8 = 1.3, idealStart = '7:00
   ].map((y) => `    ${y}`).join('\n');
 
   // ------------------------------------------------------ 5 profitability
-  const lineDefs = [
-    ['Revenue', 'provisionalRevenue', 'Ha × ₦845,000/ha'],
-    ['Diesel Cost', 'dieselCost', 'Litres used × diesel price'],
-    ['Vehicle maintenance', 'vehicleMaintenanceCost', 'Approved repairs assigned to this project; counted once, regardless of payment'],
-    ['Manual Operations', 'manualOperationsCost', 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
-    ['Logistics', 'logisticsCost', 'Staff/diesel transport, bike fuel and hotel/accommodation and bike/Tacoma repairs and servicing; excludes lowbed'],
-    ['Operator Allowance', 'operatorAllowanceCost', 'Owned EMG operators, day rate per 8 hrs'],
-    ['Supervisor Sunday Allowance', 'supervisorSundayAllowance', SUNDAY_BONUS_BASIS_TEXT],
-    ['Dozer Cost — Owned', 'dozerOwned', OWNED_RENTAL_COST_BASIS_TEXT],
-    ['Dozer Cost — Rented', 'dozerRented', RENTED_RENTAL_COST_BASIS_TEXT],
-    ['Dozer Cost — Partnership', 'dozerPartnership', 'Hours × hourly rate'],
-    ['PMS — Tacoma', 'pmsTacoma', 'Station PMS assigned to Tacoma'],
-    ['PMS — Bikes', 'pmsBikes', 'Station PMS assigned to bikes'],
-    ['PMS — Unallocated / other', 'pmsUnexplained', 'Older or other PMS; review collection notes'],
-    ['PMS — Fuel requests', 'pmsWorkflow', 'PMS issued through the fuel workflow'],
-  ];
   const flagRow = 'style="font-weight:700;background:var(--serious-bg)"';
   const goodRow = 'style="font-weight:700;background:var(--good-bg)"';
-  const lineRows = lineDefs.map(([l, k, b]) => `      <tr><td>${l}</td><td class="num">${fmt(t[k] ?? 0)}</td><td class="num">${fmt(c[k] ?? 0)}</td><td>${b}</td></tr>`);
-  const otherT = t.otherCost - t.supervisorSundayAllowance - (t.manualOperationsCost || 0); const otherC = c.otherCost - c.supervisorSundayAllowance - (c.manualOperationsCost || 0);
-  if (Math.abs(otherT) > 0.5 || Math.abs(otherC) > 0.5) lineRows.splice(4, 0, `      <tr><td>Other costs (earlier rules)</td><td class="num">${fmt(otherT)}</td><td class="num">${fmt(otherC)}</td><td>Requests, manager Sunday allowance (before 10 Oct 2026)</td></tr>`);
-  lineRows.push(`      <tr ${flagRow}><td>Operations Profit</td><td class="num">${signed(t.opsProfit)}</td><td class="num">${signed(c.opsProfit)}</td><td>Revenue less all costs above</td></tr>`);
+  const cumulativeCosts=profitCostRows(c);
+  const lineRows=[
+    `<tr><td>Reported work value</td><td class="num">${fmt(t.provisionalRevenue)}</td><td class="num">${fmt(c.provisionalRevenue)}</td><td>Reported output at dated contract rates</td></tr>`,
+    `<tr><td>Invoiced revenue</td><td class="num">${fmt(t.revenue)}</td><td class="num">${fmt(c.revenue)}</td><td>Invoices dated within the same selected period</td></tr>`,
+    ...profitCostRows(t).filter(r=>r.operating).map(r=>{const cr=cumulativeCosts.find(x=>x.id===r.id);return `<tr><td>${esc(r.label)}</td><td class="num">${fmt(r.included?r.amount:0)}</td><td class="num">${fmt(cr?.included?cr.amount:0)}</td><td>${r.included?'Included':'Excluded from this analysis'}</td></tr>`;}),
+    `<tr ${flagRow}><td>Operations Profit</td><td class="num">${signed(t.opsProfit)}</td><td class="num">${signed(c.opsProfit)}</td><td>Reported work value less included operating costs</td></tr>`,
+  ];
   const contribution = d.profit.contribution;
   const contribRows = contribution.map((r) => {
     const low = r.outputPct !== null && r.breakEvenPct !== null && r.outputPct < r.breakEvenPct;
@@ -425,6 +413,8 @@ export function buildDashboardHtml(d, { expectedHaPer8 = 1.3, idealStart = '7:00
   const profTiles = [
     tile('Revenue, cumulative', money(c.provisionalRevenue), { note: `${money(t.provisionalRevenue)} today` }),
     tile('Total Cost, cumulative', money(c.totalCost), { note: `${money(t.totalCost)} today` }),
+    tile('Verified Profit, cumulative', money(c.verifiedProfit), {note:`${money(t.verifiedProfit)} today`}),
+    tile('Total Profit, cumulative', money(c.totalProfit), {note:`${money(t.totalProfit)} today`}),
     tile('Operations Profit, cumulative', money(c.opsProfit), { cls: c.opsProfit < 0 ? 'crit' : 'good', note: `${money(t.opsProfit)} today` }),
   ].map((y) => `    ${y}`).join('\n');
 
@@ -650,6 +640,7 @@ ${catBars.length ? `      <h4>Paid today, by category (${money(rq.paidToday)})</
   <p class="lead">${esc(siteShort(proj))}, Phase 1 — ₦845,000/ha. Today vs. cumulative since ${onDay(d.since)}.</p>
 
   <div class="tiles">
+<p class="lead">${esc(c.costSelectionLabel || 'All costs included.')}</p><p class="lead">${esc(PROFIT_DEFINITIONS)}</p>
 ${profTiles}
   </div>
 
@@ -667,7 +658,7 @@ ${lineRows.join('\n')}
 ${contribRows.join('\n')}
     </tbody>
   </table></div>
-  <p class="lead" style="margin:6px 0 0;font-size:11.5px">Cost = dozer rate + diesel (recorded litres used × ${money(d.diesel.dieselRate)}/L from dated station collections) + diesel logistics + operator allowance (EMG only). Break-even = output needed to cover cost.</p>
+  <p class="lead" style="margin:6px 0 0;font-size:11.5px">Dozer costs include only the selected rental, diesel, diesel transport and operator allowance categories. Other selected site costs remain in the project total. Break-even uses the included costs.</p>
 
   <h3 class="sub-h">Machine Recovery</h3>
   <div class="table-wrap"><table>
@@ -684,6 +675,7 @@ ${contribRows.join('\n')}
     <thead><tr><th class="nosort">Line</th><th class="nosort" data-type="num">Today (₦)</th><th class="nosort" data-type="num">Cumulative (₦)</th></tr></thead>
     <tbody>
       <tr><td>Operations Profit</td><td class="num">${signed(t.opsProfit)}</td><td class="num">${signed(c.opsProfit)}</td></tr>
+      <tr><td>Verified Profit</td><td class="num">${signed(t.verifiedProfit)}</td><td class="num">${signed(c.verifiedProfit)}</td></tr>
       <tr><td>Net M/c Recovered</td><td class="num">${signed(t.netMcRecovered)}</td><td class="num">${signed(c.netMcRecovered)}</td></tr>
       <tr ${t.totalProfit >= 0 ? goodRow : flagRow}><td>Total Profit</td><td class="num">${signed(t.totalProfit)}</td><td class="num">${signed(c.totalProfit)}</td></tr>
     </tbody>

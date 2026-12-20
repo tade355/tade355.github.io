@@ -1,3 +1,4 @@
+import { createProfitCostPicker } from '../profitCostPicker.js';
 // Extra tools on the Daily Operations Dashboard:
 //  - "Ask the ERP": plain-English questions answered from the data already in
 //    the ERP (see askErp.js — a rule-based assistant, not a generative AI).
@@ -73,7 +74,7 @@ export function reportBuilderCard(getProject) {
   const today = todayISOString();
   const projects = projectNames();
   const site = el('select', {}, projects.map((p) => el('option', { value: p }, p)));
-  site.value = getProject() || projects[0] || '';
+  site.value = projects.includes(getProject()) ? getProject() : projects[0] || '';
   const fromInput = el('input', { type: 'date', value: DASHBOARD_BASIS_FROM });
   const toInput = el('input', { type: 'date', value: today });
   const boxes = REPORT_SECTIONS.map((s) => {
@@ -82,6 +83,7 @@ export function reportBuilderCard(getProject) {
     return { key: s.key, cb, node: el('label', { class: 'dd-check' }, [cb, ` ${s.label}`]) };
   });
   const message = el('p', { class: 'section-subtitle' }, '');
+  const costs=createProfitCostPicker();
 
   function setRange(from, to) { fromInput.value = from; toInput.value = to; }
   const presets = el('div', { class: 'dd-chips' }, [
@@ -102,8 +104,8 @@ export function reportBuilderCard(getProject) {
     if (!from || !to || from > to) { message.textContent = 'Choose a valid date range (From must not be after To).'; return null; }
     const sections = boxes.filter((b) => b.cb.checked).map((b) => b.key);
     if (!sections.length) { message.textContent = 'Tick at least one section to include.'; return null; }
-    const report = buildProfitReport(liveContext(site.value), { project: site.value, from, to, sections });
-    if (!report.workingDays) { message.textContent = `There are no Daily Operations reports for ${site.value} between ${formatDate(from)} and ${formatDate(to)}.`; return null; }
+    const report = buildProfitReport(liveContext(site.value,{costSelection:costs.getSelection()}), { project: site.value, from, to, sections });
+    if (!report.workingDays && !report.totals.totalCost && !report.totals.revenue && !report.totals.maintenanceIncurred) { message.textContent = `There is no reportable activity for ${site.value} between ${formatDate(from)} and ${formatDate(to)}.`; return null; }
     message.textContent = '';
     return { report, html: buildProfitReportHtml(report) };
   }
@@ -132,7 +134,7 @@ export function reportBuilderCard(getProject) {
       el('label', { class: 'filter-field' }, [el('span', {}, 'From'), fromInput]),
       el('label', { class: 'filter-field' }, [el('span', {}, 'To'), toInput]),
     ]),
-    presets,
+    presets, costs.element,
     el('div', { class: 'dd-checks' }, boxes.map((b) => b.node)),
     el('div', { class: 'dd-actions' }, [downloadBtn, previewBtn]),
     message,

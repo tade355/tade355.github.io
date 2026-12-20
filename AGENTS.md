@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-20 (Codex): Accounting print, Daily Dashboard and Operations Profitability Report now share explicit Operations Profit (reported work less included costs), Verified Profit (invoices less the same costs), and Total Profit (operations plus included recovery less included dozer maintenance). A compact 12-category cost selector, synchronized across the report controls during the session, defaults to all costs after reload. Exclusions are printed/exported. Source records never change. Rental recovery is disabled if rental is excluded. Disjoint cost buckets separate diesel transport from other logistics and reconcile project/dozer costs. Mobilisation is included on its recorded day, including single-day reports. Invoice-only/cost-only dates remain reportable.
+  Waiting on owner: nothing. No SQL, financial rows, approvals or payments changed.
+  Next agent: profitCostSelection.test.js checks all 4096 selections; profitStats.test.js compares three report paths with invoices, presets, cost-only days and print labels. tools/profit_cost_selection_smoke.cjs covers phone/desktop themes, synchronized controls, print/downloads, reset to all and unchanged source ledger. Verified invoice profit stays distinct from operating estimates and cash.
+
 - 2026-12-20 (Claude): Daily Dashboard > Staff Performance now ranks on a rolling 30 days with a 40-hour minimum (`STAFF_RANK_WINDOW_DAYS`, `STAFF_RANK_MIN_HOURS` in `rules.js`; computed in `dailyDashboardData.js` as `rolling`, `rankHours`, `staffRank`), on screen and in the downloaded HTML. Before, the sort column was the whole period from the since date with an 8-hour minimum (one day), and only the resumption and productivity trend columns used 3 days; both stay, the trend is labelled a trend, and the whole-period figure is the last column. People under 40 hours show their hours and no rank. Basis: on live data from 10 Oct the 3-day order changed completely week to week (rank agreement 0.26), 14 days gave 0.69, 30 days 0.85.
   Waiting on the owner: nothing to run. Say if 21 days or a 24-hour minimum suits better; it is two numbers in `rules.js`.
   Next agent: `dailyDashboardData.test.js` covers the minimum, the 30-day cut-off and the since-date clip. The rank counts every non-correction hour the operator reported, including time on a machine that was breaking down; a fairer breakdown adjustment is not built. The two staff tables use fixed column widths (`dd-staff-table`, colgroup from `sortableTable`'s `widths`) so headers and figures line up and both tables share the same columns; the rank column header reads "Rank score (30 days)".
@@ -133,11 +137,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-16 (Claude): option lists for choosing a project or person no longer show completed or on-hold projects, or suspended, dismissed or archived staff: Daily Dashboard project picker, fuel credit, fuel workflow, diesel management, imprest import, budgets, dozer issues, machine handover and the allowance reconciliation operator list now use `selectableProjects` / `selectableEmployees` (`selectionOptions.js`). Left alone on purpose, because they read history: Profitability, Income and Expenditure, revenue reconciliation, contract rates, Staff Activity, Person History, allowance statements and report downloads.
   Waiting on the owner: nothing. A record whose project or person is no longer selectable still displays; it just cannot be picked for new entries.
   Next agent: a new select for projects or staff must go through the two helpers. 658 tests pass; 15 routes opened at phone and desktop width.
-
-
-- 2026-12-16 (Codex): Fund Request forms suggest complete previously used beneficiaries from filterFundRequests-permitted history. Explicit selection fills name/number/bank together, retains leading zeros, permits edits and clears stale autofilled values when the selected name changes. No financial records, browser bank-detail storage, extra data loads or SQL changes.
-  Waiting on the owner: nothing; refresh after deployment.
-  Next agent: beneficiaryHistory unit tests and beneficiary_suggestions_smoke cover scoped visibility, ambiguous names, editable details, keyboard use, leading zeros and phone/desktop themes. Never feed unfiltered payroll or request data into suggestions.
 
 ## Migrations
 

@@ -1,3 +1,5 @@
+import { createProfitCostPicker } from '../profitCostPicker.js';
+import { PROFIT_DEFINITIONS, profitCostRows } from '../profitCostSelection.js';
 import { EXPECTED_OUTPUT_NOTE } from '../rules.js';
 import { RENTED_RENTAL_COST_BASIS_TEXT, OWNED_RENTAL_COST_BASIS_TEXT } from '../dashboardBasis.js';
 import { renderOperatorDashboard } from './operatorDashboard.js';
@@ -195,6 +197,8 @@ export function renderDailyDashboard(container) {
     el('label', { class: 'filter-field' }, [el('span', {}, 'Cumulative since'), sinceInput]),
     el('div', { class: 'filter-actions' }, ['Admin','Accounts'].includes(getCurrentTier()) ? [printBtn, downloadBtn] : []),
   ]));
+  const costs = createProfitCostPicker({onChange:()=>refresh()});
+  if (['Admin','Accounts'].includes(getCurrentTier())) container.appendChild(costs.element);
   // Ask the ERP is open to everyone who can see this page; the profitability
   // report builder/download is shown to Olumide only.
   if (['Admin','Accounts'].includes(getCurrentTier())) {
@@ -221,7 +225,7 @@ export function renderDailyDashboard(container) {
     if (!sinceInput.value) sinceInput.value = rexFortnightStart(project, date) || DASHBOARD_BASIS_FROM;
     if (sinceInput.value > date) sinceInput.value = date;
     const since = sinceInput.value;
-    const d = dailyDashboardForCurrentUser(project, date, since);
+    const d = dailyDashboardForCurrentUser(project, date, since, costs.getSelection());
 
     current = d;
     if (!['Admin', 'Accounts'].includes(getCurrentTier())) {
@@ -466,27 +470,16 @@ function profitSection(d) {
   const tiles = el('div', { class: 'stats-grid' }, [
     statCard({ label: 'Revenue, cumulative', value: money(c.provisionalRevenue), hint: `${money(t.provisionalRevenue)} today` }),
     statCard({ label: 'Total Cost, cumulative', value: money(c.totalCost), hint: `${money(t.totalCost)} today` }),
+    statCard({ label: 'Verified Profit, cumulative', value: money(c.verifiedProfit), hint: `${money(t.verifiedProfit)} today` }),
+    statCard({ label: 'Total Profit, cumulative', value: money(c.totalProfit), hint: `${money(t.totalProfit)} today` }),
     statCard({ label: 'Operations Profit, cumulative', value: money(c.opsProfit), tone: c.opsProfit >= 0 ? 'good' : 'critical', hint: `${money(t.opsProfit)} today` }),
   ]);
-  const lines = [
-    ['Revenue', 'provisionalRevenue', 'Ha × contract rate'],
-    ['Diesel Cost', 'dieselCost', 'Litres used × diesel price'],
-    ['Vehicle maintenance', 'vehicleMaintenanceCost', 'Approved repairs assigned to this project; counted once, regardless of payment'],
-    ['Manual Operations', 'manualOperationsCost', 'Root picking, cross cutting and manual fieldwork; dated incurred costs'],
-    ['Logistics', 'logisticsCost', 'Staff/diesel transport, bike fuel and hotel/accommodation and bike/Tacoma repairs and servicing; actual dated costs'],
-    ['Operator Allowance', 'operatorAllowanceCost', 'Owned EMG operators, day rate per 8 hrs'],
-    ['Supervisor Sunday Allowance', 'supervisorSundayAllowance', SUNDAY_BONUS_BASIS_TEXT],
-    ['Dozer Cost — Owned', 'dozerOwned', OWNED_RENTAL_COST_BASIS_TEXT],
-    ['Dozer Cost — Rented', 'dozerRented', RENTED_RENTAL_COST_BASIS_TEXT],
-    ['Dozer Cost — Partnership', 'dozerPartnership', 'Hours × hourly rate'],
-    ['PMS — Tacoma', 'pmsTacoma', 'Station PMS assigned to Tacoma'],
-    ['PMS — Bikes', 'pmsBikes', 'Station PMS assigned to bikes'],
-    ['PMS — Unallocated / other', 'pmsUnexplained', 'Older or other PMS; review collection notes'],
-    ['PMS — Fuel requests', 'pmsWorkflow', 'PMS issued through the fuel workflow'],
+  const cumulativeCosts=profitCostRows(c);
+  const lineRows=[
+    {label:'Reported work value',today:t.provisionalRevenue,cumulative:c.provisionalRevenue,basis:'Reported output at dated contract rates'},
+    {label:'Invoiced revenue',today:t.revenue,cumulative:c.revenue,basis:'Invoices dated within the same selected period'},
+    ...profitCostRows(t).filter(r=>r.operating).map(r=>{const cr=cumulativeCosts.find(x=>x.id===r.id);return {label:r.label,today:r.included?r.amount:0,cumulative:cr?.included?cr.amount:0,basis:r.included?'Included':'Excluded from this analysis'};}),
   ];
-  const otherT = t.otherCost - t.supervisorSundayAllowance - (t.manualOperationsCost || 0); const otherC = c.otherCost - c.supervisorSundayAllowance - (c.manualOperationsCost || 0);
-  const lineRows = lines.map(([label, key, basis]) => ({ label, today: t[key], cumulative: c[key], basis }));
-  if (Math.abs(otherT) > 0.5 || Math.abs(otherC) > 0.5) lineRows.splice(4, 0, { label: 'Other costs (earlier rules)', today: otherT, cumulative: otherC, basis: 'Requests, manager Sunday allowance (before 10 Oct 2026)' });
   const lineTable = sortableTable([
     { label: 'Line', sort: false, render: (r) => r.label },
     { label: 'Today (₦)', sort: false, num: true, render: (r) => num(r.today, 0) },
@@ -535,16 +528,19 @@ function profitSection(d) {
     { label: 'Cumulative (₦)', sort: false, num: true, render: (r) => num(r.cumulative, 0) },
   ], [
     { label: 'Operations Profit', today: t.opsProfit, cumulative: c.opsProfit },
+    { label: 'Verified Profit', today: t.verifiedProfit, cumulative: c.verifiedProfit },
     { label: 'Net M/c Recovered', today: t.netMcRecovered, cumulative: c.netMcRecovered },
     { label: 'Total Profit', today: t.totalProfit, cumulative: c.totalProfit },
   ], { rowClass: (r) => (r.label === 'Total Profit' ? 'row-cumulative' : undefined) });
 
   return section('profit', 5, 'Profitability', [
     el('p', { class: 'section-subtitle' }, `Revenue at the contract rate per Ha. Today vs. cumulative since ${formatDate(d.since)}. Rules apply from ${formatDate(DASHBOARD_BASIS_FROM)}.`),
+    el('p',{class:c.costSelectionLabel.startsWith('Selected-cost')?'backup-warning':'section-subtitle'},c.costSelectionLabel),
+    el('p',{class:'section-subtitle'},PROFIT_DEFINITIONS),
     tiles, lineTable,
     el('h4', { class: 'subsection-title' }, 'Contribution by Dozer — Today'),
     contribution.length ? contribTable : el('p', { class: 'section-subtitle' }, 'No dozer reported today.'),
-    el('p', { class: 'section-subtitle' }, 'Cost = dozer rate + diesel (litres used × dated station collection rate) + diesel logistics + operator allowance. Break-even = output needed to cover cost.'),
+    el('p', { class: 'section-subtitle' }, 'Dozer costs include only the selected rental, diesel, diesel transport and operator allowance categories. Other selected site costs remain in the project total. Break-even uses the included costs.'),
     el('h4', { class: 'subsection-title' }, 'Machine Recovery'), recovery,
     el('h4', { class: 'subsection-title' }, 'Total Profit'), total,
   ]);

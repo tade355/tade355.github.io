@@ -1,3 +1,4 @@
+import { applyProfitCostSelection, selectedDozerCosts, profitCostRows } from './profitCostSelection.js';
 import { creditedOperationQuantity } from './constants.js';
 import { isHaOperationType,isCorrectionOperationType } from './constants.js';
 import { buildFuelingRoster } from './fuelingRoster.js';
@@ -362,11 +363,10 @@ export function buildDailyDashboard(ctx) {
   };
 
   // ------------------------------------------------------------- profitability
-  const todayStats = ctx.statsFor(date, date);
-  const cumStats = ctx.statsFor(since > date ? date : since, date);
+  const todayStats = applyProfitCostSelection(ctx.statsFor(date, date),ctx.costSelection);
+  const cumStats = applyProfitCostSelection(ctx.statsFor(since > date ? date : since, date),ctx.costSelection);
   const ownedNames = (name) => (invByName.get(name)?.ownership || 'Company');
   const logisticsAssigned = new Set();
-  let logisticsAttributed = 0;
   const contribution = dayOps.map((o) => {
     const ownership = ownedNames(o.equipment);
     const revenue = rev(o);
@@ -378,30 +378,25 @@ export function buildDailyDashboard(ctx) {
     if (onDashboardBasis(o.date) && ownership !== 'Partnership' && !todayStats.actualDieselTransportRecorded && !todayStats.actualDieselTransport && !logisticsAssigned.has(o.equipment)) {
       logistics = dieselLogisticsCost(litres, o.siteName, o.date);
       logisticsAssigned.add(o.equipment);
-      logisticsAttributed += logistics;
     }
     const allowance = ctx.operatorAllowanceForRows([o]);
-    const cost = dozer + dsl + logistics + allowance;
+    const selected = selectedDozerCosts({dozer,diesel:dsl,logistics,allowance},ctx.costSelection);
+    const cost = Object.values(selected).reduce((a,b)=>a+b,0);
     const exp = expectedFor(o);
     const rate = ctx.projectRateAsOf(o.siteName, o.operationType, o.date).rate || 0;
     return {
       expected: exp, equipment: o.equipment, operator: empName(o.operatorId), hours: o.hoursWorked || 0, ha: hectaresFor(o),
       outputPct: pct(hectaresFor(o), exp), breakEvenPct: exp * rate > 0 ? (cost / (exp * rate)) * 100 : null,
-      revenue, cost, net: revenue - cost,
+      revenue, ...selected, cost, net: revenue - cost,
     };
   }).sort((a, b) => a.net - b.net);
+  // Project costs not attributed to individual dozers stay explicit and reconcile to the total.
   const extraRows = [];
-  if (todayStats.accommodationCost) extraRows.push({label:'Hotel / accommodation',cost:todayStats.accommodationCost});
-  if (todayStats.manualOperationsCost) extraRows.push({label:'Manual operations',cost:todayStats.manualOperationsCost});
-  if (todayStats.vehicleMaintenanceCost) extraRows.push({label:'Vehicle maintenance',cost:todayStats.vehicleMaintenanceCost});
-  if (todayStats.vehicleLogisticsCost) extraRows.push({label:'Bike / Tacoma repairs and servicing',cost:todayStats.vehicleLogisticsCost});
-  if(todayStats.otherWorkflowCosts)extraRows.push({label:'Other fuel / reported project costs',cost:todayStats.otherWorkflowCosts});
-  if (todayStats.pmsCost) extraRows.push({ label: 'PMS cost', cost: todayStats.pmsCost });
-  if (todayStats.supervisorSundayAllowance) extraRows.push({ label: 'Supervisor Sunday allowance', cost: todayStats.supervisorSundayAllowance });
-  const unattributedLogistics = todayStats.dieselLogistics - logisticsAttributed;
-  if (unattributedLogistics > 0.5) extraRows.push({ label: 'Diesel logistics for non-working dozers', cost: unattributedLogistics });
-  if (todayStats.actualOperatorTransport) extraRows.push({ label: 'Staff transportation / bike fuel', cost: todayStats.actualOperatorTransport });
-  if (todayStats.actualDieselTransport) extraRows.push({ label: 'Diesel transportation', cost: todayStats.actualDieselTransport });
+  const attributed={rental:'dozer',diesel:'diesel',dieselTransport:'logistics',operator:'allowance'};
+  for(const row of profitCostRows(todayStats).filter(r=>r.included&&r.operating)){
+    const residual=row.amount-(attributed[row.id]?sum(contribution,r=>r[attributed[row.id]]):0);
+    if(Math.abs(residual)>0.005)extraRows.push({label:row.label+' (project costs not assigned to dozers)',cost:residual});
+  }
 
   // ----------------------------------------------------------------- staff
   const siteDays = datesBetween(rangeOps);

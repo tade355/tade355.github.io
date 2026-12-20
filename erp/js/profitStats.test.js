@@ -122,3 +122,46 @@ test('Sunday work is a flat 50,000 allowance with overtime still beyond 8 hrs', 
   const s = computeProjectStats(P, '2026-10-11', '2026-10-11');
   assert.equal(s.operatorAllowanceCost, 70000);                  // 50,000 flat + 2 hrs x 10,000
 });
+
+
+test('all three report paths match for the same project, dates and every requested cost preset', async () => {
+  await load({invoices:[{id:'TEST-INVOICE',project:P,date:'2026-10-13',invoice_items:[{id:'TEST-LINE',qty:1,price:500000}]}]});
+  const {buildProfitReport}=await import('./profitReportData.js');
+  const {liveContext}=await import('./reportContext.js');
+  const {buildProfitabilityPrintHtml}=await import('./profitabilityPrintHtml.js');
+  const {buildProfitReportHtml}=await import('./profitReportHtml.js');
+  const {buildDashboardHtml}=await import('./dashboardHtml.js');
+  for(const costs of [undefined,['rental','diesel'],['rental','dieselTransport','operator'],['diesel','dieselTransport','otherLogistics'],[]]){
+    const accounting=computeProjectStats(P,'2026-10-10','2026-10-13',costs);
+    assert.equal(accounting.revenue,500000,'verified revenue remains invoice-based');
+    const dashboard=dailyDashboardFor(P,'2026-10-13','2026-10-10',costs);
+    const report=buildProfitReport(liveContext(P,{costSelection:costs}),{project:P,from:'2026-10-10',to:'2026-10-13',sections:['summary','daily']});
+    for(const field of ['provisionalRevenue','revenue','totalCost','opsProfit','verifiedProfit','totalProfit']){
+      assert.equal(accounting[field],dashboard.profit.cumulative[field],field+' dashboard');
+      assert.equal(accounting[field],report.totals[field],field+' report');
+    }
+    for(const html of [buildProfitabilityPrintHtml([accounting]),buildDashboardHtml(dashboard),buildProfitReportHtml(report)]){
+      for(const label of ['Operations Profit','Verified Profit','Total Profit'])assert.ok(html.includes(label),label);
+      assert.ok(html.includes(costs?'Selected-cost analysis':'All costs included.'));
+    }
+    const attributed=dashboard.profit.contribution.reduce((a,r)=>a+r.cost,0)+dashboard.profit.extraRows.reduce((a,r)=>a+r.cost,0);
+    assert.equal(attributed,dashboard.profit.today.totalCost,'dozer and site costs reconcile');
+  }
+});
+
+
+test('invoice-only and mobilisation-only dates remain reportable and match single-day and range totals',async()=>{
+  await load({operations:[],diesel_site_distributions:[],
+    invoices:[{id:'TEST-I',project:P,date:'2026-10-12',invoice_items:[{id:'TEST-L',qty:1,price:500000}]}],
+    expenses:[{id:'TEST-E',project:P,date:'2026-10-13',category:'Logistics',description:'Lowbed mobilisation of a dozer',amount:100000}]});
+  const {buildProfitReport}=await import('./profitReportData.js');
+  const {liveContext}=await import('./reportContext.js');
+  const s=computeProjectStats(P,'2026-10-10','2026-10-13',['lowbed']);
+  const day=computeProjectStats(P,'2026-10-13','2026-10-13',['lowbed']);
+  assert.equal(day.totalCost,100000);assert.equal(s.totalCost,100000);
+  const r=buildProfitReport(liveContext(P,{costSelection:['lowbed']}),{project:P,from:'2026-10-10',to:'2026-10-13'});
+  assert.equal(r.workingDays,0);assert.equal(r.daily.length,2);
+  assert.equal(r.daily.reduce((a,d)=>a+d.cost,0),s.totalCost);
+  assert.equal(r.daily.reduce((a,d)=>a+d.verifiedProfit,0),s.verifiedProfit);
+  assert.equal(r.totals.opsProfit,-100000);assert.equal(r.totals.verifiedProfit,400000);
+});
