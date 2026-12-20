@@ -429,3 +429,43 @@ test('one supply box groups AGO/PMS by station without changing collection scope
  const {buildDashboardHtml}=await import('./dashboardHtml.js');const html=buildDashboardHtml(d);
  assert.equal((html.match(/class="label">Supplied today<\/div>/g)||[]).length,1);assert.ok(html.includes('Other &lt;station&gt;'));assert.ok(!html.includes('Supplied today (PMS)'));
 });
+
+// ---- staff ranking: rolling window with a minimum number of hours (rules.js)
+const workDays = (id, equipment, days, hours, quantity) => days.map((date) => op({ date, equipment, operatorId: id, supervisorId: 'S1', hoursWorked: hours, quantity, fuelUsed: 100, timeResumed: '08:00', timeClosed: '17:00' }));
+
+test('only people with 40 recorded hours in the window are ranked, and the rank follows the window productivity', () => {
+  // 1 Nov to 5 Nov: E1 works 5 days of 8 hrs (40 hrs) at full output; E2 works 5 days at half output; E3 works one day only.
+  const days = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'];
+  const d = buildDailyDashboard(ctx({
+    date: '2026-11-05', since: '2026-10-10',
+    operations: [...workDays('E1', 'EMG-1', days, 8, 1.3), ...workDays('E2', 'EMG-2', days, 8, 0.65), ...workDays('E3', 'EMG-3', ['2026-11-05'], 8, 2)],
+  }));
+  const byId = Object.fromEntries(d.staff.map((s) => [s.id, s]));
+  assert.equal(Math.round(byId.E1.rolling), 100);
+  assert.equal(Math.round(byId.E2.rolling), 50);
+  assert.equal(byId.E3.rolling, null, 'one day (8 hrs) is below the 40-hour minimum');
+  assert.equal(byId.E3.rankHours, 8);
+  const operators = d.staff.filter((s) => s.role !== 'Supervisor').map((s) => s.id);
+  assert.deepEqual(operators, ['E1', 'E2', 'E3'], 'ranked first by score, the unranked person last');
+  assert.deepEqual(d.staffRank, { from: '2026-10-10', to: '2026-11-05', windowDays: 30, minHours: 40 });
+});
+
+test('work older than 30 days does not count towards the rank, but still counts in the whole-period column', () => {
+  const old = ['2026-10-10', '2026-10-11', '2026-10-12', '2026-10-13', '2026-10-14'];
+  const recent = ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14'];
+  const d = buildDailyDashboard(ctx({
+    date: '2026-12-14', since: '2026-10-10',
+    operations: [...workDays('E1', 'EMG-1', old, 8, 1.3), ...workDays('E1', 'EMG-1', recent, 8, 0.65)],
+  }));
+  const p = d.staff.find((s) => s.id === 'E1');
+  assert.equal(d.staffRank.from, '2026-11-15'); // 30 days ending 14 Dec
+  assert.equal(Math.round(p.rolling), 50, 'only the recent half-output days are in the window');
+  assert.equal(p.rankHours, 40);
+  assert.equal(Math.round(p.cumulative), 75, 'the whole period still averages both blocks');
+});
+
+test('a since date inside the window shortens the window; nothing before it is counted', () => {
+  const d = buildDailyDashboard(ctx({ date: '2026-10-20', since: '2026-10-15', operations: [...workDays('E1', 'EMG-1', ['2026-10-12', '2026-10-16'], 8, 1.3)] }));
+  assert.equal(d.staffRank.from, '2026-10-15');
+  assert.equal(d.staff.find((s) => s.id === 'E1').rankHours, 8);
+});

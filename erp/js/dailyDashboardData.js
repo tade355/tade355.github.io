@@ -18,7 +18,7 @@ import { mergeDieselReceipts } from './dieselSupply.js';
 import { siteFuelIssues, siteFuelRecoveries, tankTransferDelta, isTankLoss, maintenanceFuelDetails } from './fuelLedger.js';
 import { siteOnGroundAsOf } from './dieselReconciliation.js';
 
-import { EXPECTED_HA_PER_8HRS, IDEAL_START, DIESEL_FILL_LITRES, LATE_FLAG_MINUTES } from './rules.js';
+import { EXPECTED_HA_PER_8HRS, IDEAL_START, DIESEL_FILL_LITRES, LATE_FLAG_MINUTES, STAFF_RANK_WINDOW_DAYS, STAFF_RANK_MIN_HOURS } from './rules.js';
 
 export { EXPECTED_HA_PER_8HRS, IDEAL_START, DIESEL_FILL_LITRES, LATE_FLAG_MINUTES };
 
@@ -425,14 +425,19 @@ export function buildDailyDashboard(ctx) {
     Object.entries(bySup).forEach(([id, r]) => addPerson(id, 'Supervisor', r, day));
   });
   // Resumption and productivity trends cover a rolling window: the viewed day
-  // and the two days before it (never earlier than the "since" date). The
-  // ranking figure (Cumulative) still runs over the whole period.
+  // and the two days before it (never earlier than the "since" date). They are
+  // a trend only. The rank uses the rolling STAFF_RANK_WINDOW_DAYS window below;
+  // Cumulative (whole period since the "since" date) is shown for context.
+  const windowStart = addDays(date, -(STAFF_RANK_WINDOW_DAYS - 1));
+  const rankFrom = windowStart > since ? windowStart : since;
   const trendDays = [addDays(date, -2), addDays(date, -1), date].filter((day) => day >= since);
   const staff = Object.values(peopleRows).map((p) => {
     const ds = trendDays.map((day) => p.days[day] || null);
     const all = siteDays.map((day) => p.days[day]).filter(Boolean);
     const totalHa = sum(all, (d) => d.ha);
     const totalExp = sum(all, (d) => d.expected);
+    const inWindow = siteDays.filter((day) => day >= rankFrom && day <= date).map((day) => p.days[day]).filter(Boolean);
+    const rankHours = sum(inWindow, (d) => d.hours);
     const today = p.days[date] || null;
     const stopT = today && today.stop >= 0 ? today.stop : null;
     return {
@@ -444,9 +449,11 @@ export function buildDailyDashboard(ctx) {
       lateMinutesToday: today && today.start !== null ? today.start - toMinutes(IDEAL_START) : null,
       hoursToday: today ? (p.role === 'Supervisor' && today.start !== null && stopT !== null ? (stopT - today.start) / 60 : today.hours) : 0,
       totalHours: sum(all, (d) => d.hours),
+      rankHours,
+      rolling: rankHours >= STAFF_RANK_MIN_HOURS ? pct(sum(inWindow, (d) => d.ha), sum(inWindow, (d) => d.expected)) : null,
       cumulative: sum(all, (d) => d.hours) >= 8 ? pct(totalHa, totalExp) : null,
     };
-  }).sort((a, b) => (a.role === 'Supervisor' ? 1 : 0) - (b.role === 'Supervisor' ? 1 : 0) || (b.cumulative ?? -1) - (a.cumulative ?? -1));
+  }).sort((a, b) => (a.role === 'Supervisor' ? 1 : 0) - (b.role === 'Supervisor' ? 1 : 0) || (b.rolling ?? -1) - (a.rolling ?? -1) || (b.cumulative ?? -1) - (a.cumulative ?? -1));
 
   // ------------------------------------------------------------------- flags
   const flags = [];
@@ -483,7 +490,7 @@ export function buildDailyDashboard(ctx) {
     diesel: { fuelingPlanDate, fuelingRoster: fuelingRoster.rows, fuelingWarnings:fuelingRoster.warnings, chainSince: dieselSince, efficiency, normLitresPerHa: NORM_LITRES_PER_HA, collectedAgo, soldAgo, collectedPms, stationSupplies, distributedToday, otherUseToday, usedToday, usedCost, dieselRate, onGround, onGroundDate: latestCount?.date || null, onGroundBase: latestCount ? latestCount.countedLitres : null, onGroundIn: rolledIn, onGroundOut: rolledOut, rows: diesel, fuelingChoices, fuelingRequest, stationBalance, distributionChart: [...distributionByDozer].map(([label, value]) => ({ label, value })) },
     fleet, vendorAccrual, requests,
     profit: { today: todayStats, cumulative: cumStats, contribution, extraRows },
-    staff, flags,
+    staff, staffRank: { from: rankFrom, to: date, windowDays: STAFF_RANK_WINDOW_DAYS, minHours: STAFF_RANK_MIN_HOURS }, flags,
   };
 }
 

@@ -21,6 +21,11 @@ export const EXPECTED_HA_PER_8HRS = 1.3;
 export const IDEAL_START = '07:00';
 export const LATE_FLAG_MINUTES = 60; // a start this much past IDEAL_START is flagged
 
+// Staff ranking (Daily Dashboard > Staff Performance): pooled hectares over expected hectares across the rolling window,
+// ranked only with enough recorded hours. The 3-day columns are a trend, never the rank.
+export const STAFF_RANK_WINDOW_DAYS = 30; // days ending on the viewed date (never earlier than the since date)
+export const STAFF_RANK_MIN_HOURS = 40; // about five full days; below this the percentage is shown but the person is not ranked
+
 // Operator pay
 export const DOZER_OVERTIME_RATE_DEFAULT = 10000; // naira per hour beyond TARGET_HOURS
 export const SUNDAY_FLAT_DAY_RATE = 50000;

@@ -548,19 +548,21 @@ function profitSection(d) {
 
 // ------------------------------------------------------- 6 Staff Performance
 function staffSection(d) {
+  const rk = d.staffRank;
   const makeTable = (rows) => sortableTable([
-    { label: 'Rank', num: true, render: (r) => String(rows.indexOf(r) + 1), sortValue: (r) => rows.indexOf(r) },
+    { label: 'Rank', num: true, render: (r) => (r.rolling === null ? '—' : String(rows.filter((x) => x.rolling !== null).indexOf(r) + 1)), sortValue: (r) => (r.rolling === null ? 9999 : rows.filter((x) => x.rolling !== null).indexOf(r)) },
     { label: 'Name', render: (r) => el('span', {}, [el('strong', {}, r.name), el('br'), el('span', { class: 'dd-muted' }, r.role)]), text: (r) => r.name },
     { label: `Resumption (last 3 days${rows[0] ? `, ${formatDate(rows[0].days[0])} →` : ''})`, sort: false, render: (r) => r.resumption.join(' → ') },
     { label: 'Late vs 7:00 AM', render: (r) => r.lateToday, text: (r) => r.lateToday },
     { label: 'Hrs Today', num: true, render: (r) => num(r.hoursToday), sortValue: (r) => r.hoursToday },
     { label: 'Productivity trend (last 3 days)', sort: false, render: (r) => r.productivity.map((p) => (p === null ? '—' : `${p.toFixed(1)}%`)).join(' → ') },
-    { label: 'Cumulative', num: true, render: (r) => pctText(r.cumulative), sortValue: (r) => r.cumulative ?? -1 },
+    { label: `Rank score (from ${formatDate(rk.from)})`, num: true, render: (r) => (r.rolling === null ? el('span', { class: 'dd-muted', title: `Under ${rk.minHours} recorded hours: not ranked` }, `— (${num(r.rankHours)} hrs)`) : pctText(r.rolling)), sortValue: (r) => r.rolling ?? -1 },
+    { label: `Since ${formatDate(d.since)}`, num: true, render: (r) => pctText(r.cumulative), sortValue: (r) => r.cumulative ?? -1 },
   ], rows, { rowClass: (r) => (r.lateMinutesToday !== null && r.lateMinutesToday >= 60 ? 'row-warning' : undefined) });
   const operators = d.staff.filter((r) => r.role !== 'Supervisor');
   const supervisors = d.staff.filter((r) => r.role === 'Supervisor');
   return section('staff', 6, 'Staff Performance', [
-    el('p', { class: 'section-subtitle' }, `Operators and supervisors are shown separately. Productivity is ranked only after 8 recorded hours since ${formatDate(d.since)}; shorter samples are shown without a percentage.`),
+    el('p', { class: 'section-subtitle' }, `Operators and supervisors are shown separately. Ranked on productivity over the last ${rk.windowDays} days (from ${formatDate(rk.from)}) and only with at least ${rk.minHours} recorded hours; anyone with fewer hours is shown without a rank. The 3-day columns are a trend, not the rank. The last column is the whole period since ${formatDate(d.since)}, for context.`),
     el('h3', {}, 'Operators'), operators.length ? makeTable(operators) : el('p', { class: 'section-subtitle' }, 'No operator reports in this period.'),
     el('h3', {}, 'Supervisors'), supervisors.length ? makeTable(supervisors) : el('p', { class: 'section-subtitle' }, 'No supervisor reports in this period.'),
   ]);
