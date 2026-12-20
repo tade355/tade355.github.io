@@ -112,9 +112,7 @@ function flagsBanner(flags) {
     summary,
     items.length ? el('ul', {}, items) : el('p', { class: 'section-subtitle' }, 'Nothing to flag for this day.'),
   ]);
-  // Folded by default; the choice is remembered on this device.
-  try { banner.open = localStorage.getItem('ddFlagsOpen') === '1'; } catch (_) { /* private window: stay folded */ }
-  banner.addEventListener('toggle', () => { try { localStorage.setItem('ddFlagsOpen', banner.open ? '1' : '0'); } catch (_) { /* ignore */ } });
+  // Always start folded, including after a date or project refresh.
   return banner;
 }
 
@@ -137,10 +135,8 @@ function downloadHtml(d, link, event) {
 
 function printPage() {
   document.body.classList.add('print-page');
-  // A folded Actions/Flags list would print as a single line: open it for the print.
-  const folded = [...document.querySelectorAll('details.dd-banner:not([open])')];
-  folded.forEach((node) => { node.open = true; });
-  const done = () => { document.body.classList.remove('print-page'); folded.forEach((node) => { node.open = false; }); window.removeEventListener('afterprint', done); };
+  // Preserve the user's folded/expanded sections when printing.
+  const done = () => { document.body.classList.remove('print-page'); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
   window.print();
 }
@@ -242,8 +238,8 @@ export function renderDailyDashboard(container) {
     const reportRemarks = filterByProject(store.get('operations'), 'siteName')
       .filter(row => row.date === date && (project === 'all' || row.siteName === project) && String(row.notes || '').trim());
     if (reportRemarks.length) {
-      const remarks = el('section', { class: 'manager-report-remarks', 'aria-label': 'Manager report remarks' }, [
-        el('h3', {}, `Manager report remarks (${reportRemarks.length})`),
+      const remarks = el('details', { class: 'manager-report-remarks', 'aria-label': 'Manager report remarks' }, [
+        el('summary', {}, `Manager report remarks (${reportRemarks.length})`),
       ]);
       reportRemarks.forEach(row => {
         const text = el('p', {}, row.notes);

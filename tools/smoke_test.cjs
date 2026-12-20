@@ -69,7 +69,7 @@ function startServer() {
   const routes = process.env.ROUTES ? process.env.ROUTES.split(',') : [...fs.readFileSync(path.join(ROOT, 'erp/js/router.js'), 'utf8').matchAll(/path:\s*'([A-Za-z]+)'/g)].map((m) => m[1]);
 
   for (const width of (process.env.WIDTHS||'1400,400').split(',').map(Number)) {
-    const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+    const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: process.env.THEME === 'dark' ? 'dark' : 'light' });
     await ctx.route('**/*.supabase.co/**', async (route) => {
       const req = route.request();
       const url = new URL(req.url());
@@ -146,7 +146,7 @@ function startServer() {
   }
   await browser.close();
   server.close();
-  console.log(`${routes.length} pages opened at 2 widths.`);
+  console.log(`${routes.length} pages opened at ${process.env.WIDTHS||'1400,400'}px (${process.env.THEME||'light'} theme).`);
   if (problems.length) { console.log('PROBLEMS:\n' + [...new Set(problems)].join('\n')); process.exit(1); }
   console.log('No script errors, no empty pages, no sideways scroll on a phone.');
 })().catch((e) => { console.error(e); process.exit(1); });

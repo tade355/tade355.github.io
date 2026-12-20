@@ -91,10 +91,10 @@
 
 /* Page large registers without changing their totals or complete CSV exports. */
 .table-pagination{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;min-width:0}
-.table-pagination .table-page-range{font-size:12px;color:var(--muted);margin-right:auto;white-space:nowrap}
+.table-pagination .table-page-range{font-size:12px;color:var(--text-secondary);margin-right:auto;white-space:nowrap}
 .table-pagination select{width:auto;min-width:96px;min-height:34px;padding:5px 8px;font-size:12px}
 .table-pagination .btn{min-height:34px}
-.table-pagination-note{font-size:12px;color:var(--muted);margin:4px 0 12px}
+.table-pagination-note{font-size:12px;color:var(--text-secondary);margin:4px 0 12px}
 .table-toolbar>.table-pagination{flex:1 1 100%;margin:0}
 @media(max-width:600px){.table-pagination{gap:6px}.table-pagination .table-page-range{flex:1 1 100%}.table-pagination select{flex:1}.table-pagination .btn{flex:1}}
 

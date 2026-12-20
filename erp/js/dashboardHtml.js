@@ -497,14 +497,7 @@ ${DASHBOARD_CSS}
 ${flagItems}
   </ul>
 </details>
-<script>
-// Folded on screen; opened while printing so the list is not lost on paper.
-(function () {
-  var box = document.getElementById('flags'), was = false;
-  window.addEventListener('beforeprint', function () { was = box.open; box.open = true; });
-  window.addEventListener('afterprint', function () { box.open = was; });
-})();
-</script>
+
 
 <!-- ============ SECTION 1 — OPERATIONS ============ -->
 <section id="operations">

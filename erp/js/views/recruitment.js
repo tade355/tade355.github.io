@@ -130,7 +130,7 @@ function printCandidate(a, fields, history) {
   const popup = window.open('', '_blank');if (!popup) { window.alert('Allow pop-ups to print the candidate report.');return; }
   popup.opener = null;
   const doc = popup.document;doc.title = `${a.reference} — Recruitment`;
-  const style = doc.createElement('style');style.textContent = 'body{font:14px/1.5 Arial,sans-serif;color:#172c21;max-width:850px;margin:32px auto;padding:0 20px}h1{font-size:24px}h2{border-bottom:2px solid #19613e;font-size:18px}dt{font-weight:bold}dd{margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}p{white-space:pre-wrap;overflow-wrap:anywhere}@media print{@page{margin:16mm}button{display:none}body{margin:0}}';doc.head.appendChild(style);
+  const style = doc.createElement('style');style.textContent = ':root{color-scheme:light}html,body{background:#fff}body{font:14px/1.5 Arial,sans-serif;color:#172c21;max-width:850px;margin:32px auto;padding:0 20px}h1{font-size:24px}h2{border-bottom:2px solid #19613e;font-size:18px}dt{font-weight:bold}dd{margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}p{white-space:pre-wrap;overflow-wrap:anywhere}@media print{@page{margin:16mm}button{display:none}body{margin:0}}';doc.head.appendChild(style);
   const add = (tag, text) => { const node = doc.createElement(tag);node.textContent = text;doc.body.appendChild(node);return node; };
   add('p', 'EMAGRIMS COMPANY LIMITED');add('h1', 'Candidate application and review');add('h2', a.full_name);add('p', `${a.reference} | ${a.status} | Submitted ${dateTime(a.submitted_at)}`);
   for (const [k, v] of fields) { add('h3', k);add('p', String(v ?? '—')); }

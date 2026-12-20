@@ -25,6 +25,7 @@
 
   --good: #0ca30c;
   --warning: #fab219;
+  --warning-text: #805600;
   --serious: #ec835a;
   --critical: #d03b3b;
   --shadow-color: rgba(11, 11, 11, 0.10);
@@ -63,6 +64,7 @@
 
     --good: #0ca30c;
     --warning: #fab219;
+    --warning-text: #ffd36d;
     --serious: #ec835a;
     --critical: #e66767;
     --shadow-color: rgba(0, 0, 0, 0.45);
@@ -92,6 +94,7 @@
 
   --good: #0ca30c;
   --warning: #fab219;
+  --warning-text: #ffd36d;
   --serious: #ec835a;
   --critical: #e66767;
   --shadow-color: rgba(0, 0, 0, 0.45);
@@ -895,7 +898,7 @@ th[aria-sort=descending] .table-sort::after { content: '↓'; opacity: 1; }
   font-weight: 600;
 }
 .pill-good { background: rgba(12, 163, 12, 0.14); color: var(--good); }
-.pill-warning { background: rgba(250, 178, 25, 0.18); color: #9a6b00; }
+.pill-warning { background: rgba(250, 178, 25, 0.18); color: var(--warning-text); }
 .pill-critical { background: rgba(208, 59, 59, 0.14); color: var(--critical); }
 .pill-neutral { background: var(--page-plane); color: var(--text-secondary); }
 
@@ -1039,6 +1042,17 @@ th[aria-sort=descending] .table-sort::after { content: '↓'; opacity: 1; }
 #printArea { display: none; }
 
 @media print {
+  /* Dashboard/page printing must use a complete light palette, not only a
+     white canvas with dark-mode table fills and white labels. */
+  :root {
+    --surface-1: #fff !important; --page-plane: #fff !important;
+    --sidebar-bg: #14261c !important; --sidebar-bg-hover: #1d3527 !important;
+    --text-primary: #0b0b0b !important; --text-secondary: #52514e !important;
+    --text-muted: #62625d !important; --border: #c3c2b7 !important;
+    --gridline: #e1e0d9 !important; --baseline: #c3c2b7 !important;
+    --brand: #166534 !important; --good: #176b29 !important;
+    --critical: #a52929 !important; --warning: #805600 !important; --warning-text: #805600 !important;
+  }
   /* The page canvas extends beyond #printArea for short documents. Reset
      both root backgrounds so dark mode cannot leave a black tail in PDFs. */
   html, body {
@@ -1825,7 +1839,7 @@ a.btn { text-decoration: none; }
 .action-card-buttons { margin-top: 14px; }
 .action-extract-help, .action-extract-status { color: var(--text-secondary); line-height: 1.5; }
 .action-extract-list { display: grid; gap: 10px; margin: 14px 0; }
-.action-extract-row { display: grid; grid-template-columns: auto minmax(180px, 1fr) minmax(170px, 220px) minmax(150px, 190px); align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface); }
+.action-extract-row { display: grid; grid-template-columns: auto minmax(180px, 1fr) minmax(170px, 220px) minmax(150px, 190px); align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface-1); }
 .action-extract-candidate { display: grid; gap: 5px; }
 .action-extract-candidate span { color: var(--text-muted); font-size: .86rem; }
 .action-extract-assignee { display: grid; gap: 5px; font-size: .84rem; color: var(--text-muted); }
@@ -1891,7 +1905,7 @@ a.btn { text-decoration: none; }
 @media(max-width:700px){.finance-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-expense-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-expense-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-expense-filters .finance-filter-field:first-child{grid-column:span 2}.finance-section-head{align-items:start;flex-direction:column}.finance-check-row{grid-template-columns:minmax(0,1fr) 2rem}.finance-check-row .btn{grid-column:1/-1;justify-self:start}}
 @media(max-width:460px){.finance-metric-grid{grid-template-columns:1fr}.finance-expense-summary{grid-template-columns:1fr 1fr}.finance-expense-filters{grid-template-columns:1fr}.finance-expense-filters .finance-filter-field:first-child{grid-column:auto}}
 
-.chart-value-label{font-size:11px;font-weight:700;fill:var(--text);pointer-events:none}.finance-chart-legend{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 16px;color:var(--muted);font-size:13px}.finance-chart-legend strong{color:var(--text)}
+.chart-value-label{font-size:11px;font-weight:700;fill:var(--text-primary);pointer-events:none}.finance-chart-legend{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 16px;color:var(--text-secondary);font-size:13px}.finance-chart-legend strong{color:var(--text-primary)}
 
 /* AGO planner: keep an editable per-dozer balance and its reset together. */
 .ago-need-edit { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
@@ -1932,7 +1946,7 @@ a.btn { text-decoration: none; }
 @media (max-width: 560px) { .dashboard-chart-host .chart-title, .dashboard-chart-host .chart-subtitle { padding-right: 0; } .dashboard-chart-expand { position: static; margin: 0.5rem 0; } .dashboard-chart-dialog { padding: 0.7rem; } }
 
 .report-diesel-preview { display:flex; flex-direction:column; gap:4px; padding:12px 14px; margin:10px 0; border:1px solid var(--border,#d5e4da); border-radius:8px; overflow-wrap:anywhere; }
-.report-diesel-preview > span { font-size:.875rem; color:var(--muted,#526458); }
+.report-diesel-preview > span { font-size:.875rem; color:var(--text-secondary,#526458); }
 .report-diesel-details { margin:10px 0 16px; }
 .report-diesel-details > summary { cursor:pointer; margin-bottom:8px; }
 
@@ -2422,3 +2436,11 @@ a.btn { text-decoration: none; }
  .dd-staff-table td.dd-num,.dd-staff-table th.dd-num{text-align:right}
  .dd-staff-table td.dd-num{padding-right:22px}
 }
+
+/* Compact disclosure headings remain keyboard and phone accessible. */
+.manager-report-remarks > summary, .report-remarks-panel > summary {
+  cursor: pointer; min-height: 44px; display: list-item;
+  align-content: center; font-weight: 700; line-height: 1.5;
+}
+.manager-report-remarks[open] > summary, .report-remarks-panel[open] > summary { margin-bottom: 10px; }
+.report-remarks-panel { margin: 12px 0; }

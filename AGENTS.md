@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-20 (Codex): Dark-mode audit: diesel editing controls and recruitment review dialog use theme surfaces, older chart/action/pagination styles use defined theme tokens, warning badges have readable dark ink. Page printing resets the complete light palette, not just the canvas. Rental/diesel/maintenance/handover exports and allowance/recruitment popup prints explicitly use a light canvas. Actions/Flags ignores old saved-open preferences and both dashboard/operations Remarks are native disclosures, folded on every refresh. Printing preserves their current disclosure state, including in downloaded dashboards.
+  Waiting on owner: nothing. No migrations, financial data or calculation changes.
+  Next agent: tools/remarks_print_smoke.cjs checks folds, phone/desktop themes, standalone reports and common document/page print paths. tools/smoke_test.cjs now accepts THEME=dark for route checks.
+
 - 2026-12-20 (Codex): Manager remarks on Daily Dashboard and Daily Operations now share theme-aware surface/text colours, retaining the amber accent and line breaks. Print CSS resets the root/body canvas to white and automatic height, removing the dark tail below short fund requests while preserving signatures and other document content.
   Waiting on owner: nothing; no database or calculation changes.
   Next agent: tools/remarks_print_smoke.cjs checks real dashboard and request printing across phone/desktop and light/dark/system themes, text contrast, white root/body/print backgrounds and unchanged source data.
@@ -134,10 +138,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 - 2026-12-19 (Claude): Machine Status & Maintenance has a Suggested problems tab (`views/dozerProblemSuggestions.js`, rules in `dozerProblemSuggest.js`, numbers in `rules.js`). It reads Pending/Approved/Paid requests (and Breakdown/Repair maintenance logs as extra evidence) that name a dozer, classifies the wording by a keyword table, and lists a suggestion when the same problem type is requested again within 30 days (5 for routine oil and top-ups, `DOZER_PROBLEM_ROUTINE_COUNT`), the wording says a part has failed, or one dozer has 500,000 or more requested in 14 days. Resends are merged by `uniqueFinancialRecords`; only names in the fleet register count as a dozer (a request naming two dozers shares its amount); "hydraulic oil", "transmission and hydraulic" and "topping" are servicing, not faults. Nothing is written until a person clicks Confirm (raises a normal `dozer_issues` case, text starts `[Suggested: Type]`) or Dismiss (remembered in `dozer_problem_decisions`; a newer request brings it back).
   Waiting on the owner: nothing to run (20261218_dozer_movements.sql and 20261219_dozer_problem_decisions.sql were run on 19 Dec; checked read-only). The 500,000 spend limit, the 5-request oil threshold and the keyword table are my assumptions: tell me the right figures and any wording that is missed or wrongly caught. On live data from 15 Oct the rules gave 8 suggestions.
   Next agent: `tools/dozer_problem_smoke.cjs` covers Confirm, Dismiss and the missing-table notice; `el()` writes `disabled: false` as the attribute `disabled="false"`, so set `.disabled` after creating a button. Suggestions only use requests the viewer may read, so a supervisor sees fewer than Admin. 694 tests pass.
-
-- 2026-12-18 (Codex): compact dismissible daily encouragement after login; no religious content or blocking popup. Per-user browser storage uses Africa/Lagos day. No SQL or added database calls.
-  Waiting on owner: nothing.
-  Next agent: dailyWelcome.test.js and daily_welcome_smoke.cjs cover rollover, user isolation, dismissal, mobile themes, blocked storage and preservation of drafts.
 
 
 ## Migrations

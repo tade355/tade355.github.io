@@ -102,7 +102,7 @@ function printAllowance(name,rows,state){
   const win=window.open('','_blank');if(!win){window.alert('Allow pop-ups to print your statement.');return;}
   win.opener=null;
   const doc=win.document;doc.title='Operator allowance statement';
-  const style=doc.createElement('style');style.textContent='body{font:14px Arial;margin:28px;color:#17251c}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:8px;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#176137;color:white}@page{size:A4;margin:14mm}';doc.head.appendChild(style);
+  const style=doc.createElement('style');style.textContent=':root{color-scheme:light}html,body{background:#fff}body{font:14px Arial;margin:28px;color:#17251c}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:8px;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#176137;color:white}@page{size:A4;margin:14mm}';doc.head.appendChild(style);
   const heading=doc.createElement('h2');heading.textContent=name+' — Operator allowance statement';doc.body.appendChild(heading);
   const subtitle=doc.createElement('p');subtitle.textContent='Earnings through '+formatDate(state.through)+' · payments through today · outstanding '+formatCurrency(state.outstanding);doc.body.appendChild(subtitle);
   const table=doc.createElement('table');

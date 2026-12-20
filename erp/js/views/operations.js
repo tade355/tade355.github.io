@@ -242,8 +242,8 @@ async function openForm(record, refresh, defaults={}) {
         switchLabel.style.cssText = 'display:flex;align-items:center;gap:10px;margin:0;cursor:pointer;';
         dieselEditSwitch.style.cssText = 'width:18px;height:18px;min-width:18px;margin:0;flex:0 0 18px;accent-color:#166534;';
         const help = el('small', {}, 'Olumide only. Turn off to restore automatic calculations. Each form opens locked.');
-        help.style.cssText = 'display:block;margin:6px 0 0 28px;line-height:1.5;color:#526458;';
-        dieselEditControl.style.cssText = 'padding:12px 14px;margin:12px 0 16px;border:1px solid #c9dfd0;border-radius:10px;background:#f2f8f4;';
+        help.style.cssText = 'display:block;margin:6px 0 0 28px;line-height:1.5;color:var(--text-secondary);';
+        dieselEditControl.style.cssText = 'padding:12px 14px;margin:12px 0 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1);color:var(--text-primary);';
         dieselEditControl.append(switchLabel, help);
       }
       dieselEditSwitch?.addEventListener('change', () => {
@@ -676,7 +676,7 @@ export function renderOperations(container) {
     refresh();
   });
 
-  const remarksPanel = el('div', { 'aria-label': 'Daily report remarks' });
+  const remarksPanel = el('details', { class: 'report-remarks-panel', 'aria-label': 'Daily report remarks' });
   container.appendChild(remarksPanel);
   container.appendChild(searchBar); // directly above the report table it filters
   const tableContainer = el('div');
@@ -701,8 +701,9 @@ export function renderOperations(container) {
     }
 
     const withRemarks = recentReportRemarks(rows);
+    remarksPanel.open = false;
     remarksPanel.replaceChildren();
-    remarksPanel.append(el('h3', {}, `Reports with remarks — today and yesterday (${withRemarks.length})`));
+    remarksPanel.append(el('summary', {}, `Reports with remarks — today and yesterday (${withRemarks.length})`));
     if (withRemarks.length) {
       const list = el('div');
       withRemarks.forEach(row => {
