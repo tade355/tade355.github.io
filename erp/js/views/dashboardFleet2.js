@@ -308,37 +308,53 @@ export function renderDashboard(container) {
     // submitted" info item below is scoped to the viewed day.
     const actionItems = [];
     if (overdueServiceCount) actionItems.push({ tone: 'critical', icon: 'wrench', text: `${overdueServiceCount} dozer${overdueServiceCount > 1 ? 's' : ''} overdue for service`, href: '#/fleet' });
-    if (unpaid.length) actionItems.push({ tone: 'critical', icon: 'receipt', text: `${unpaid.length} unpaid invoice${unpaid.length > 1 ? 's' : ''} — ${formatCurrency(unpaidTotal)} outstanding`, href: '#/sales' });
-    if (overdueLoans.length) actionItems.push({ tone: 'critical', icon: 'bank', text: `${overdueLoans.length} loan repayment${overdueLoans.length > 1 ? 's' : ''} overdue — ${formatCurrency(overdueLoansTotal)} outstanding`, href: '#/accounting' });
+    if (unpaid.length) actionItems.push({ corner: true, tone: 'critical', icon: 'receipt', text: `${unpaid.length} unpaid invoice${unpaid.length > 1 ? 's' : ''} — ${formatCurrency(unpaidTotal)} outstanding`, href: '#/sales' });
+    if (overdueLoans.length) actionItems.push({ corner: true, tone: 'critical', icon: 'bank', text: `${overdueLoans.length} loan repayment${overdueLoans.length > 1 ? 's' : ''} overdue — ${formatCurrency(overdueLoansTotal)} outstanding`, href: '#/accounting' });
     if (outOfStock.length) actionItems.push({ tone: 'critical', icon: 'bag', text: `${outOfStock.length} item${outOfStock.length > 1 ? 's' : ''} out of stock`, href: '#/fleet' });
     if (lowStock.length - outOfStock.length > 0) actionItems.push({ tone: 'warning', icon: 'bag', text: `${lowStock.length - outOfStock.length} item${lowStock.length - outOfStock.length > 1 ? 's' : ''} at or below reorder level`, href: '#/fleet' });
     if (downFleetCount) actionItems.push({ tone: 'warning', icon: 'alert', text: `${downFleetCount} dozer${downFleetCount > 1 ? 's' : ''} down or under maintenance`, href: '#/fleet' });
     if (dueSoonServiceCount) actionItems.push({ tone: 'warning', icon: 'wrench', text: `${dueSoonServiceCount} dozer${dueSoonServiceCount > 1 ? 's' : ''} due soon for service`, href: '#/fleet' });
-    if (fuelCreditOwed) actionItems.push({ tone: 'warning', icon: 'fuelCan', text: `${formatCurrency(fuelCreditOwed)} fuel credit owed to stations`, href: '#/purchasing' });
-    if (ownerSettlementsOwed) actionItems.push({ tone: 'warning', icon: 'users', text: `${formatCurrency(ownerSettlementsOwed)} owed to dozer owners`, href: '#/resourceManagement' });
-    if (pendingFundRequests) actionItems.push({ tone: 'warning', icon: 'clipboard', text: `${pendingFundRequests} fund request${pendingFundRequests > 1 ? 's' : ''} awaiting approval`, href: '#/fundRequests' });
-    if (pendingLeave) actionItems.push({ tone: 'warning', icon: 'clipboard', text: `${pendingLeave} leave request${pendingLeave > 1 ? 's' : ''} awaiting approval`, href: '#/leave' });
-    if (pendingVouchers) actionItems.push({ tone: 'warning', icon: 'clipboard', text: `${pendingVouchers} fueling voucher${pendingVouchers > 1 ? 's' : ''} awaiting approval`, href: '#/resourceManagement' });
+    if (fuelCreditOwed) actionItems.push({ corner: true, tone: 'warning', icon: 'fuelCan', text: `${formatCurrency(fuelCreditOwed)} fuel credit owed to stations`, href: '#/purchasing' });
+    if (ownerSettlementsOwed) actionItems.push({ corner: true, tone: 'warning', icon: 'users', text: `${formatCurrency(ownerSettlementsOwed)} owed to dozer owners`, href: '#/resourceManagement' });
+    if (pendingFundRequests) actionItems.push({ corner: true, tone: 'warning', icon: 'clipboard', text: `${pendingFundRequests} fund request${pendingFundRequests > 1 ? 's' : ''} awaiting approval`, href: '#/fundRequests' });
+    if (pendingLeave) actionItems.push({ corner: true, tone: 'warning', icon: 'clipboard', text: `${pendingLeave} leave request${pendingLeave > 1 ? 's' : ''} awaiting approval`, href: '#/leave' });
+    if (pendingVouchers) actionItems.push({ corner: true, tone: 'warning', icon: 'clipboard', text: `${pendingVouchers} fueling voucher${pendingVouchers > 1 ? 's' : ''} awaiting approval`, href: '#/resourceManagement' });
     // The same flags the Daily Operations Dashboard shows (late starts, closing diesel
     // differences, silent dozers, requests waiting too long, duplicates, old stock count),
     // read from the same builder so both pages follow the same rules (rules.js).
     const projectsReporting = projects.filter((p) => operations.some((o) => o.siteName === p && o.date === viewISO));
     projectsReporting.forEach((p) => {
       dailyDashboardFor(p, viewISO).flags.filter((f) => f.scope !== 'company').forEach((f) => {
-        actionItems.push({ tone: f.tone === 'critical' ? 'critical' : 'warning', icon: 'alert', text: `${projectsReporting.length > 1 ? `${p}: ` : ''}${f.text}${f.action ? ` ${f.action}` : ''}`, href: '#/dailyDashboard' });
+        actionItems.push({ corner: true, tone: f.tone === 'critical' ? 'critical' : 'warning', icon: 'alert', text: `${projectsReporting.length > 1 ? `${p}: ` : ''}${f.text}${f.action ? ` ${f.action}` : ''}`, href: '#/dailyDashboard' });
       });
     });
     buildAttention({ ...store.all(), project: null }, { date: viewISO, lastBackupAt: lastBackup || null }).forEach((f) => {
-      actionItems.push({ tone: f.tone === 'critical' ? 'critical' : 'warning', icon: /backup/i.test(f.text) ? 'database' : 'clipboard', text: `${f.text}${f.action ? ` ${f.action}` : ''}`, href: /backup/i.test(f.text) ? '#/backup' : '#/dailyDashboard' });
+      actionItems.push({ corner: true, tone: f.tone === 'critical' ? 'critical' : 'warning', icon: /backup/i.test(f.text) ? 'database' : 'clipboard', text: `${f.text}${f.action ? ` ${f.action}` : ''}`, href: /backup/i.test(f.text) ? '#/backup' : '#/dailyDashboard' });
     });
     if (daysOps.length) actionItems.push({ tone: 'info', icon: 'documents', text: `${daysOps.length} daily report${daysOps.length > 1 ? 's' : ''} submitted ${isToday ? 'today' : `on ${dayLabel}`}`, href: '#/operations' });
 
+    // Pending paperwork, balances owed and reconciliation items are kept out of the main
+    // dashboard. Only Olumide (EMP-26) sees them, in the Admin corner below the alerts.
+    const cornerItems = actionItems.filter((item) => item.corner);
+    const dashboardItems = actionItems.filter((item) => !item.corner);
     body.appendChild(el('h3', { class: 'subsection-title' }, 'Executive Alert Center'));
     const tierMeta = { critical: { label: 'Critical' }, warning: { label: 'Important' }, info: { label: 'Info' } };
+    const feedFor = (items) => {
+      const groups = { critical: [], warning: [], info: [] };
+      items.forEach((item) => groups[item.tone].push(item));
+      return ['critical', 'warning', 'info'].filter((tier) => groups[tier].length).map((tier) => el('div', { class: 'alert-tier' }, [
+        el('p', { class: `alert-tier-label alert-tier-label-${tier}` }, tierMeta[tier].label),
+        el('div', { class: 'action-feed' }, groups[tier].map((item) => el('a', { class: `action-item action-item-${tier}`, href: item.href }, [
+          el('span', { class: 'action-icon', html: ICONS[item.icon] || '' }),
+          el('span', { class: 'action-text' }, item.text),
+          el('span', { class: 'action-chevron' }, '→'),
+        ]))),
+      ]));
+    };
     const grouped = { critical: [], warning: [], info: [] };
-    actionItems.forEach((item) => grouped[item.tone].push(item));
+    dashboardItems.forEach((item) => grouped[item.tone].push(item));
 
-    if (actionItems.length) {
+    if (dashboardItems.length) {
       ['critical', 'warning', 'info'].forEach((tier) => {
         if (!grouped[tier].length) return;
         body.appendChild(el('div', { class: 'alert-tier' }, [
@@ -352,6 +368,13 @@ export function renderDashboard(container) {
       });
     } else {
       body.appendChild(el('div', { class: 'action-feed-empty' }, 'All caught up — nothing needs attention right now.'));
+    }
+
+    if (getCurrentUser()?.id === 'EMP-26' && cornerItems.length) {
+      body.appendChild(el('details', { class: 'admin-corner' }, [
+        el('summary', {}, `Admin corner: ${cornerItems.length} pending item${cornerItems.length > 1 ? 's' : ''} (only you see this)`),
+        ...feedFor(cornerItems),
+      ]));
     }
 
     // Leaderboards / live activity — top sites, operators, and machines for
