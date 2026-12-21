@@ -1,0 +1,82 @@
+// Supply-chain recording of a station collection, in three physical stages:
+//   1. COLLECT  - litres leave the station.
+//   2. DELIVER  - every litre is delivered to a project site (its tank / jerry cans).
+//   3. ISSUE    - only from the site's stock, litres go to dozers or other uses.
+// Nothing can be issued that the site does not physically hold (opening stock
+// + today's delivery), so site diesel on ground can never go negative.
+// Pure rules (no DOM, store or network) shared by the form and the tests.
+//
+//   sites = [{ project, litres, openingStock, uses: [{ kind, equipment, recipient, litres }] }]
+//   kind: 'Dozer' (needs equipment) or an other-use purpose (needs recipient)
+
+const TOL = 0.005;
+const n = (v) => Number(v) || 0;
+export const round2 = (v) => Math.round(n(v) * 100) / 100;
+const sum = (rows) => rows.reduce((t, r) => t + n(r.litres), 0);
+
+export const OTHER_USES = [
+  { value: 'Maintenance', label: 'Repair / maintenance' },
+  { value: 'Vehicle', label: 'Vehicle / transport' },
+  { value: 'Debris Burning', label: 'Burning debris' },
+  { value: 'Generator', label: 'Generator / site power' },
+  { value: 'Other', label: 'Other site use' },
+];
+
+export function checkAllocation({ total, sites }) {
+  const errors = [];
+  const totalL = n(total);
+  if (!(totalL > 0)) errors.push('Enter the litres collected from the station.');
+  if (!(sites || []).length) errors.push('Add at least one site to deliver to.');
+  const seenSites = new Set();
+  const detail = (sites || []).map((site, i) => {
+    const label = site.project || `Site ${i + 1}`;
+    if (!site.project) errors.push(`Site ${i + 1}: choose the project.`);
+    else if (seenSites.has(site.project)) errors.push(`${site.project} is listed twice. Combine it into one delivery.`);
+    seenSites.add(site.project);
+    if (!(n(site.litres) > 0)) errors.push(`${label}: enter the litres delivered to this site.`);
+    const seen = new Set();
+    for (const u of site.uses || []) {
+      if (u.kind === 'Dozer') {
+        if (!u.equipment) { errors.push(`${label}: choose the dozer on every dozer line.`); continue; }
+        if (seen.has(u.equipment)) errors.push(`${label}: ${u.equipment} is listed twice.`);
+        seen.add(u.equipment);
+      } else if (!String(u.recipient || '').trim()) errors.push(`${label}: say who or what the ${String(u.kind || 'other use').toLowerCase()} litres were issued to.`);
+      if (!(n(u.litres) > 0)) errors.push(`${label}: enter litres on every issue line.`);
+    }
+    const opening = round2(n(site.openingStock));
+    const available = round2(opening + n(site.litres));
+    const issued = round2(sum(site.uses || []));
+    const remaining = round2(available - issued);
+    if (remaining < -TOL) errors.push(`${label}: issuing ${issued} L but the site holds only ${available} L (${opening} L already on site + ${round2(site.litres)} L delivered). Deliver more first, or reduce the issue.`);
+    return { project: site.project, delivered: round2(site.litres), opening, available, issued, remaining };
+  });
+  const delivered = round2(sum(sites || []));
+  const inTransit = round2(totalL - delivered);
+  if (Math.abs(inTransit) > TOL && totalL > 0) {
+    errors.push(inTransit > 0 ? `${inTransit} L collected from the station has not been delivered to any site yet.` : `Deliveries add up to ${-inTransit} L more than was collected.`);
+  }
+  return { errors, inTransit, delivered, sites: detail, complete: errors.length === 0 };
+}
+
+// One collection row per site delivery, plus an issue row per use, each linked
+// to its collection through sourceCollectionId (set by the caller once saved).
+export function buildRecords({ date, deliveryDate, station, fuelType = 'Diesel', unitPrice, paymentBasis, reference, notes, distributedBy, sites }) {
+  const multi = sites.length > 1;
+  const tag = String(reference || '').trim();
+  const day = deliveryDate || date;
+  return sites.map((site, i) => ({
+    collection: {
+      date, station, fuelType, litres: round2(site.litres), unitPrice: n(unitPrice), paymentBasis,
+      project: site.project,
+      reference: tag ? (multi ? `${tag}-${i + 1}` : tag) : null,
+      notes: `[Collected, delivered to site and issued in one step; delivered ${day}] ${String(notes || '').trim()}`.trim(),
+    },
+    distributions: (site.uses || []).map((u) => ({
+      date: day, project: site.project, litres: round2(u.litres), distributedBy: distributedBy || null,
+      purpose: u.kind === 'Dozer' ? 'Dozer' : u.kind,
+      equipment: u.kind === 'Dozer' ? u.equipment : null,
+      recipient: u.kind === 'Dozer' ? null : String(u.recipient).trim(),
+      notes: `[Issued from site stock; station collection ${station} ${date}${tag ? ` ${tag}` : ''}]`,
+    })),
+  }));
+}

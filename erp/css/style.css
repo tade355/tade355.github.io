@@ -2448,3 +2448,14 @@ a.btn { text-decoration: none; }
 .bulk-bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-1);box-shadow:0 2px 8px rgba(0,0,0,.08)}.bulk-bar[hidden]{display:none}.bulk-bar-info{flex:1 1 200px;font-size:13px;font-variant-numeric:tabular-nums}.bulk-bar .btn:disabled{opacity:.48;cursor:not-allowed}
 .bulk-select{display:flex;align-items:center;gap:8px;min-height:36px;font-size:12px;font-weight:600;cursor:pointer}.bulk-select input{width:20px;height:20px;min-height:0;padding:0;flex:none}
 .approval-request-card .approval-card-age{margin:0;font-size:12px;font-weight:600;color:var(--warning)}
+
+/* Step-down station collection form */
+.station-site{border:1px solid var(--border,#e2e5e0);border-radius:10px;padding:12px;margin:10px 0;background:var(--surface,#fff)}
+.station-site-head{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.station-dozer-row{display:flex;gap:8px;margin:8px 0 0 18px;align-items:center;flex-wrap:wrap}
+.station-site-foot{display:flex;gap:12px;align-items:center;margin-top:8px;font-size:.85rem;opacity:.8}
+.station-summary{position:sticky;bottom:0;padding:10px 12px;border-radius:8px;margin:12px 0;font-weight:600}
+.station-ok{background:#e6f4ea;color:#14532d}.station-open{background:#fff4e0;color:#7a4b00}
+.station-problems{margin:0 0 8px 18px;color:#b3261e;font-size:.85rem}
+
+.station-step{margin:10px 0 0;font-weight:600;font-size:.9rem}

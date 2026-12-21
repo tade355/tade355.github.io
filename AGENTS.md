@@ -96,6 +96,8 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-21 (Claude): Fuel Credit has a new "+ Collect, deliver and issue" form (`views/stationCollectionWizard.js`, rules in `stationAllocation.js`). Follows the physical chain: station collection -> delivery to each project site -> issues from that site's stock to dozers or other uses. Blocks saving unless every collected litre is delivered and no site issues more than opening stock (`siteOnGroundAsOf` the day before) + delivery. Writes one `fuel_credit_collections` row per site and `diesel_site_distributions` rows linked by `source_collection_id`. Verified in the browser with writes blocked; the save path has not been exercised on live data.
+
 - 2026-12-21 (Codex): Sidebar footer uses a compact account menu, permission-filtered Admin tools, Settings with existing theme/location controls and company link, plus a small Refresh control with WAT sync status. Menus close on Escape, outside click and navigation. Existing callbacks, data loading and permissions are retained. Main/index were recently changed by the approvals work; this update only replaces footer wiring and versions its module graph.
   Waiting on owner: nothing. No SQL, financial records or calculation changes.
   Next agent: tools/sidebar_footer_smoke.cjs covers phone/desktop roles, keyboard/focus, themes, explicit location consent, permitted links and refresh success/failure. Keep location sharing optional and the activity notice in Settings.

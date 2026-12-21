@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { checkAllocation, buildRecords } from './stationAllocation.js';
+
+const ok = () => ({ total: 2110, sites: [
+  { project: 'Kangidi', litres: 1000, openingStock: 0, uses: [{ kind: 'Dozer', equipment: 'EMG-001', litres: 400 }, { kind: 'Dozer', equipment: 'Ahmed', litres: 600 }] },
+  { project: 'Blue Sky', litres: 900, openingStock: 50, uses: [{ kind: 'Dozer', equipment: 'EMG-007', litres: 300 }, { kind: 'Vehicle', recipient: 'Tacoma', litres: 20 }] },
+  { project: 'Elimech', litres: 210, openingStock: 0, uses: [] },
+] });
+
+test('a fully delivered collection is complete and shows stock left on site', () => {
+  const r = checkAllocation(ok());
+  assert.equal(r.complete, true);
+  assert.equal(r.inTransit, 0);
+  assert.deepEqual(r.sites.map((s) => s.remaining), [0, 630, 210]);
+});
+test('litres not delivered to a site stay "in transit" and block saving', () => {
+  const c = ok(); c.sites[2].litres = 200;
+  const r = checkAllocation(c);
+  assert.equal(r.complete, false);
+  assert.equal(r.inTransit, 10);
+  assert.match(r.errors.join(' '), /10 L collected from the station has not been delivered/);
+});
+test('deliveries above the collection are rejected', () => {
+  const c = ok(); c.total = 2000;
+  assert.match(checkAllocation(c).errors.join(' '), /110 L more than was collected/);
+});
+test('a site cannot issue more than opening stock plus delivery', () => {
+  const c = ok(); c.sites[0].uses.push({ kind: 'Dozer', equipment: 'EMG-002', litres: 1 });
+  assert.match(checkAllocation(c).errors.join(' '), /issuing 1001 L but the site holds only 1000 L/);
+  const d = ok(); d.sites[0].openingStock = 5;
+  assert.equal(checkAllocation(d).sites[0].remaining, 5);
+});
+test('opening stock allows issuing more than today\'s delivery', () => {
+  const c = ok(); c.sites[2] = { project: 'Elimech', litres: 210, openingStock: 100, uses: [{ kind: 'Dozer', equipment: 'D1', litres: 300 }] };
+  assert.equal(checkAllocation(c).complete, true);
+});
+test('dozer and other-use lines need their own details; sites and dozers cannot repeat', () => {
+  const c = ok(); c.sites[1].uses.push({ kind: 'Dozer', equipment: 'EMG-007', litres: 1 }, { kind: 'Generator', recipient: '', litres: 1 });
+  const e = checkAllocation(c).errors.join(' ');
+  assert.match(e, /EMG-007 is listed twice/);
+  assert.match(e, /generator litres were issued to/);
+  const d = ok(); d.sites.push({ project: 'Blue Sky', litres: 0, uses: [] });
+  assert.match(checkAllocation(d).errors.join(' '), /Blue Sky is listed twice/);
+});
+test('buildRecords gives one collection per site delivery and typed issue rows', () => {
+  const rows = buildRecords({ date: '2026-12-19', station: 'Midejab Ltd', unitPrice: 1750, paymentBasis: 'Credit', reference: 'MID-19DEC', distributedBy: 'EMP-1', sites: ok().sites });
+  assert.deepEqual(rows.map((r) => r.collection.litres), [1000, 900, 210]);
+  assert.equal(rows[0].collection.reference, 'MID-19DEC-1');
+  assert.equal(rows[2].distributions.length, 0);
+  const [dozer, vehicle] = rows[1].distributions;
+  assert.deepEqual([dozer.purpose, dozer.equipment, dozer.recipient], ['Dozer', 'EMG-007', null]);
+  assert.deepEqual([vehicle.purpose, vehicle.equipment, vehicle.recipient], ['Vehicle', null, 'Tacoma']);
+});

@@ -119,7 +119,8 @@ export function renderFuelCredit(container) {
     'Diesel and PMS collected on credit from filling stations, kept on record until the balance is partly or fully settled',
     actionSlot,
   ));
-  actionSlot.appendChild(el('button', { class: 'btn btn-primary', onClick: () => openCollectionForm() }, '+ Log Collection'));
+  actionSlot.appendChild(el('button', { class: 'btn btn-primary', onClick: () => import('./stationCollectionWizard.js').then((m) => m.openStationCollection(refresh)) }, '+ Collect, deliver and issue'));
+  actionSlot.appendChild(el('button', { class: 'btn btn-ghost', onClick: () => openCollectionForm() }, '+ Log Collection'));
   actionSlot.appendChild(el('button', { class: 'btn btn-ghost', onClick: () => openPaymentForm() }, '+ Log Payment'));
 
   const filterBar = el('div', { class: 'filter-bar' });

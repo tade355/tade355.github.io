@@ -974,10 +974,17 @@ const MODULE_DATA_REQUIREMENTS={
   "recordSupersessions"
  ],
  "views/fuelCredit.js": [
+  "dieselReceipts",
+  "dieselSiteDistributions",
+  "dieselStationPrepayments",
+  "dieselStockCounts",
+  "dozerRateHistory",
   "employees",
   "fuelCreditCollections",
   "fuelCreditPayments",
+  "inventory",
   "operations",
+  "projectRateHistory",
   "projects"
  ],
  "views/fuelWorkflow.js": [
@@ -1496,6 +1503,19 @@ const MODULE_DATA_REQUIREMENTS={
  "views/staffActivity.js": [
   "employees",
   "operations",
+  "projects"
+ ],
+ "views/stationCollectionWizard.js": [
+  "dieselReceipts",
+  "dieselSiteDistributions",
+  "dieselStationPrepayments",
+  "dieselStockCounts",
+  "dozerRateHistory",
+  "employees",
+  "fuelCreditCollections",
+  "inventory",
+  "operations",
+  "projectRateHistory",
   "projects"
  ],
  "views/training.js": [
