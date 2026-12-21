@@ -1,4 +1,5 @@
 import { buildProfitabilityPrintHtml } from './profitabilityPrintHtml.js';
+import { mapCoverageGroups, mapCoverageHtml, coverageEntryKey } from './mapCoverage.js';
 import { formatCurrency, formatDate, formatMonthLong, poTotal } from './utils.js';
 import { requestItemSupplier } from './requestEntryMetadata.js';
 const entryText=value=>String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -826,19 +827,19 @@ export async function printOperationsMap(entries, { from, to, site } = {}) {
   const colored = withGeo
     .slice()
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-    .map((e) => ({ ...e, color: colorForDate[e.date], measuredHa: e.unit === 'Ha' ? measuredAreaHa(e.geometries) : null }));
+    .map((e) => ({ ...e, color: colorForDate[e.date], measuredHa: e.coverage?.areaHa ?? (e.unit === 'Ha' ? measuredAreaHa(e.geometries) : null) }));
 
   // Group by shared geometry so duplicate-file records are only counted once.
   const groupByFingerprint = new Map();
   colored.filter((e) => e.measuredHa !== null).forEach((e) => {
-    const fp = geometryFingerprint(e.geometries);
+    const fp = e.coverage ? coverageEntryKey(e.coverage) : geometryFingerprint(e.geometries);
     if (!groupByFingerprint.has(fp)) groupByFingerprint.set(fp, { measuredHa: e.measuredHa, reportedSum: 0 });
     groupByFingerprint.get(fp).reportedSum += Number(e.quantity) || 0;
   });
   colored.forEach((e) => {
     if (e.measuredHa === null) return;
-    const group = groupByFingerprint.get(geometryFingerprint(e.geometries));
-    e.groupVariance = e.measuredHa - group.reportedSum;
+    const group = groupByFingerprint.get(e.coverage ? coverageEntryKey(e.coverage) : geometryFingerprint(e.geometries));
+    e.groupVariance = e.unit==='Ha' ? e.measuredHa - group.reportedSum : null;
   });
 
   const svg = buildMapSvg(colored);
@@ -847,8 +848,12 @@ export async function printOperationsMap(entries, { from, to, site } = {}) {
     ? `${colored.reduce((sum, e) => sum + (Number(e.quantity) || 0), 0).toFixed(2)} ${[...units][0]}`
     : '—';
   const distinctGroups = [...groupByFingerprint.values()];
-  const totalMeasuredLabel = distinctGroups.length && units.size === 1
-    ? `${distinctGroups.reduce((sum, g) => sum + g.measuredHa, 0).toFixed(2)} Ha`
+  const coverageGroups=mapCoverageGroups(colored);
+  const auditedKeys=new Set(coverageGroups.flatMap(g=>g.dozers.map(d=>coverageEntryKey({...g,equipment:d.equipment}))));
+  const measuredTotal=[...groupByFingerprint.entries()].filter(([key])=>!auditedKeys.has(key)).reduce((sum,[,g])=>sum+g.measuredHa,0)
+    +coverageGroups.reduce((sum,g)=>sum+g.areaHa,0);
+  const totalMeasuredLabel = distinctGroups.length && (units.size === 1 || colored.every(e=>e.coverage))
+    ? `${measuredTotal.toFixed(coverageGroups.length?4:2)} Ha`
     : '—';
 
   const html = `
@@ -865,8 +870,9 @@ export async function printOperationsMap(entries, { from, to, site } = {}) {
         ${dates.map((d) => `<span class="print-map-key-item"><span class="print-map-swatch" style="background:${colorForDate[d]}"></span> ${formatDate(d)}</span>`).join(' ')}
       </div>
     ` : ''}
+    ${mapCoverageHtml(colored)}
     <table class="print-table">
-      <thead><tr><th></th><th>Date</th><th>Operator</th><th>Equipment</th><th>Operation</th><th>Reported</th><th>Measured (KML)</th><th>Variance</th></tr></thead>
+      <thead><tr><th></th><th>Date</th><th>Operator</th><th>Equipment</th><th>Operation</th><th>Reported</th><th>GPS boundary area</th><th>Variance</th></tr></thead>
       <tbody>
         ${colored.length ? colored.map((e) => `
           <tr>
@@ -876,8 +882,8 @@ export async function printOperationsMap(entries, { from, to, site } = {}) {
             <td>${e.equipment || '—'}</td>
             <td>${e.operationType || '—'}</td>
             <td>${e.quantity ?? '—'} ${e.unit || ''}</td>
-            <td>${e.measuredHa === null ? '—' : `${e.measuredHa.toFixed(2)} Ha`}</td>
-            <td>${e.measuredHa === null ? '—' : `${(e.groupVariance >= 0 ? '+' : '')}${e.groupVariance.toFixed(2)} Ha`}</td>
+            <td>${e.measuredHa === null ? '—' : `${e.measuredHa.toFixed(e.coverage?4:2)} Ha`}</td>
+            <td>${e.measuredHa === null || e.groupVariance===null ? '—' : `${(e.groupVariance >= 0 ? '+' : '')}${e.groupVariance.toFixed(2)} Ha`}</td>
           </tr>
         `).join('') : '<tr><td colspan="8">No boundaries in this range.</td></tr>'}
       </tbody>

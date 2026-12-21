@@ -7,6 +7,7 @@ import { loadLeaflet } from '../maplib.js';
 import { parseKml, isKmlAttachment, decodeAttachmentText } from '../kml.js';
 import { parseGpx, isGpxAttachment } from '../gpx.js';
 import { printOperationsMap } from '../print.js';
+import { mapCoverageFor, mapCoverageHtml } from '../mapCoverage.js';
 
 function siteOptions(rows) {
   return [...new Set(rows.map((r) => r.siteName).filter(Boolean))].sort();
@@ -50,6 +51,7 @@ function geoEntriesFor(rows, employees) {
         quantity: r.quantity,
         unit: unitForOperationType(r.operationType),
         geometries,
+        coverage: mapCoverageFor(r, geometries),
       };
     })
     .filter(Boolean);
@@ -72,6 +74,8 @@ export function renderOperationsMap(container) {
   const printBtn = el('button', { type: 'button', class: 'btn btn-ghost' }, [ico('printer'), 'Print Map (PDF)']);
   filterBar.appendChild(printBtn);
   container.appendChild(filterBar);
+  const coveragePanel=el('div',{class:'map-coverage-summary'});
+  container.appendChild(coveragePanel);
 
   const mapShell = el('div', { class: 'map-shell' });
   const legend = el('div', { class: 'map-legend' });
@@ -117,10 +121,12 @@ export function renderOperationsMap(container) {
         const group = layerGroups[r.operationType] || leaflet.layerGroup();
         layerGroups[r.operationType] = group;
 
+        const coverage=mapCoverageFor(r,geometries);
         const tooltipHtml = `<strong>${r.operationType}</strong> — ${r.siteName}<br>`
           + `Size: ${r.quantity} ${unitForOperationType(r.operationType)}<br>`
           + `Dozer: ${r.equipment || 'Unknown'}<br>`
-          + `Date: ${formatDate(r.date)}`;
+          + `Date: ${formatDate(r.date)}`
+          + (coverage?`<br>GPS mapped footprint: ${coverage.areaHa.toFixed(4)} ha (see coverage summary for shared ground)`:'');
 
         geometries.forEach((g) => {
           let layer;
@@ -153,6 +159,7 @@ export function renderOperationsMap(container) {
       });
     }
 
+    coveragePanel.innerHTML=mapCoverageHtml(geoEntriesFor(rows,employees));
     if (bounds.length) map.fitBounds(bounds, { padding: [24, 24] });
   }
 

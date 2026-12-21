@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-21 (Codex): Map and Map print support optional uploaded GIS coverageAudit metadata on one union KML attachment. Analysed vertices, date, site, equipment and disjoint overlap atoms are validated before showing four-decimal footprint/exclusive/shared areas. A combined mapped total counts shared ground once and leaves operator attribution open. Filters count only visible records, duplicate anchors do not inflate GIS totals, and first-activity trekking attachments still display GPS area separately from reported work units. Legacy attachments retain their existing measurement path.
+  Waiting on owner: run the generated private Map attachment SQL for the supplied GPS files. It is outside this public repository. No schema migration or financial/work-data changes; the SQL changes attachments/notes only and aborts if reports are missing/ambiguous, unknown GPS files exist, later tank movements would change checkpoint ordering, or a trigger alters other work fields.
+  Next agent: mapCoverage.test.js validates atom totals, filters, geometry matching and escaping; tools/map_coverage_smoke.cjs checks phone/desktop themes and printed unique totals. Do not sum uploaded per-dozer footprints when ground is shared; keep raw source GPS archives separate from the one displayed union KML.
+
 - 2026-12-21 (Codex): Daily Dashboard and Diesel Statement use shared reconciledDieselDay: saved ERP closing checkpoint plus later tank transfers, with physical dips kept separate. Statement retains an independent historical movement-ledger audit, first-gap date and review notes; source supplies/usage are unchanged. Excel formulas separate opening/closing reconciliation from fuel and preserve carried balances. Preview, print, PDF and HTML explain the checkpoint basis. This does not restore the reverted zero-based dashboard chain.
   Waiting on owner: nothing; no SQL or database rows changed.
   Next agent: dieselReconciledBalance.test.js checks historical gap, period independence, no-work carry, physical zero and post-checkpoint transfers against Daily Dashboard. dieselStatement.test.js and tools/diesel_statement_smoke.cjs cover XLSX formulas, all download formats and phone/desktop. Refresh release graph after any runtime edits.
@@ -124,17 +128,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
   Waiting on owner: nothing. No migrations, financial data or calculation changes.
   Next agent: tools/remarks_print_smoke.cjs checks folds, phone/desktop themes, standalone reports and common document/page print paths. tools/smoke_test.cjs now accepts THEME=dark for route checks.
 
-- 2026-12-20 (Codex): Manager remarks on Daily Dashboard and Daily Operations now share theme-aware surface/text colours, retaining the amber accent and line breaks. Print CSS resets the root/body canvas to white and automatic height, removing the dark tail below short fund requests while preserving signatures and other document content.
-  Waiting on owner: nothing; no database or calculation changes.
-  Next agent: tools/remarks_print_smoke.cjs checks real dashboard and request printing across phone/desktop and light/dark/system themes, text contrast, white root/body/print backgrounds and unchanged source data.
-
-- 2026-12-20 (Codex): Lightweight Christmas header, static SVG cap on existing ERP logos, dismissible banner and seasonal daily/loading encouragement. Deferred initialization; no network assets, animation, interval or database changes. Fixed Nigeria-time cutoff: 4 January 2027 at midnight, including open/background tabs.
-  Waiting on owner: nothing. Normal logo image and theme return automatically; existing daily welcome dismissal remains respected.
-  Next agent: holidaySeason.test.js and tools/christmas_smoke.cjs cover boundary dates, phone/desktop themes, dynamic login logo, dismissal and expiry without losing draft/focus.
-
-- 2026-12-20 (Codex): Accounting print, Daily Dashboard and Operations Profitability Report now share explicit Operations Profit (reported work less included costs), Verified Profit (invoices less the same costs), and Total Profit (operations plus included recovery less included dozer maintenance). A compact 12-category cost selector, synchronized across the report controls during the session, defaults to all costs after reload. Exclusions are printed/exported. Source records never change. Rental recovery is disabled if rental is excluded. Disjoint cost buckets separate diesel transport from other logistics and reconcile project/dozer costs. Mobilisation is included on its recorded day, including single-day reports. Invoice-only/cost-only dates remain reportable.
-  Waiting on owner: nothing. No SQL, financial rows, approvals or payments changed.
-  Next agent: profitCostSelection.test.js checks all 4096 selections; profitStats.test.js compares three report paths with invoices, presets, cost-only days and print labels. tools/profit_cost_selection_smoke.cjs covers phone/desktop themes, synchronized controls, print/downloads, reset to all and unchanged source ledger. Verified invoice profit stays distinct from operating estimates and cash.
 
 
 ## Migrations
