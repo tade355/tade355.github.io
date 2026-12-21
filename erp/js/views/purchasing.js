@@ -95,7 +95,7 @@ export function renderPurchasing(container) {
     fuelCreditTabBtn.classList.toggle('active', tab === 'fuelCredit');
     historyTabBtn.classList.toggle('active', tab === 'history');
     glossaryTabBtn?.classList.toggle('active',tab === 'glossary');
-    if (tab === 'glossary' && glossaryTabBtn) { actionSlot.innerHTML='';renderLazyPanel(body, () => import('../priceGlossaryUi.js').then(m => m.renderPriceGlossary)); }
+    if (tab === 'glossary' && glossaryTabBtn) { actionSlot.innerHTML='';renderLazyPanel(body, () => Promise.all([import('../priceGlossaryUi.js'), store.ensureCollections(['priceQuotes'])]).then(([m]) => m.renderPriceGlossary)); }
     else if (tab === 'orders') renderOrdersTab();
     else if (tab === 'suppliers') renderSuppliersTab();
     else if (tab === 'history') renderHistoryTab();

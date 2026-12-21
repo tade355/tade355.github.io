@@ -138,3 +138,7 @@ Run `20261218_dozer_movements.sql` once (any time after 0041 and the scoped-acce
 ### Suggested dozer problems (19 December 2026)
 
 Run `20261219_dozer_problem_decisions.sql` once (any time after 0041 and the scoped-access setup). Pending owner action: not run by the agent. Until then the Suggested problems tab still lists suggestions and Confirm still raises a fault case, but Dismiss is disabled with a notice because it could not be remembered.
+
+### Price quotes for the Price Glossary (21 December 2026)
+
+Run `20261221_price_quotes.sql` once (any time after 0041). Pending owner action: not run by the agent. Until then Purchasing > Price Glossary shows approved and paid request prices only. After running it, load the curated quotes with `python tools/import_price_quotes.py <json file>`.

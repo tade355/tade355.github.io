@@ -27,3 +27,20 @@ test('unknown units and inconsistent prices remain visible without fabricated ra
  const r=entry('BAD','2026-11-01','');r.items[0].amount=999;
  const result=buildPriceGlossary([r]);assert.equal(result.length,1);assert.equal(result[0].price,null);assert.equal(result[0].unit,'');
 });
+const quote=(id,date,item='Oil filter',unit='pcs',price=90,status='Quoted')=>({id,quoteDate:date,item,specification:'D8H',quantity:2,unit,unitPrice:price,lineAmount:2*price,category:'Oils & Filters',quoteStatus:status,source:'Maintenance chat'});
+test('chat quotes join the glossary as unverified rows and group with request prices by item and unit',()=>{
+ const rows=buildPriceGlossary([entry('REQ','2026-11-12','piece',120,'Paid')],[quote('PQ-1','2026-07-02'),quote('PQ-2','2026-08-01','Oil filter','piece',100)]);
+ assert.equal(rows.length,3);
+ const groups=groupPriceGlossary(rows);assert.equal(groups.length,1);
+ const g=groups[0];assert.equal(g.rows.length,3);assert.equal(g.lowest,90);assert.equal(g.highest,120);assert.deepEqual(g.sources.sort(),['quote','request']);
+ assert.equal(g.latest.id,'REQ');
+});
+test('source filter separates quotes from approved request prices',()=>{
+ const rows=buildPriceGlossary([entry('REQ','2026-11-12')],[quote('PQ-1','2026-07-02')]);
+ assert.deepEqual(searchPriceGlossary(rows,{source:'quote'}).map(r=>r.id),['PQ-1']);
+ assert.deepEqual(searchPriceGlossary(rows,{source:'request'}).map(r=>r.id),['REQ']);
+ assert.equal(searchPriceGlossary(rows,{query:'unverified'}).length,1);
+});
+test('quotes without a valid date or a positive price are ignored',()=>{
+ assert.equal(buildPriceGlossary([],[quote('A','bad-date'),quote('B','2026-07-02','Oil filter','piece',0)]).length,0);
+});
