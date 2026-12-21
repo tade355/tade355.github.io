@@ -6,7 +6,9 @@
 // + today's delivery), so site diesel on ground can never go negative.
 // Pure rules (no DOM, store or network) shared by the form and the tests.
 //
-//   sites = [{ project, litres, openingStock, uses: [{ kind, equipment, recipient, litres }] }]
+//   sites = [{ project, litres, openingStock, reportRows, uses: [{ kind, equipment, recipient, litres }] }]
+//   reportRows = what managers already submitted for that site and day, one row per dozer:
+//   [{ equipment, reported, confirmed, hasConfirmation }] (from siteFuelComparisons)
 //   kind: 'Dozer' (needs equipment) or an other-use purpose (needs recipient)
 
 const TOL = 0.005;
@@ -22,7 +24,37 @@ export const OTHER_USES = [
   { value: 'Other', label: 'Other site use' },
 ];
 
-export function checkAllocation({ total, sites }) {
+// Compare the dozer lines with the manager's daily reports and earlier confirmed issues.
+// A dozer already confirmed for the day cannot be entered again (it would be counted
+// twice). A line that differs from the manager's figure, or a reported dozer that has
+// no line, needs a written reason.
+export function compareWithReports(site) {
+  const rows = site.reportRows || [];
+  const byName = new Map(rows.map((r) => [r.equipment, r]));
+  const duplicates = [], mismatches = [], unissued = [];
+  const entered = new Set();
+  for (const u of site.uses || []) {
+    if (u.kind !== 'Dozer' || !u.equipment) continue;
+    entered.add(u.equipment);
+    const r = byName.get(u.equipment);
+    if (!r) continue;
+    if (r.hasConfirmation) { duplicates.push({ equipment: u.equipment, confirmed: round2(r.confirmed) }); continue; }
+    if (r.reported > 0 && Math.abs(round2(r.reported) - round2(u.litres)) > TOL) mismatches.push({ equipment: u.equipment, reported: round2(r.reported), entered: round2(u.litres) });
+  }
+  for (const r of rows) if (!entered.has(r.equipment) && !r.hasConfirmation && r.reported > 0) unissued.push({ equipment: r.equipment, reported: round2(r.reported) });
+  const matched = (site.uses || []).filter((u) => u.kind === 'Dozer' && byName.get(u.equipment)?.reported > 0 && !byName.get(u.equipment).hasConfirmation
+    && Math.abs(round2(byName.get(u.equipment).reported) - round2(u.litres)) <= TOL).map((u) => u.equipment);
+  return { duplicates, mismatches, unissued, matched, reportedTotal: round2(rows.filter((r) => !r.hasConfirmation).reduce((t, r) => t + n(r.reported), 0)) };
+}
+
+// Dozer lines to pre-fill from the manager's reports (dozers not yet confirmed).
+export function prefillFromReports(site) {
+  const have = new Set((site.uses || []).filter((u) => u.kind === 'Dozer').map((u) => u.equipment));
+  return (site.reportRows || []).filter((r) => !r.hasConfirmation && r.reported > 0 && !have.has(r.equipment))
+    .map((r) => ({ kind: 'Dozer', equipment: r.equipment, recipient: '', litres: round2(r.reported), fromReport: true }));
+}
+
+export function checkAllocation({ total, sites, reason }) {
   const errors = [];
   const totalL = n(total);
   if (!(totalL > 0)) errors.push('Enter the litres collected from the station.');
@@ -48,7 +80,11 @@ export function checkAllocation({ total, sites }) {
     const issued = round2(sum(site.uses || []));
     const remaining = round2(available - issued);
     if (remaining < -TOL) errors.push(`${label}: issuing ${issued} L but the site holds only ${available} L (${opening} L already on site + ${round2(site.litres)} L delivered). Deliver more first, or reduce the issue.`);
-    return { project: site.project, delivered: round2(site.litres), opening, available, issued, remaining };
+    const cmp = compareWithReports(site);
+    for (const d of cmp.duplicates) errors.push(`${label}: ${d.equipment} already has ${d.confirmed} L confirmed for this day. Edit that entry instead of adding it again.`);
+    const differs = [...cmp.mismatches.map((m) => `${m.equipment} reported ${m.reported} L, entered ${m.entered} L`), ...cmp.unissued.map((m) => `${m.equipment} reported ${m.reported} L, not entered`)];
+    if (differs.length && !String(reason || '').trim()) errors.push(`${label}: differs from the manager's report (${differs.join('; ')}). Give a reason below to save anyway.`);
+    return { project: site.project, delivered: round2(site.litres), opening, available, issued, remaining, report: cmp };
   });
   const delivered = round2(sum(sites || []));
   const inTransit = round2(totalL - delivered);
@@ -60,7 +96,7 @@ export function checkAllocation({ total, sites }) {
 
 // One collection row per site delivery, plus an issue row per use, each linked
 // to its collection through sourceCollectionId (set by the caller once saved).
-export function buildRecords({ date, deliveryDate, station, fuelType = 'Diesel', unitPrice, paymentBasis, reference, notes, distributedBy, sites }) {
+export function buildRecords({ date, deliveryDate, station, fuelType = 'Diesel', unitPrice, paymentBasis, reference, notes, distributedBy, reason, sites }) {
   const multi = sites.length > 1;
   const tag = String(reference || '').trim();
   const day = deliveryDate || date;
@@ -76,7 +112,7 @@ export function buildRecords({ date, deliveryDate, station, fuelType = 'Diesel',
       purpose: u.kind === 'Dozer' ? 'Dozer' : u.kind,
       equipment: u.kind === 'Dozer' ? u.equipment : null,
       recipient: u.kind === 'Dozer' ? null : String(u.recipient).trim(),
-      notes: `[Issued from site stock; station collection ${station} ${date}${tag ? ` ${tag}` : ''}]`,
+      notes: `[Issued from site stock; station collection ${station} ${date}${tag ? ` ${tag}` : ''}]${reason && String(reason).trim() ? ` Differs from manager report: ${String(reason).trim()}` : ''}`,
     })),
   }));
 }

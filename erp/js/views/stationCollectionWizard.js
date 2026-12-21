@@ -7,7 +7,8 @@ import { selectableProjects, selectableMachines } from '../selectionOptions.js';
 import { fleetItems } from '../fleetData.js';
 import { dieselRateAsOf } from '../rateHistory.js';
 import { getCurrentUserId, filterByProject } from '../session.js';
-import { checkAllocation, buildRecords, round2, OTHER_USES } from '../stationAllocation.js';
+import { checkAllocation, buildRecords, round2, OTHER_USES, prefillFromReports } from '../stationAllocation.js';
+import { siteFuelComparisons } from '../fuelLedger.js';
 import { allDieselReceipts } from '../dieselSupplyStore.js';
 import { siteOnGroundAsOf } from '../dieselReconciliation.js';
 
@@ -23,10 +24,16 @@ function siteStockBefore(project, date) {
 export function openStationCollection(onSaved = () => {}) {
   const projects = filterByProject(selectableProjects(store.get('projects')), 'name').map((p) => p.name);
   const dozers = selectableMachines(fleetItems()).map((m) => m.name);
-  const header = { date: todayISOString(), deliveryDate: '', station: FUEL_STATIONS[0], total: '', unitPrice: '', paymentBasis: 'Cash and carry', reference: '', notes: '' };
-  const sites = [{ project: '', litres: '', openingStock: 0, uses: [] }];
+  const header = { reason: '', date: todayISOString(), deliveryDate: '', station: FUEL_STATIONS[0], total: '', unitPrice: '', paymentBasis: 'Cash and carry', reference: '', notes: '' };
+  const sites = [{ project: '', litres: '', openingStock: 0, reportRows: [], uses: [] }];
   const dayOf = () => header.deliveryDate || header.date;
-  const refreshStock = () => sites.forEach((x) => { x.openingStock = siteStockBefore(x.project, dayOf()); });
+  const refreshStock = () => {
+    const rows = siteFuelComparisons(store.get('dieselSiteDistributions'), store.get('operations'));
+    sites.forEach((x) => {
+      x.openingStock = siteStockBefore(x.project, dayOf());
+      x.reportRows = rows.filter((r) => r.project === x.project && r.date === dayOf());
+    });
+  };
   let priceTouched = false;
 
   openCustomModal({
@@ -62,18 +69,29 @@ export function openStationCollection(onSaved = () => {}) {
       const sitesBox = el('div', { class: 'station-sites' });
       const summary = el('div', { class: 'station-summary', role: 'status' });
       const problems = el('ul', { class: 'station-problems' });
+      const reasonIn = el('textarea', { rows: '2', placeholder: 'Why this differs from what the manager reported (needed only when it differs)' });
+      reasonIn.addEventListener('input', () => { header.reason = reasonIn.value; update(); });
       const saveBtn = el('button', { type: 'button', class: 'btn btn-primary' }, 'Save collection and distribution');
       const status = el('p', { role: 'status' });
 
       function update() {
-        const r = checkAllocation({ total: header.total, sites });
+        const r = checkAllocation({ total: header.total, sites, reason: header.reason });
         summary.className = 'station-summary ' + (r.complete ? 'station-ok' : 'station-open');
         summary.textContent = `Collected ${Number(header.total) || 0} L · delivered to sites ${r.delivered} L · `
           + (Math.abs(r.inTransit) <= 0.005 ? 'nothing left in transit' : `${r.inTransit > 0 ? 'still in transit' : 'over by'} ${Math.abs(r.inTransit)} L`)
           + (Number(header.total) > 0 && Number(header.unitPrice) > 0 ? ` · value ${formatCurrency(Number(header.total) * Number(header.unitPrice))}` : '');
         problems.replaceChildren(...r.errors.map((e) => el('li', {}, e)));
         saveBtn.disabled = !r.complete || !header.date || !(Number(header.unitPrice) > 0);
-        r.sites.forEach((x, i) => { const h = sitesBox.querySelector(`[data-held="${i}"]`);
+        r.sites.forEach((x, i) => {
+          const rp = sitesBox.querySelector(`[data-report="${i}"]`);
+          if (rp) {
+            const c = x.report;
+            const rows = sites[i].reportRows || [];
+            rp.textContent = !rows.length ? (sites[i].project ? 'No manager report or confirmed issue found for this site on that day.' : '')
+              : `Manager reports and confirmed issues for ${dayOf()}: ` + rows.map((q) => `${q.equipment} ${q.hasConfirmation ? `${round2(q.confirmed)} L confirmed` : `${round2(q.reported)} L reported`}`).join(', ')
+                + (c.matched.length ? ` · matches: ${c.matched.join(', ')}` : '');
+          }
+          const h = sitesBox.querySelector(`[data-held="${i}"]`);
           if (h) h.textContent = `Site holds ${x.available} L (${x.opening} on site + ${x.delivered} delivered) · issued ${x.issued} L · left in site tank ${x.remaining} L`; });
       }
 
@@ -96,9 +114,11 @@ export function openStationCollection(onSaved = () => {}) {
             el('div', { class: 'station-site-head' }, [field('Step 2: deliver to site', projSel), field('Litres delivered', lit),
               sites.length > 1 ? el('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => { sites.splice(i, 1); renderSites(); } }, 'Remove site') : null]),
             el('p', { class: 'station-step' }, 'Step 3: issue from this site\'s stock to dozers or other uses'),
+            el('p', { class: 'station-report', 'data-report': String(i) }, ''),
             ...lines,
             el('div', { class: 'station-site-foot' }, [
               el('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => { site.uses.push({ kind: 'Dozer', equipment: '', recipient: '', litres: '' }); renderSites(); } }, '+ Add issue'),
+              el('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'data-load-report': String(i), onClick: () => { site.uses.push(...prefillFromReports(site)); renderSites(); } }, "Load manager's report"),
               el('span', { 'data-held': String(i) }, ''),
             ]),
           ]);
@@ -107,7 +127,7 @@ export function openStationCollection(onSaved = () => {}) {
       }
 
       saveBtn.addEventListener('click', async () => {
-        const r = checkAllocation({ total: header.total, sites });
+        const r = checkAllocation({ total: header.total, sites, reason: header.reason });
         if (!r.complete) return;
         const rows = buildRecords({ ...header, sites, distributedBy: getCurrentUserId() });
         const created = [];
@@ -128,8 +148,8 @@ export function openStationCollection(onSaved = () => {}) {
         el('div', { class: 'form-grid-2' }, [field('Step 1: date collected at station', dateIn), field('Station', stationSel), field('Litres collected', totalIn), field('Price per litre (₦)', priceIn),
           field('Payment basis', basisSel), field('Reference', refIn), field('Delivered to site on (if a later day)', deliveryIn)]),
         field('Notes', notesIn),
-        el('h4', {}, 'Steps 2 and 3: deliveries and issues'), sitesBox,
-        el('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { sites.push({ project: '', litres: '', openingStock: 0, uses: [] }); renderSites(); } }, '+ Add site'),
+        el('h4', {}, 'Steps 2 and 3: deliveries and issues'), sitesBox, reasonIn,
+        el('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { sites.push({ project: '', litres: '', openingStock: 0, reportRows: [], uses: [] }); renderSites(); } }, '+ Add site'),
         summary, problems, status, el('div', { class: 'modal-actions' }, [saveBtn]),
       );
       renderSites();

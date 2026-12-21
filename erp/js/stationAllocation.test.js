@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkAllocation, buildRecords } from './stationAllocation.js';
+import { checkAllocation, buildRecords, prefillFromReports } from './stationAllocation.js';
 
 const ok = () => ({ total: 2110, sites: [
   { project: 'Kangidi', litres: 1000, openingStock: 0, uses: [{ kind: 'Dozer', equipment: 'EMG-001', litres: 400 }, { kind: 'Dozer', equipment: 'Ahmed', litres: 600 }] },
@@ -51,4 +51,28 @@ test('buildRecords gives one collection per site delivery and typed issue rows',
   const [dozer, vehicle] = rows[1].distributions;
   assert.deepEqual([dozer.purpose, dozer.equipment, dozer.recipient], ['Dozer', 'EMG-007', null]);
   assert.deepEqual([vehicle.purpose, vehicle.equipment, vehicle.recipient], ['Vehicle', null, 'Tacoma']);
+});
+
+const withReports = (rows) => { const c = ok(); c.sites[0].reportRows = rows; return c; };
+test('issues that match the manager report are confirmed and need no reason', () => {
+  const c = withReports([{ equipment: 'EMG-001', reported: 400, confirmed: 0, hasConfirmation: false }, { equipment: 'Ahmed', reported: 600, confirmed: 0, hasConfirmation: false }]);
+  const r = checkAllocation(c);
+  assert.equal(r.complete, true);
+  assert.deepEqual(r.sites[0].report.matched, ['EMG-001', 'Ahmed']);
+});
+test('a dozer already confirmed for the day cannot be entered twice', () => {
+  const c = withReports([{ equipment: 'EMG-001', reported: 400, confirmed: 400, hasConfirmation: true }]);
+  assert.match(checkAllocation(c).errors.join(' '), /EMG-001 already has 400 L confirmed/);
+});
+test('a figure that differs from the report, or a reported dozer left out, needs a reason', () => {
+  const c = withReports([{ equipment: 'EMG-001', reported: 350, confirmed: 0, hasConfirmation: false }, { equipment: 'EMG-009', reported: 80, confirmed: 0, hasConfirmation: false }]);
+  const e = checkAllocation(c).errors.join(' ');
+  assert.match(e, /EMG-001 reported 350 L, entered 400 L/);
+  assert.match(e, /EMG-009 reported 80 L, not entered/);
+  assert.equal(checkAllocation({ ...c, reason: 'Manager rounded down' }).complete, true);
+});
+test('prefill proposes the reported dozers that are not confirmed or already entered', () => {
+  const site = { uses: [{ kind: 'Dozer', equipment: 'A', litres: 1 }], reportRows: [
+    { equipment: 'A', reported: 10, hasConfirmation: false }, { equipment: 'B', reported: 20, hasConfirmation: false }, { equipment: 'C', reported: 30, hasConfirmation: true }] };
+  assert.deepEqual(prefillFromReports(site).map((u) => [u.equipment, u.litres]), [['B', 20]]);
 });
