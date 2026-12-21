@@ -8,7 +8,7 @@ specification, unit and unit price) are skipped, so it is safe to run twice.
 The JSON is private business data: keep it outside the public repo.
 """
 import json, sys
-from erp_rest import get, req, nid
+from erp_rest import get, req
 
 path = next((a for a in sys.argv[1:] if not a.startswith('--')), None)
 if not path:
@@ -24,6 +24,8 @@ new = [q for q in quotes if key(q) not in seen]
 print(f'{len(quotes)} quotes in file, {len(quotes) - len(new)} already loaded, {len(new)} to insert')
 if '--apply' not in sys.argv:
     raise SystemExit('Dry run. Add --apply to insert.')
-for q in new:
-    req('POST', '/rest/v1/price_quotes', {'id': nid('PQ', 'price_quotes'), **q})
+ids = [int(x['id'].split('-')[-1]) for x in get('/rest/v1/price_quotes?select=id')]
+next_id = max(ids, default=0) + 1
+for offset, q in enumerate(new):
+    req('POST', '/rest/v1/price_quotes', {'id': f'PQ-{next_id + offset}', **q})
 print('inserted', len(new))
