@@ -36,7 +36,15 @@ function paymentFields() {
   ];
 }
 
+// A collection whose notes start with "UNCONFIRMED:" has been reported by a
+// manager but not yet confirmed by the station. Its litres still count for
+// site stock, but it is left out of what we owe until the station confirms.
+export function isUnconfirmedCollection(c) {
+  return /^\s*UNCONFIRMED:/i.test(c?.notes || '');
+}
+
 function collectionAmount(c) {
+  if (isUnconfirmedCollection(c)) return 0;
   return (c.litres || 0) * (c.unitPrice || 0);
 }
 
