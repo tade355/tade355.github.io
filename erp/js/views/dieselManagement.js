@@ -222,7 +222,8 @@ export function renderSiteDistributionTab(container, options={}) {
     "Calculated site stock: opening balance + deliveries − distribution = closing balance. Confirm it in Daily Reconciliation with a physical count.",
     actionSlot,
   ));
-  actionSlot.appendChild(el('button', { class: 'btn btn-primary', onClick: () => openBatchForm() }, 'Confirm Daily Dozer Diesel'));
+  actionSlot.appendChild(el('button', { class: 'btn btn-primary', onClick: () => import('./stationCollectionWizard.js').then((m) => m.openStationCollection(refresh)) }, '+ Collect, deliver and issue'));
+  actionSlot.appendChild(el('button', { class: 'btn btn-ghost', onClick: () => openBatchForm() }, 'Confirm Daily Dozer Diesel'));
   actionSlot.appendChild(el('button', { class: 'btn btn-ghost', onClick: () => openSupplyForm() }, '+ New Supply from Station'));
   actionSlot.appendChild(el('button', { class: 'btn btn-ghost', onClick: () => openOtherUseForm() }, '+ Other Diesel Use'));
   actionSlot.appendChild(el('button', { class: 'btn btn-ghost', onClick: () => openTankDrillForm() }, '+ Drill to Site Stock'));
