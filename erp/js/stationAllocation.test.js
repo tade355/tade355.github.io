@@ -76,3 +76,10 @@ test('prefill proposes the reported dozers that are not confirmed or already ent
     { equipment: 'A', reported: 10, hasConfirmation: false }, { equipment: 'B', reported: 20, hasConfirmation: false }, { equipment: 'C', reported: 30, hasConfirmation: true }] };
   assert.deepEqual(prefillFromReports(site).map((u) => [u.equipment, u.litres]), [['B', 20]]);
 });
+
+test('delivery on a later day than collection needs a reason', () => {
+  const c = { ...ok(), date: '2026-12-19', deliveryDate: '2026-12-20' };
+  assert.match(checkAllocation(c).errors.join(' '), /Diesel should reach the site the same day/);
+  assert.equal(checkAllocation({ ...c, reason: 'Truck broke down' }).complete, true);
+  assert.equal(checkAllocation({ ...ok(), date: '2026-12-19', deliveryDate: '2026-12-19' }).complete, true);
+});

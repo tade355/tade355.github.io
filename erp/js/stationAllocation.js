@@ -54,8 +54,12 @@ export function prefillFromReports(site) {
     .map((r) => ({ kind: 'Dozer', equipment: r.equipment, recipient: '', litres: round2(r.reported), fromReport: true }));
 }
 
-export function checkAllocation({ total, sites, reason }) {
+export function checkAllocation({ total, sites, reason, date, deliveryDate }) {
   const errors = [];
+  // The day's diesel is closed the same day: delivered to sites and issued or left in the site tank.
+  if (date && deliveryDate && deliveryDate !== date && !String(reason || '').trim()) {
+    errors.push(`Delivery is dated ${deliveryDate} but the diesel was collected on ${date}. Diesel should reach the site the same day; give the reason below.`);
+  }
   const totalL = n(total);
   if (!(totalL > 0)) errors.push('Enter the litres collected from the station.');
   if (!(sites || []).length) errors.push('Add at least one site to deliver to.');

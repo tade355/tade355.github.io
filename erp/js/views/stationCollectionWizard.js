@@ -51,7 +51,7 @@ export function openStationCollection(onSaved = () => {}) {
 
       const dateIn = el('input', { type: 'date' }); dateIn.value = header.date;
       const deliveryIn = el('input', { type: 'date' });
-      const stationSel = el('select', {}, FUEL_STATIONS.map((s) => el('option', { value: s }, s)));
+      const stationSel = el('select', {}, [...FUEL_STATIONS, 'Black market'].map((s) => el('option', { value: s }, s)));
       const totalIn = num('', (v) => { header.total = v; update(); }, 'Litres collected');
       const priceIn = num('', (v) => { header.unitPrice = v; priceTouched = true; update(); }, 'Price per litre');
       const basisSel = el('select', {}, ['Cash and carry', 'Credit'].map((s) => el('option', { value: s }, s)));
@@ -60,7 +60,7 @@ export function openStationCollection(onSaved = () => {}) {
       const setPrice = () => { if (!priceTouched) { const r = dieselRateAsOf(header.date, ''); priceIn.value = r ? String(r) : ''; header.unitPrice = priceIn.value; } };
       dateIn.addEventListener('change', () => { header.date = dateIn.value; setPrice(); renderSites(); });
       deliveryIn.addEventListener('change', () => { header.deliveryDate = deliveryIn.value; renderSites(); });
-      stationSel.addEventListener('change', () => { header.station = stationSel.value; });
+      stationSel.addEventListener('change', () => { header.station = stationSel.value; if (header.station === 'Black market') { basisSel.value = 'Cash and carry'; header.paymentBasis = 'Cash and carry'; } update(); });
       basisSel.addEventListener('change', () => { header.paymentBasis = basisSel.value; });
       refIn.addEventListener('input', () => { header.reference = refIn.value; });
       notesIn.addEventListener('input', () => { header.notes = notesIn.value; });
@@ -69,13 +69,13 @@ export function openStationCollection(onSaved = () => {}) {
       const sitesBox = el('div', { class: 'station-sites' });
       const summary = el('div', { class: 'station-summary', role: 'status' });
       const problems = el('ul', { class: 'station-problems' });
-      const reasonIn = el('textarea', { rows: '2', placeholder: 'Why this differs from what the manager reported (needed only when it differs)' });
+      const reasonIn = el('textarea', { rows: '2', placeholder: 'Reason, needed only if delivery is on a later day or a figure differs from the manager's report' });
       reasonIn.addEventListener('input', () => { header.reason = reasonIn.value; update(); });
       const saveBtn = el('button', { type: 'button', class: 'btn btn-primary' }, 'Save collection and distribution');
       const status = el('p', { role: 'status' });
 
       function update() {
-        const r = checkAllocation({ total: header.total, sites, reason: header.reason });
+        const r = checkAllocation({ total: header.total, sites, reason: header.reason, date: header.date, deliveryDate: header.deliveryDate });
         summary.className = 'station-summary ' + (r.complete ? 'station-ok' : 'station-open');
         summary.textContent = `Collected ${Number(header.total) || 0} L · delivered to sites ${r.delivered} L · `
           + (Math.abs(r.inTransit) <= 0.005 ? 'nothing left in transit' : `${r.inTransit > 0 ? 'still in transit' : 'over by'} ${Math.abs(r.inTransit)} L`)
@@ -127,7 +127,7 @@ export function openStationCollection(onSaved = () => {}) {
       }
 
       saveBtn.addEventListener('click', async () => {
-        const r = checkAllocation({ total: header.total, sites, reason: header.reason });
+        const r = checkAllocation({ total: header.total, sites, reason: header.reason, date: header.date, deliveryDate: header.deliveryDate });
         if (!r.complete) return;
         const rows = buildRecords({ ...header, sites, distributedBy: getCurrentUserId() });
         const created = [];
@@ -144,9 +144,9 @@ export function openStationCollection(onSaved = () => {}) {
       });
 
       container.append(
-        el('p', {}, 'Follow the diesel as it moves: collected at the station (step 1), delivered to each project site (step 2), then issued from the site to dozers or other uses (step 3). A site can only issue what it holds. Litres left in its tank stay as site stock.'),
+        el('p', {}, 'Use this for every collection, including black-market purchases (choose Black market as the station). Diesel should be delivered and accounted for the same day. Follow the diesel as it moves: collected at the station (step 1), delivered to each project site (step 2), then issued from the site to dozers or other uses (step 3). A site can only issue what it holds. Litres left in its tank stay as site stock.'),
         el('div', { class: 'form-grid-2' }, [field('Step 1: date collected at station', dateIn), field('Station', stationSel), field('Litres collected', totalIn), field('Price per litre (₦)', priceIn),
-          field('Payment basis', basisSel), field('Reference', refIn), field('Delivered to site on (if a later day)', deliveryIn)]),
+          field('Payment basis', basisSel), field('Reference', refIn), field('Delivered to site on (leave blank if same day)', deliveryIn)]),
         field('Notes', notesIn),
         el('h4', {}, 'Steps 2 and 3: deliveries and issues'), sitesBox, reasonIn,
         el('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { sites.push({ project: '', litres: '', openingStock: 0, reportRows: [], uses: [] }); renderSites(); } }, '+ Add site'),
