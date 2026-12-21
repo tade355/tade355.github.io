@@ -18,6 +18,9 @@ CONFIG = (ROOT / 'erp/js/store.js').read_text()
 TABLES = re.findall(r"^\s+(\w+): \{ table: '(\w+)'(?:, prefix: '[^']*')?(?:, child: \{ key: '(\w+)', table: '(\w+)', fk: '(\w+)' \})?", CONFIG, re.M)
 
 
+ORDER = {'erp_module_status': 'module_key'}  # tables with no id column
+
+
 def camel(k):
     return re.sub(r'_([a-z0-9])', lambda m: m.group(1).upper(), k)
 
@@ -43,7 +46,7 @@ def main():
     for key, table, ckey, ctable, cfk in TABLES:
         child = (ckey, ctable, cfk) if ckey else None
         select = f'*,{ctable}(*)' if child else '*'
-        rows = get_all(f'/rest/v1/{table}?select={select}&order=id')
+        rows = get_all(f'/rest/v1/{table}?select={select}&order={ORDER.get(table, "id")}')
         snapshot[key] = [camel_row(r, child) for r in rows]
         counts[key] = len(rows)
     out = folder / f'emagrims-erp-backup-{datetime.date.today().isoformat()}.json'

@@ -108,7 +108,7 @@ export function renderFuelWorkflow(container,{approvalsOnly=false,costsOnly=fals
   const controls=el('div',{class:'filter-bar'});
   const project=el('select',{'aria-label':'Workflow project'},[el('option',{value:''},'All permitted projects'),
     ...filterByProject(selectableProjects(store.get('projects')),'name').map(p=>el('option',{value:p.name},p.name))]);
-  const state=el('select',{'aria-label':'Workflow status'},['All statuses','Submitted','Reviewed','Approved','Partially Collected','Collected','Partially Paid','Paid','Rejected'].map(x=>el('option',{value:x},x)));
+  const state=el('select',{'aria-label':'Workflow status'},['Open requests','All statuses','Submitted','Reviewed','Approved','Partially Collected','Collected','Partially Paid','Paid','Rejected'].map(x=>el('option',{value:x},x)));
   const message=el('p',{role:'status',class:'section-subtitle'});
   const list=el('div',{class:'approval-card-list'});
   const reload=el('button',{class:'btn btn-ghost',type:'button',onClick:()=>load()},'Refresh workflow');
@@ -178,7 +178,8 @@ export function renderFuelWorkflow(container,{approvalsOnly=false,costsOnly=fals
     if(approvalsOnly) rows=rows.filter(r=>['Submitted','Reviewed'].includes(r.status));
     if(costsOnly) rows=rows.filter(r=>r.kind==='Cost');
     if(project.value) rows=rows.filter(r=>r.project===project.value);
-    if(state.value!=='All statuses') rows=rows.filter(r=>r.status===state.value);
+    if(state.value==='Open requests') rows=rows.filter(r=>!['Rejected','Paid'].includes(r.status));
+    else if(state.value!=='All statuses') rows=rows.filter(r=>r.status===state.value);
     rows=rows.slice().sort(compareRequestSubmissions);
     list.replaceChildren();
     message.textContent=costsOnly?'You can update your reimbursement request while it awaits approval. Once approved or paid, submit a new request for any additional cost.':'Reported costs affect the date incurred. Unapproved costs are provisional; later payments reduce the payable without adding the cost again.';
@@ -207,7 +208,7 @@ export function renderFuelWorkflow(container,{approvalsOnly=false,costsOnly=fals
         el('p',{},r.kind==='Fuel'?r.data.station+' · '+formatDate(r.data.supplyDate)+' · '+r.data.supplyMethod:r.data.description+' · Incurred '+formatDate(r.data.incurredDate)+(r.data.incurredTo&&r.data.incurredTo!==r.data.incurredDate?' to '+formatDate(r.data.incurredTo):'')+(r.data.equipment?' · '+r.data.equipment:'')),
         el('p',{},'Outstanding: '+formatCurrency(r.data.supplyMethod==='Site stock'?0:workflowOutstanding(r))),actions]));
     }
-    if(!rows.length)list.append(el('p',{},'No matching workflow records.'));
+    if(!rows.length)list.append(el('p',{},(state.value==='Open requests'?'No open requests. Choose Rejected or All statuses to see earlier ones.':'No matching workflow records.')));
   }
   project.addEventListener('change',draw);state.addEventListener('change',draw);load();
 }
