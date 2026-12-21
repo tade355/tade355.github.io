@@ -69,7 +69,7 @@ export function openStationCollection(onSaved = () => {}) {
       const sitesBox = el('div', { class: 'station-sites' });
       const summary = el('div', { class: 'station-summary', role: 'status' });
       const problems = el('ul', { class: 'station-problems' });
-      const reasonIn = el('textarea', { rows: '2', placeholder: 'Reason, needed only if delivery is on a later day or a figure differs from the manager's report' });
+      const reasonIn = el('textarea', { rows: '2', placeholder: "Reason, needed only if delivery is on a later day or a figure differs from the manager's report" });
       reasonIn.addEventListener('input', () => { header.reason = reasonIn.value; update(); });
       const saveBtn = el('button', { type: 'button', class: 'btn btn-primary' }, 'Save collection and distribution');
       const status = el('p', { role: 'status' });
