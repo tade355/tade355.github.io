@@ -194,7 +194,6 @@ export function renderDashboard(container) {
     const pendingFundRequests = store.get('fundRequests').filter((r) => r.status === 'Pending').length;
     const pendingLeave = store.get('leaveRequests').filter((r) => r.status === 'Pending').length;
     const pendingVouchers = store.get('fuelingVouchers').filter((r) => r.status === 'Pending Approval').length;
-    const outstandingApprovals = pendingFundRequests + pendingLeave + pendingVouchers;
     const lastBackup = store.getLastBackupAt();
 
     // Greeting — a personal, time-of-day touch only makes sense when the
@@ -293,10 +292,6 @@ export function renderDashboard(container) {
       statCard({
         icon: 'users', label: 'Active staff', value: String(employees.filter((e) => e.status === 'Active').length),
         hint: 'Employment status; attendance is tracked separately', href: '#/hr',
-      }),
-      statCard({
-        icon: 'clipboard', label: 'Approvals requiring action', value: String(outstandingApprovals),
-        tone: outstandingApprovals ? 'warning' : 'good', href: '#/fundRequests?tab=Approvals',
       }),
     ]));
 
