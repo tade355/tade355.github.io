@@ -3,10 +3,11 @@ import {store} from '../store.js';
 import {getCurrentUser} from '../session.js';
 import {hasFinanceAccess} from '../roleAccess.js';
 import {todayISOString} from '../dateUtils.js';
-import {el,formatCurrency} from '../utils.js';
+import {el,formatCurrency,formatDate} from '../utils.js';
 import {sectionHeader,renderTable,statCard} from '../ui.js';
 import {printHtmlReport} from '../print.js';
 import {buildRentalStatement,rentalStatementAssets,rentalVendorKey} from '../rentalStatement.js';
+import {buildVendorAccountStatement} from '../vendorAccountStatement.js';
 import {buildRentalStatementHtml,rentalStatementBodyHtml} from '../rentalStatementHtml.js';
 
 export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
@@ -21,6 +22,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
  const selected=new Set(saved.dozers),selection=el('span'),choices=el('div',{class:'rental-statement-dozers'});
  const picker=el('details',{class:'rental-statement-picker'},[el('summary',{},[el('strong',{},'Dozers'),selection]),choices]);
  const summary=el('div',{class:'stat-grid'}),status=el('p',{class:'section-subtitle',role:'status'}),vendorsTable=el('div'),dozersTable=el('div');
+ const accountPanel=el('div');
  const pdf=el('button',{type:'button',class:'btn btn-primary'},'Print / Save PDF');
  const html=el('a',{href:'#',class:'btn btn-ghost',download:'rental-statement.html'},'Download HTML');
  const actions=el('div',{class:'toolbar-actions'},[pdf,html]);
@@ -30,7 +32,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
    el('label',{class:'filter-field'},[el('span',{},'From (blank = cycle start)'),from]),el('label',{class:'filter-field'},[el('span',{},'Through'),to]),
    el('label',{class:'filter-field'},[el('span',{},'Vendor'),vendor]),picker,
   ]),status,summary,el('h3',{class:'subsection-title'},'Vendor balances'),vendorsTable,
-  el('h3',{class:'subsection-title'},'Dozer balances'),dozersTable,
+  el('h3',{class:'subsection-title'},'Dozer balances'),dozersTable,accountPanel,
  ]);container.append(panel);
  const filterState=()=>({from:from.value,to:to.value,vendor:vendor.value,dozers:[...selected]});
  const context=()=>({inventory:store.get('inventory'),operations:store.get('operations'),credits:store.get('dozerRentalCredits'),vendorCredits:store.get('dozerVendorCredits'),fundRequests:store.get('fundRequests'),fundRequestPayments:store.get('fundRequestPayments'),expenses:store.get('expenses'),vendorCharges:store.get('rentalVendorCharges'),vendorCheckpoints:store.get('rentalVendorCheckpoints'),checkpointPayments:store.get('rentalVendorCheckpointPayments'),vendorCreditsUnavailable:!!store.getHealth().dozerVendorCredits?.optionalUnavailable,transfers:store.get('dozerRentalTransfers'),rateHistory:store.get('dozerRateHistory'),unallocatedPayments});
@@ -43,6 +45,27 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
    check.addEventListener('change',()=>{check.checked?selected.add(asset.name):selected.delete(asset.name);refresh();});
    return el('label',{},[check,asset.name]);
   }));
+ }
+ // Account statement behind each accepted vendor balance: stored lines plus rental calculated from work records.
+ function drawAccountStatements(){
+  accountPanel.replaceChildren();
+  const checkpoints=store.get('rentalVendorCheckpoints'),lines=store.get('vendorAccountLines');
+  for(const base of current.acceptedBases){
+   const checkpoint=checkpoints.find(c=>rentalVendorKey(c.vendor)===base.vendorKey&&c.asOf===base.asOf);
+   if(!checkpoint||!lines.some(l=>l.checkpointId===checkpoint.id))continue;
+   const asOfRows=buildRentalStatement(context(),{to:checkpoint.asOf,vendor:base.vendorKey}).rows;
+   const account=buildVendorAccountStatement({checkpoint,lines,rows:asOfRows});
+   const table=el('div');
+   accountPanel.append(el('h3',{class:'subsection-title'},base.vendor+' account statement to close of work on '+formatDate(checkpoint.asOf)),
+    el('p',{class:'section-subtitle'},'Balance owed: positive = we owe the vendor; brackets = the vendor holds our advance. Rental lines are calculated from work records (up to 8 hours a day, dated rate, agreed minimum days).'),table,
+    el('p',{role:'status',class:account.matches?'text-good':'text-critical'},account.matches?'Closing balance '+formatCurrency(account.closing)+' matches the accepted balance.':'Closing balance '+formatCurrency(account.closing)+' differs from the accepted balance '+formatCurrency(account.accepted)+' by '+formatCurrency(Math.abs(account.difference))+'. Review before relying on it.'));
+   const owedText=value=>value<0?'('+formatCurrency(-value)+')':formatCurrency(value);
+   renderTable(table,{priorityColumns:['entry','balance'],compactColumns:['dateLabel','entry','charged','paid','balance'],columns:[
+    {key:'dateLabel',label:'Date'},{key:'entry',label:'Entry',wrap:true},{key:'reference',label:'Reference'},
+    {key:'charged',label:'Charged',render:r=>r.charged?formatCurrency(r.charged):''},{key:'paid',label:'Paid',render:r=>r.paid?formatCurrency(r.paid):''},
+    {key:'balance',label:'Balance owed',render:r=>el('strong',{},owedText(r.balance))},
+   ],rows:[...account.entries,{dateLabel:'Totals / closing balance',entry:'',reference:'',charged:account.charged,paid:account.paid,balance:account.closing}]});
+  }
  }
  function refresh(){
   container._rentalStatementFilters=filterState();selection.textContent=selected.size?' — '+selected.size+' selected':' — All';
@@ -62,6 +85,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
     {key:'vendorCredit',label:'Separate vendor credit',render:r=>amount(r,'vendorCredit')},
     {key:'balance',label:'Balance (− debit / + credit)',render:r=>balanceAmount(r,'balance')},{key:'balanceStatus',label:'Balance meaning',wrap:true},
    ],rows:current.vendors,emptyText:'No rented dozers match these filters.'});
+   drawAccountStatements();
    renderTable(dozersTable,{priorityColumns:['equipment','vendor','balance'],compactColumns:['equipment','vendor','hours','days','balance'],columns:[
     {key:'equipment',label:'Dozer'},{key:'vendor',label:'Vendor'},{key:'hours',label:'Owner hours',render:r=>r.hours.toFixed(2)},
     {key:'days',label:'8-hour days',render:r=>r.days.toFixed(2)},{key:'minimumTopUp',label:'Minimum-day top-up',render:r=>r.minimumDays?(r.minimumTopUp?formatCurrency(r.minimumTopUp)+' ('+r.minimumTopUpDays.toFixed(2)+' of '+r.minimumDays+' min. days)':'Minimum '+r.minimumDays+' days met'):'—'},{key:'openingBalance',label:'Opening',render:r=>balanceAmount(r,'openingBalance')},
@@ -69,7 +93,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
     {key:'transferIn',label:'Credit moved in',render:r=>amount(r,'transferIn')},{key:'transferOut',label:'Credit moved out',render:r=>amount(r,'transferOut')},
     {key:'balance',label:'Balance (− debit / + credit)',render:r=>balanceAmount(r,'balance')},
    ],rows:current.rows});
-  }catch(error){current=null;status.textContent=error.message;summary.replaceChildren();vendorsTable.replaceChildren();dozersTable.replaceChildren();pdf.disabled=true;}
+  }catch(error){current=null;status.textContent=error.message;summary.replaceChildren();vendorsTable.replaceChildren();dozersTable.replaceChildren();accountPanel.replaceChildren();pdf.disabled=true;}
  }
  const exportModel=()=>{
   if(!hasFinanceAccess(getCurrentUser()))throw new Error('Finance access is required.');
