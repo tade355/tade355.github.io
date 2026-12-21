@@ -100,7 +100,7 @@ export function renderOperationsMap(container) {
   let layerGroups = {};
 
   // One stable colour per dozer (alphabetical over every dozer on this map) so a dozer keeps its colour when filters change.
-  const dozerNames = [...new Set(baseRows.filter((r) => (r.attachments || []).some(isTrackAttachment)).map((r) => r.equipment || 'Unknown'))].sort();
+  const dozerNames = [...new Set(baseRows.map((r) => r.equipment || 'Unknown'))].sort();
   const dozerColours = dozerColourMap(dozerNames);
   const dozerColour = (name) => dozerColours[name || 'Unknown'];
 

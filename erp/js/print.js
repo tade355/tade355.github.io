@@ -828,8 +828,9 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
   const withGeo = entries.filter((e) => e.geometries.length);
   const dates = [...new Set(withGeo.map((e) => e.date))].sort();
   // Printed boundaries are coloured by dozer, matching the on-screen map key.
-  const dozerColourOf = { ...dozerColourMap(withGeo.map((e) => e.equipment)), ...(dozerColours || {}) };
-  const dozerKey = [...new Set(withGeo.map((e) => e.equipment || 'Unknown'))].sort();
+  const dozerColourOf = { ...dozerColourMap([...withGeo, ...unmapped].map((e) => e.equipment)), ...(dozerColours || {}) };
+  // The key lists every dozer in the table, including those reported without a KML yet.
+  const dozerKey = [...new Set([...withGeo, ...unmapped].map((e) => e.equipment || 'Unknown'))].sort();
   const colored = withGeo
     .slice()
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
@@ -861,7 +862,6 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
   const totalReportedLabel = allUnits.size === 1
     ? `${[...colored, ...reportedOnly].reduce((sum, e) => sum + (Number(e.quantity) || 0), 0).toFixed(2)} ${[...allUnits][0]}`
     : '—';
-  const noKmlDozers = [...new Set(reportedOnly.map((u) => u.equipment))].filter((d) => !dozerKey.includes(d)).sort();
   const distinctGroups = [...groupByFingerprint.values()];
   const coverageGroups=mapCoverageGroups(colored);
   const auditedKeys=new Set(coverageGroups.flatMap(g=>g.dozers.map(d=>coverageEntryKey({...g,equipment:d.equipment}))));
@@ -873,6 +873,18 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
     : distinctGroups.length && (units.size === 1 || colored.every(e=>e.coverage))
     ? `${measuredTotal.toFixed(coverageGroups.length?4:2)} Ha`
     : '—';
+  const mappedDozerNames = new Set(withGeo.map((e) => e.equipment || 'Unknown'));
+  const noKmlDozers = [...new Set(reportedOnly.map((u) => u.equipment || 'Unknown'))].filter((d) => !mappedDozerNames.has(d)).sort();
+  // One table: records with a KML and records the manager reported without one, in date order.
+  // Variance = mapped − reported, so a record with no KML shows its whole reported area as unmapped.
+  const tableRows = [
+    ...colored.map((e) => ({ ...e, mapped: e.measuredHa, variance: e.measuredHa === null ? null : e.groupVariance })),
+    ...reportedOnly.map((u) => ({ ...u, color: dozerColourOf[u.equipment || 'Unknown'], mapped: null, variance: u.unit === 'Ha' ? -(Number(u.quantity) || 0) : null })),
+  ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.equipment).localeCompare(String(b.equipment))));
+  const reportedSum = [...colored, ...reportedOnly].reduce((sum, e) => sum + (Number(e.quantity) || 0), 0);
+  const measuredNumeric = autoCoverage.groups.length ? autoCoverage.totalHa : (distinctGroups.length ? measuredTotal : null);
+  const totalVarianceLabel = allUnits.size === 1 && [...allUnits][0] === 'Ha' && measuredNumeric !== null
+    ? `${measuredNumeric - reportedSum >= 0 ? '+' : ''}${(measuredNumeric - reportedSum).toFixed(2)} Ha` : '';
 
   const html = `
     ${letterhead('OPERATIONS MAP', periodLabel)}
@@ -893,7 +905,7 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
     <table class="print-table">
       <thead><tr><th></th><th>Date</th><th>Operator</th><th>Equipment</th><th>Operation</th><th>Reported</th><th>GPS boundary area</th><th>Variance</th></tr></thead>
       <tbody>
-        ${colored.length ? colored.map((e) => `
+        ${tableRows.length ? tableRows.map((e) => `
           <tr>
             <td><span class="print-map-swatch" style="background:${e.color}"></span></td>
             <td>${formatDate(e.date)}</td>
@@ -901,26 +913,15 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
             <td>${e.equipment || '—'}</td>
             <td>${e.operationType || '—'}</td>
             <td>${e.quantity ?? '—'} ${e.unit || ''}</td>
-            <td>${e.measuredHa === null ? '—' : `${e.measuredHa.toFixed(e.coverage?4:2)} Ha`}</td>
-            <td>${e.measuredHa === null || e.groupVariance===null ? '—' : `${(e.groupVariance >= 0 ? '+' : '')}${e.groupVariance.toFixed(2)} Ha`}</td>
+            <td>${e.mapped === null ? '—' : `${e.mapped.toFixed(e.coverage?4:2)} Ha`}</td>
+            <td>${e.variance === null || e.variance === undefined ? '—' : `${(e.variance >= 0 ? '+' : '')}${e.variance.toFixed(2)} Ha`}</td>
           </tr>
         `).join('') : '<tr><td colspan="8">No boundaries in this range.</td></tr>'}
-        ${reportedOnly.map((u) => `
-          <tr>
-            <td><span class="print-map-swatch" style="background:#fff;border:1px dashed #888"></span></td>
-            <td>${formatDate(u.date)}</td>
-            <td>${u.operatorName || 'Unknown'}</td>
-            <td>${u.equipment || '—'}</td>
-            <td>${u.operationType || '—'}</td>
-            <td>${u.quantity ?? '—'} ${u.unit || ''}</td>
-            <td><em>No KML yet</em></td>
-            <td>—</td>
-          </tr>`).join('')}
       </tbody>
-      <tfoot><tr><td colspan="5">Total</td><td>${totalReportedLabel}</td><td>${totalMeasuredLabel}</td><td></td></tr></tfoot>
+      <tfoot><tr><td colspan="5">Total</td><td>${totalReportedLabel}</td><td>${totalMeasuredLabel}</td><td>${totalVarianceLabel || '—'}</td></tr></tfoot>
     </table>
     ${distinctGroups.length ? '<div class="print-block"><p>Measured (KML) is the enclosed area of the boundary walked/driven with GPS, computed directly from the attached KML/GPX file — an independent check against the Reported figure from the Daily Operations record, not a replacement for it. When two or more records share the same attached file (one boundary covering several dozers\' combined work), Measured is only counted once in the Total, and Variance compares against that group\'s combined Reported total rather than any single record\'s Reported alone.</p></div>' : ''}
-    ${reportedOnly.length ? `<div class="print-block"><p><strong>${reportedOnly.length} record(s)</strong> in the table above were reported by the manager but have no KML/GPX boundary yet (marked “No KML yet”); their reported area counts in the Reported total but not in the measured total.${noKmlDozers.length ? ` Dozers with no boundary at all in this period: <strong>${noKmlDozers.join(', ')}</strong>.` : ''}</p></div>` : ''}
+    ${reportedOnly.length ? `<div class="print-block"><p>A dash in the GPS boundary column means the manager reported that work but no KML/GPX has been uploaded yet; its reported area counts in the Reported total and shows in Variance as unmapped.${noKmlDozers.length ? ` Dozers with no boundary at all in this period: <strong>${noKmlDozers.join(', ')}</strong>.` : ''}</p></div>` : ''}
   `;
   await renderAndWaitForImages(html);
 }
