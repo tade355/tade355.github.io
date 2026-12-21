@@ -59,5 +59,5 @@ export function startUsageMonitor(user) {
    push('location');void flush();button.textContent='Location not shared';
   },{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
  });
- notice.append(text,button);document.getElementById('userBadge')?.appendChild(notice);
+ notice.append(text,button);document.getElementById('sidebarUsageNotice')?.appendChild(notice);
 }

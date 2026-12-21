@@ -42,13 +42,13 @@ Open the ERP in a browser and you'll see a **"Sign in to Emagrims ERP"** screen 
 
 ### Logging out / changing your password
 
-At the bottom of the sidebar, under your name and access tier, there are a couple of links (Admin also sees **Backup & Data** here — see [section 18](#18-backup--data)):
+At the bottom of the sidebar, tap your name to open your account menu. Administrative tools are grouped under **Admin tools**, showing only the tools your account can access:
 - **Change Password** — opens a form asking for a **New Password** (minimum 6 characters). Use this any time, including right after your Admin gives you a temporary password.
 - **Log Out** — ends your session and returns you to the login screen.
 
 ### Theme
 
-Three buttons in the sidebar footer — **🖥 Auto**, **☀ Light**, **🌙 Dark** — switch the app's color scheme. Auto follows your device's system setting. Your choice is remembered on that browser/device.
+Open **Settings** in the sidebar footer, then choose **Auto**, **Light** or **Dark** under Appearance. Auto follows your device's system setting. Your choice is remembered on that browser/device. Settings also contains the activity notice, optional approximate-location sharing and the company website link.
 
 ---
 
@@ -57,9 +57,10 @@ Three buttons in the sidebar footer — **🖥 Auto**, **☀ Light**, **🌙 Dar
 | Element | Where | What it does |
 |---|---|---|
 | **Sidebar navigation** | Left | The full list of modules you have access to (see [Access Tiers](#3-access-tiers--who-can-see-what) — items you can't access simply don't appear). On a phone/narrow screen, tap the ☰ menu icon in the top bar to open/close it. |
-| **↻ Refresh Data** | Sidebar footer | Every screen loads from a shared, central database — if a colleague changed something while you were looking at a page, this button re-fetches everything and reloads the current view. The app also refreshes automatically in the background whenever you switch back to the tab, and every 90 seconds while it's open, but those background refreshes never interrupt what you're doing (they won't close a form you have open) — only clicking Refresh Data or navigating to a new page shows you the freshest data on screen. |
-| **↗ Company website (LinkedIn)** | Sidebar footer | Opens Emagrims Ltd's LinkedIn page in a new tab. |
-| **User badge** | Sidebar footer | Shows your name and access tier, plus Change Password / Log Out (and, for Admin, a Backup & Data link — it's not in the main nav list since it's a low-use admin tool). |
+| **Refresh** | Sidebar footer | Refreshes the loaded records and current page. The adjacent status shows the last successful refresh time in WAT, or warns when data is unavailable. Other pages load their own records when opened. Background refreshes run on returning to the tab and every ten minutes while visible, without closing forms. |
+| **Company website (LinkedIn)** | Settings, Help and about | Opens Emagrims Ltd's LinkedIn page in a new tab. |
+| **Account menu** | Name and role in the sidebar footer | Opens Change Password and Log Out. |
+| **Admin tools** | Sidebar footer, permitted accounts only | Groups Staff Activity Monitor, Operator Allowance Review and Backup & Data according to the existing access rules. |
 
 ---
 

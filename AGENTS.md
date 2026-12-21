@@ -96,6 +96,10 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-21 (Codex): Sidebar footer uses a compact account menu, permission-filtered Admin tools, Settings with existing theme/location controls and company link, plus a small Refresh control with WAT sync status. Menus close on Escape, outside click and navigation. Existing callbacks, data loading and permissions are retained. Main/index were recently changed by the approvals work; this update only replaces footer wiring and versions its module graph.
+  Waiting on owner: nothing. No SQL, financial records or calculation changes.
+  Next agent: tools/sidebar_footer_smoke.cjs covers phone/desktop roles, keyboard/focus, themes, explicit location consent, permitted links and refresh success/failure. Keep location sharing optional and the activity notice in Settings.
+
 - 2026-12-21 (Claude): Approvals screen: bulk actions for fund requests (erp/js/bulkApprovalRules.js, bulkApprovals.js, views/approvals.js). Checkbox per request in the 'Awaiting my signature' queue, 'Select clean requests', Approve/Recommend selected, Reject selected (reason required), filters by category and age, oldest-first sort, 'Waiting N days' label from 14 days. Each request still goes through decide_fund_request_signature with its own hash/revision, at its full requested amount (bulk never reduces an amount). 'Clean' excludes possible duplicates, incomplete beneficiary details and requests of 500,000 or more.
   Waiting on owner: nothing. No migrations. Tested with a stubbed CEO session and the write RPC blocked; the real CEO/COO flow was not exercised.
   Next agent: reviewFlags in bulkApprovalRules.js only catches same-wording/same-amount duplicates; overlapping 'outstanding allowance' balances need a person.
@@ -133,14 +137,6 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
   Waiting on owner: nothing for this code fix. No database rows, tank readings, rates or consumption records changed; no SQL migration.
   Next agent: reportDieselPreview.test.js, tools/diesel_safeguards_smoke.cjs and tools/multi_activity_smoke.cjs cover physical zero, confirmed/pending supply, edited reports and mobile/desktop. Preserve the single displayed/saved calculated balance and separate physical readings.
 
-- 2026-12-18 (Codex): Resource Management > Diesel > Diesel Statement adds a read-only date-range report with historical multi-dozer selection, six agreed default columns, optional ordered columns, per-user column preferences, preview, Print, PDF, HTML and formula-based Excel. Downloads use complete scoped data, not the paged preview. Approved corrections are explained; unexplained saved-balance gaps are flagged without invented deductions. Physical readings stay separate.
-  Waiting on the owner: nothing for this feature; no migration or financial/data changes. Existing unrelated migration setup notices remain as previously documented.
-  Next agent: run dieselStatement unit tests and tools/diesel_statement_smoke.cjs. The tab lazily loads only five collections; PDF-LIB 1.17.1 and ExcelJS load only on export. Keep project scope, hidden numeric-only Excel basis, all-row exports and unknown-versus-zero handling intact. Unselected source remarks are not copied into reconciliation footnotes.
-
-
-- 2026-12-19 (Claude): Machine Status & Maintenance has a Suggested problems tab (`views/dozerProblemSuggestions.js`, rules in `dozerProblemSuggest.js`, numbers in `rules.js`). It reads Pending/Approved/Paid requests (and Breakdown/Repair maintenance logs as extra evidence) that name a dozer, classifies the wording by a keyword table, and lists a suggestion when the same problem type is requested again within 30 days (5 for routine oil and top-ups, `DOZER_PROBLEM_ROUTINE_COUNT`), the wording says a part has failed, or one dozer has 500,000 or more requested in 14 days. Resends are merged by `uniqueFinancialRecords`; only names in the fleet register count as a dozer (a request naming two dozers shares its amount); "hydraulic oil", "transmission and hydraulic" and "topping" are servicing, not faults. Nothing is written until a person clicks Confirm (raises a normal `dozer_issues` case, text starts `[Suggested: Type]`) or Dismiss (remembered in `dozer_problem_decisions`; a newer request brings it back).
-  Waiting on the owner: nothing to run (20261218_dozer_movements.sql and 20261219_dozer_problem_decisions.sql were run on 19 Dec; checked read-only). The 500,000 spend limit, the 5-request oil threshold and the keyword table are my assumptions: tell me the right figures and any wording that is missed or wrongly caught. On live data from 15 Oct the rules gave 8 suggestions.
-  Next agent: `tools/dozer_problem_smoke.cjs` covers Confirm, Dismiss and the missing-table notice; `el()` writes `disabled: false` as the attribute `disabled="false"`, so set `.disabled` after creating a button. Suggestions only use requests the viewer may read, so a supervisor sees fewer than Admin. 694 tests pass.
 
 
 ## Migrations

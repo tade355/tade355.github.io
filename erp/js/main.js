@@ -7,6 +7,7 @@ import { getCurrentUser, getCurrentTier, canAccessRoute } from './session.js';
 import { showLoginForm } from './userGate.js';
 import { restoreSession, logout, changePassword } from './auth.js';
 import { initThemeSwitch } from './theme.js';
+import { initSidebarFooter } from './sidebarFooter.js';
 import { setNavigationUser } from './navigationState.js';
 
 import {dataForRoute,dataForModule} from './dataRequirements.js';
@@ -16,7 +17,7 @@ const viewContainer = document.getElementById('view');
 const sidebar = document.getElementById('sidebar');
 const menuToggle = document.getElementById('menuToggle');
 const refreshBtn = document.getElementById('refreshDataBtn');
-const userBadge = document.getElementById('userBadge');
+let footerUI;
 const globalSearchBtn = document.getElementById('globalSearchBtn');
 const loadingScreen = document.getElementById('loadingScreen');
 const loadingMessage = document.getElementById('loadingMessage');
@@ -63,39 +64,17 @@ function openChangePasswordForm() {
 }
 
 function renderUserBadge() {
-  userBadge.innerHTML = '';
   const user = getCurrentUser();
   if (!user) return;
-
-  // Routes flagged hideFromNav skip the main sidebar list (low daily-use,
-  // admin-only tools) and surface here instead, next to account actions.
-  const footerLinks = ROUTES
-    .filter((route) => route.hideFromNav && !route.legacyAlias && canAccessRoute(route) && (!route.guard || route.guard()))
-    .map((route) => el('a', { href: `#/${route.path}`, class: 'user-badge-switch' }, route.label));
-
-  userBadge.appendChild(el('div', { class: 'user-badge' }, [
-    el('div', {}, [
-      el('span', { class: 'user-badge-name' }, user.name),
-      el('span', { class: 'user-badge-tier' }, getCurrentTier()),
-    ]),
-    el('div', { class: 'user-badge-actions' }, [
-      ...footerLinks,
-      el('button', {
-        type: 'button',
-        class: 'user-badge-switch',
-        onClick: openChangePasswordForm,
-      }, 'Change Password'),
-      el('button', {
-        type: 'button',
-        class: 'user-badge-switch',
-        onClick: async () => {
-          await (await import('./pushNotifications.js')).disablePushForCurrentDevice();
-          await logout();
-          window.location.reload();
-        },
-      }, 'Log Out'),
-    ]),
-  ]));
+  footerUI = initSidebarFooter({ user, tier: getCurrentTier(),
+    routes: ROUTES.filter(route => route.hideFromNav && !route.legacyAlias && canAccessRoute(route) && (!route.guard || route.guard())),
+    onChangePassword: openChangePasswordForm,
+    onLogout: async () => {
+      await (await import('./pushNotifications.js')).disablePushForCurrentDevice();
+      await logout();
+      window.location.reload();
+    },
+  });
 }
 
 
@@ -193,18 +172,26 @@ function initApp() {
     lastBackgroundRefresh = Date.now();
     try {
       await store.refreshLoaded();
+      const partial = Object.values(store.getHealth()).some(value => !value.ok && value.error);
+      footerUI?.setSyncStatus(partial ? 'partial' : 'success');
     } catch (err) {
+      footerUI?.setSyncStatus('error');
       console.warn('Background refresh failed.', err);
     }
   }
 
   refreshBtn.addEventListener('click', async () => {
     refreshBtn.disabled = true;
+    footerUI?.closeMenus();
+    footerUI?.setSyncStatus('refreshing');
     refreshBtn.textContent = 'Refreshing\u2026';
-    await silentRefresh(true);
-    await router.render();
-    refreshBtn.disabled = false;
-    refreshBtn.replaceChildren(ico('refresh'), 'Refresh Data');
+    try {
+      await silentRefresh(true);
+      await router.render();
+    } finally {
+      refreshBtn.disabled = false;
+      refreshBtn.replaceChildren(ico('refresh'), 'Refresh');
+    }
   });
 
   // ERP records still sync by refetching; web push delivers alerts. Refresh
