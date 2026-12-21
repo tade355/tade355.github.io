@@ -83,3 +83,29 @@ test('delivery on a later day than collection needs a reason', () => {
   assert.equal(checkAllocation({ ...c, reason: 'Truck broke down' }).complete, true);
   assert.equal(checkAllocation({ ...ok(), date: '2026-12-19', deliveryDate: '2026-12-19' }).complete, true);
 });
+
+test('diesel drilled back from a dozer becomes site stock that can be issued', () => {
+  const c = { total: 100, sites: [{ project: 'K', litres: 100, openingStock: 0, uses: [
+    { kind: 'Drill', equipment: 'EMG-003', litres: 150 }, { kind: 'Dozer', equipment: 'Shaibu', litres: 240 }] }] };
+  const r = checkAllocation(c);
+  assert.equal(r.complete, true);
+  assert.equal(r.sites[0].available, 250);
+  assert.equal(r.sites[0].remaining, 10);
+  c.sites[0].uses[1].litres = 251;
+  assert.match(checkAllocation(c).errors.join(' '), /holds only 250 L .* \+ 150 L drilled back/);
+});
+test('a dozer-to-dozer transfer does not touch site stock and needs two different dozers', () => {
+  const c = { total: 100, sites: [{ project: 'K', litres: 100, openingStock: 0, uses: [{ kind: 'Transfer', equipment: 'A', recipient: 'B', litres: 500 }] }] };
+  const r = checkAllocation(c);
+  assert.equal(r.complete, true);
+  assert.equal(r.sites[0].remaining, 100);
+  c.sites[0].uses[0].recipient = 'A';
+  assert.match(checkAllocation(c).errors.join(' '), /two different dozers/);
+});
+test('buildRecords writes drills and transfers with the right purpose', () => {
+  const rows = buildRecords({ date: '2026-12-13', station: 'Midejab Ltd', unitPrice: 1, paymentBasis: 'Cash and carry', sites: [{ project: 'K', litres: 10, uses: [
+    { kind: 'Drill', equipment: 'EMG-003', litres: 150 }, { kind: 'Transfer', equipment: 'A', recipient: 'B', litres: 20 }] }] });
+  const [d, t] = rows[0].distributions;
+  assert.deepEqual([d.purpose, d.equipment, d.recipient], ['Tank Drill', 'EMG-003', null]);
+  assert.deepEqual([t.purpose, t.equipment, t.recipient], ['Tank Transfer', 'A', 'B']);
+});

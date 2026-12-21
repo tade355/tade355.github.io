@@ -9,12 +9,17 @@
 //   sites = [{ project, litres, openingStock, reportRows, uses: [{ kind, equipment, recipient, litres }] }]
 //   reportRows = what managers already submitted for that site and day, one row per dozer:
 //   [{ equipment, reported, confirmed, hasConfirmation }] (from siteFuelComparisons)
-//   kind: 'Dozer' (needs equipment) or an other-use purpose (needs recipient)
+//   kind: 'Dozer' (needs equipment), an other-use purpose (needs recipient),
+//         'Drill'    = fuel drilled out of a dozer back into the site tank (adds to site stock),
+//         'Transfer' = fuel moved straight from one dozer to another (equipment -> recipient; no site stock change)
 
 const TOL = 0.005;
 const n = (v) => Number(v) || 0;
 export const round2 = (v) => Math.round(n(v) * 100) / 100;
 const sum = (rows) => rows.reduce((t, r) => t + n(r.litres), 0);
+export const isDrill = (u) => u.kind === 'Drill';
+export const isTransfer = (u) => u.kind === 'Transfer';
+const isIssue = (u) => !isDrill(u) && !isTransfer(u);
 
 export const OTHER_USES = [
   { value: 'Maintenance', label: 'Repair / maintenance' },
@@ -72,7 +77,12 @@ export function checkAllocation({ total, sites, reason, date, deliveryDate }) {
     if (!(n(site.litres) > 0)) errors.push(`${label}: enter the litres delivered to this site.`);
     const seen = new Set();
     for (const u of site.uses || []) {
-      if (u.kind === 'Dozer') {
+      if (isDrill(u)) {
+        if (!u.equipment) errors.push(`${label}: choose the dozer the diesel was drilled from.`);
+      } else if (isTransfer(u)) {
+        if (!u.equipment || !u.recipient) errors.push(`${label}: choose both dozers for every transfer.`);
+        else if (u.equipment === u.recipient) errors.push(`${label}: a transfer needs two different dozers.`);
+      } else if (u.kind === 'Dozer') {
         if (!u.equipment) { errors.push(`${label}: choose the dozer on every dozer line.`); continue; }
         if (seen.has(u.equipment)) errors.push(`${label}: ${u.equipment} is listed twice.`);
         seen.add(u.equipment);
@@ -80,15 +90,16 @@ export function checkAllocation({ total, sites, reason, date, deliveryDate }) {
       if (!(n(u.litres) > 0)) errors.push(`${label}: enter litres on every issue line.`);
     }
     const opening = round2(n(site.openingStock));
-    const available = round2(opening + n(site.litres));
-    const issued = round2(sum(site.uses || []));
+    const drilled = round2(sum((site.uses || []).filter(isDrill)));
+    const available = round2(opening + n(site.litres) + drilled);
+    const issued = round2(sum((site.uses || []).filter(isIssue)));
     const remaining = round2(available - issued);
-    if (remaining < -TOL) errors.push(`${label}: issuing ${issued} L but the site holds only ${available} L (${opening} L already on site + ${round2(site.litres)} L delivered). Deliver more first, or reduce the issue.`);
+    if (remaining < -TOL) errors.push(`${label}: issuing ${issued} L but the site holds only ${available} L (${opening} L already on site + ${round2(site.litres)} L delivered${drilled ? ` + ${drilled} L drilled back` : ''}). Deliver more first, or reduce the issue.`);
     const cmp = compareWithReports(site);
     for (const d of cmp.duplicates) errors.push(`${label}: ${d.equipment} already has ${d.confirmed} L confirmed for this day. Edit that entry instead of adding it again.`);
     const differs = [...cmp.mismatches.map((m) => `${m.equipment} reported ${m.reported} L, entered ${m.entered} L`), ...cmp.unissued.map((m) => `${m.equipment} reported ${m.reported} L, not entered`)];
     if (differs.length && !String(reason || '').trim()) errors.push(`${label}: differs from the manager's report (${differs.join('; ')}). Give a reason below to save anyway.`);
-    return { project: site.project, delivered: round2(site.litres), opening, available, issued, remaining, report: cmp };
+    return { project: site.project, delivered: round2(site.litres), opening, drilled, available, issued, remaining, report: cmp };
   });
   const delivered = round2(sum(sites || []));
   const inTransit = round2(totalL - delivered);
@@ -113,10 +124,10 @@ export function buildRecords({ date, deliveryDate, station, fuelType = 'Diesel',
     },
     distributions: (site.uses || []).map((u) => ({
       date: day, project: site.project, litres: round2(u.litres), distributedBy: distributedBy || null,
-      purpose: u.kind === 'Dozer' ? 'Dozer' : u.kind,
-      equipment: u.kind === 'Dozer' ? u.equipment : null,
-      recipient: u.kind === 'Dozer' ? null : String(u.recipient).trim(),
-      notes: `[Issued from site stock; station collection ${station} ${date}${tag ? ` ${tag}` : ''}]${reason && String(reason).trim() ? ` Differs from manager report: ${String(reason).trim()}` : ''}`,
+      purpose: isDrill(u) ? 'Tank Drill' : isTransfer(u) ? 'Tank Transfer' : u.kind,
+      equipment: isDrill(u) || isTransfer(u) || u.kind === 'Dozer' ? u.equipment : null,
+      recipient: isTransfer(u) ? u.recipient : (isDrill(u) || u.kind === 'Dozer') ? null : String(u.recipient).trim(),
+      notes: `[${isDrill(u) ? 'Drilled back to site stock' : isTransfer(u) ? 'Dozer-to-dozer transfer' : 'Issued from site stock'}; station collection ${station} ${date}${tag ? ` ${tag}` : ''}]${reason && String(reason).trim() ? ` Differs from manager report: ${String(reason).trim()}` : ''}`,
     })),
   }));
 }

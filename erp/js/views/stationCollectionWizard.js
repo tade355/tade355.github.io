@@ -92,7 +92,7 @@ export function openStationCollection(onSaved = () => {}) {
                 + (c.matched.length ? ` · matches: ${c.matched.join(', ')}` : '');
           }
           const h = sitesBox.querySelector(`[data-held="${i}"]`);
-          if (h) h.textContent = `Site holds ${x.available} L (${x.opening} on site + ${x.delivered} delivered) · issued ${x.issued} L · left in site tank ${x.remaining} L`; });
+          if (h) h.textContent = `Site holds ${x.available} L (${x.opening} on site + ${x.delivered} delivered${x.drilled ? ` + ${x.drilled} drilled back` : ''}) · issued ${x.issued} L · left in site tank ${x.remaining} L`; });
       }
 
       function renderSites() {
@@ -101,11 +101,13 @@ export function openStationCollection(onSaved = () => {}) {
           const projSel = select(projects, site.project, (v) => { site.project = v; refreshStock(); update(); }, 'Site', '— Choose site —');
           const lit = num(site.litres, (v) => { site.litres = v; update(); }, 'Litres delivered to this site');
           const lines = site.uses.map((u, j) => {
-            const kindSel = el('select', { 'aria-label': 'Issued to' }, [el('option', { value: 'Dozer' }, 'Dozer'), ...OTHER_USES.map((o) => el('option', { value: o.value }, o.label))]);
+            const kindSel = el('select', { 'aria-label': 'Issued to' }, [el('option', { value: 'Dozer' }, 'Issue to dozer'), el('option', { value: 'Drill' }, 'Drilled from dozer back to site stock'), el('option', { value: 'Transfer' }, 'Transferred dozer to dozer'), ...OTHER_USES.map((o) => el('option', { value: o.value }, o.label))]);
             kindSel.value = u.kind;
             kindSel.addEventListener('change', () => { u.kind = kindSel.value; renderSites(); });
-            const who = u.kind === 'Dozer'
-              ? select(dozers, u.equipment, (v) => { u.equipment = v; update(); }, 'Dozer', '— Dozer —')
+            const who = u.kind === 'Transfer'
+              ? el('span', { class: 'station-pair' }, [select(dozers, u.equipment, (v) => { u.equipment = v; update(); }, 'From dozer', '— From dozer —'), select(dozers, u.recipient, (v) => { u.recipient = v; update(); }, 'To dozer', '— To dozer —')])
+              : u.kind === 'Dozer' || u.kind === 'Drill'
+              ? select(dozers, u.equipment, (v) => { u.equipment = v; update(); }, u.kind === 'Drill' ? 'Drilled from dozer' : 'Dozer', u.kind === 'Drill' ? '— Drilled from —' : '— Dozer —')
               : (() => { const t = el('input', { type: 'text', placeholder: 'Issued to / used for', 'aria-label': 'Issued to or used for' }); t.value = u.recipient || ''; t.addEventListener('input', () => { u.recipient = t.value; update(); }); return t; })();
             return el('div', { class: 'station-dozer-row' }, [kindSel, who, num(u.litres, (v) => { u.litres = v; update(); }, 'Litres issued'),
               el('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': 'Remove issue line', onClick: () => { site.uses.splice(j, 1); renderSites(); } }, 'Remove')]);
@@ -144,7 +146,7 @@ export function openStationCollection(onSaved = () => {}) {
       });
 
       container.append(
-        el('p', {}, 'Use this for every collection, including black-market purchases (choose Black market as the station). Diesel should be delivered and accounted for the same day. Follow the diesel as it moves: collected at the station (step 1), delivered to each project site (step 2), then issued from the site to dozers or other uses (step 3). A site can only issue what it holds. Litres left in its tank stay as site stock.'),
+        el('p', {}, 'Use this for every collection, including black-market purchases (choose Black market as the station). Diesel should be delivered and accounted for the same day. Follow the diesel as it moves: collected at the station (step 1), delivered to each project site (step 2), then issued from the site to dozers or other uses (step 3). Diesel drilled out of a dozer back into the site tank, and dozer-to-dozer transfers, are recorded here too. A site can only issue what it holds. Litres left in its tank stay as site stock.'),
         el('div', { class: 'form-grid-2' }, [field('Step 1: date collected at station', dateIn), field('Station', stationSel), field('Litres collected', totalIn), field('Price per litre (₦)', priceIn),
           field('Payment basis', basisSel), field('Reference', refIn), field('Delivered to site on (leave blank if same day)', deliveryIn)]),
         field('Notes', notesIn),
