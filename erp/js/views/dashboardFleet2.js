@@ -293,6 +293,12 @@ export function renderDashboard(container) {
         icon: 'users', label: 'Active staff', value: String(employees.filter((e) => e.status === 'Active').length),
         hint: 'Employment status; attendance is tracked separately', href: '#/hr',
       }),
+      // Only the CEO (EMP-28, the final approver) keeps this card; everyone
+      // else sees pending approvals in the Admin corner or the Approvals screen.
+      ...(getCurrentUser()?.id === 'EMP-28' ? [statCard({
+        icon: 'clipboard', label: 'Approvals requiring action', value: String(pendingFundRequests + pendingLeave + pendingVouchers),
+        tone: (pendingFundRequests + pendingLeave + pendingVouchers) ? 'warning' : 'good', href: '#/fundRequests?tab=Approvals',
+      })] : []),
     ]));
 
     // Executive Alert Center — every "watch this" signal, grouped by real
