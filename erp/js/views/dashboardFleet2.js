@@ -194,6 +194,16 @@ export function renderDashboard(container) {
     const pendingFundRequests = store.get('fundRequests').filter((r) => r.status === 'Pending').length;
     const pendingLeave = store.get('leaveRequests').filter((r) => r.status === 'Pending').length;
     const pendingVouchers = store.get('fuelingVouchers').filter((r) => r.status === 'Pending Approval').length;
+    // How long each pending approval has been waiting, rolled up as today / 1 day / 2 days / 3+ days.
+    const waitingDays = (iso) => (iso ? Math.max(0, Math.round((Date.parse(`${realTodayISO}T00:00:00Z`) - Date.parse(`${String(iso).slice(0, 10)}T00:00:00Z`)) / 86400000)) : 0);
+    const pendingDates = [
+      ...store.get('fundRequests').filter((r) => r.status === 'Pending').map((r) => r.date),
+      ...store.get('leaveRequests').filter((r) => r.status === 'Pending').map((r) => r.createdAt || r.startDate || r.date),
+      ...store.get('fuelingVouchers').filter((r) => r.status === 'Pending Approval').map((r) => r.date),
+    ];
+    const approvalAge = { today: 0, d1: 0, d2: 0, d3: 0 };
+    pendingDates.forEach((d) => { const n = waitingDays(d); if (n >= 3) approvalAge.d3 += 1; else if (n === 2) approvalAge.d2 += 1; else if (n === 1) approvalAge.d1 += 1; else approvalAge.today += 1; });
+    const approvalAgeText = `Waiting 3+ days: ${approvalAge.d3} · 2 days: ${approvalAge.d2} · 1 day: ${approvalAge.d1} · today: ${approvalAge.today}`;
     const lastBackup = store.getLastBackupAt();
 
     // Greeting â€” a personal, time-of-day touch only makes sense when the
@@ -297,7 +307,7 @@ export function renderDashboard(container) {
       // else sees pending approvals in the Admin corner or the Approvals screen.
       ...(getCurrentUser()?.id === 'EMP-28' ? [statCard({
         icon: 'clipboard', label: 'Approvals requiring action', value: String(pendingFundRequests + pendingLeave + pendingVouchers),
-        tone: (pendingFundRequests + pendingLeave + pendingVouchers) ? 'warning' : 'good', href: '#/fundRequests?tab=Approvals',
+        tone: (pendingFundRequests + pendingLeave + pendingVouchers) ? 'warning' : 'good', hint: approvalAgeText, href: '#/fundRequests?tab=Approvals',
       })] : []),
     ]));
 
@@ -317,6 +327,7 @@ export function renderDashboard(container) {
     if (dueSoonServiceCount) actionItems.push({ tone: 'warning', icon: 'wrench', text: `${dueSoonServiceCount} dozer${dueSoonServiceCount > 1 ? 's' : ''} due soon for service`, href: '#/fleet' });
     if (fuelCreditOwed) actionItems.push({ corner: true, tone: 'warning', icon: 'fuelCan', text: `${formatCurrency(fuelCreditOwed)} fuel credit owed to stations`, href: '#/purchasing' });
     if (ownerSettlementsOwed) actionItems.push({ corner: true, tone: 'warning', icon: 'users', text: `${formatCurrency(ownerSettlementsOwed)} owed to dozer owners`, href: '#/resourceManagement' });
+    if (approvalAge.d3 + approvalAge.d2 + approvalAge.d1) actionItems.push({ corner: true, tone: approvalAge.d3 ? 'critical' : 'warning', icon: 'clipboard', text: `Approvals waiting: ${approvalAge.d3} for 3+ days, ${approvalAge.d2} for 2 days, ${approvalAge.d1} for 1 day`, href: '#/fundRequests?tab=Approvals' });
     if (pendingFundRequests) actionItems.push({ corner: true, tone: 'warning', icon: 'clipboard', text: `${pendingFundRequests} fund request${pendingFundRequests > 1 ? 's' : ''} awaiting approval`, href: '#/fundRequests' });
     if (pendingLeave) actionItems.push({ corner: true, tone: 'warning', icon: 'clipboard', text: `${pendingLeave} leave request${pendingLeave > 1 ? 's' : ''} awaiting approval`, href: '#/leave' });
     if (pendingVouchers) actionItems.push({ corner: true, tone: 'warning', icon: 'clipboard', text: `${pendingVouchers} fueling voucher${pendingVouchers > 1 ? 's' : ''} awaiting approval`, href: '#/resourceManagement' });
