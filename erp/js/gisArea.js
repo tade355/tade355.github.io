@@ -128,13 +128,13 @@ export function autoMapCoverage(entries, projectOf = e => e.project || '') {
 }
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f4 = n => n.toFixed(4);
-export function autoCoverageHtml(c) {
+export function autoCoverageHtml(c, colors = {}) {
   if (!c || !c.groups.length) return c && (c.openTracks || c.points) ? `<p class="table-empty">No enclosed boundary found in the uploaded files, so no hectares could be calculated${c.openTracks ? ` (${c.openTracks} open GPS track(s) do not enclose an area)` : ''}.</p>` : '';
   return `<section class="print-block"><h3>Mapped hectares (calculated from the uploaded KML/GPX files)</h3>
  <p><strong>Combined total: ${f4(c.totalHa)} ha</strong> — overlaps and duplicate uploads counted once.
  Uploaded outlines add up to ${f4(c.uploadedHa)} ha; ${f4(c.removedHa)} ha of duplicate or overlapping ground was removed.</p>
  <div class="table-wrap"><table class="print-table" style="width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums"><thead><tr><th>Dozer</th><th>Hectares covered</th><th>Only this dozer (ha)</th><th>Shared with another dozer (ha)</th><th>Uploaded before clean-up (ha)</th></tr></thead><tbody>
- ${c.dozers.map(d => `<tr><td>${esc(d.equipment)}</td><td style="text-align:right;padding:.45rem"><strong>${f4(d.areaHa)}</strong></td><td style="text-align:right;padding:.45rem">${f4(d.exclusiveHa)}</td><td style="text-align:right;padding:.45rem">${f4(d.sharedHa)}</td><td style="text-align:right;padding:.45rem">${f4(d.uploadedHa)}</td></tr>`).join('')}
+ ${c.dozers.map(d => `<tr><td>${colors[d.equipment] ? `<span style="display:inline-block;width:.8rem;height:.8rem;border-radius:2px;margin-right:.4rem;vertical-align:middle;background:${esc(colors[d.equipment])}"></span>` : ''}${esc(d.equipment)}</td><td style="text-align:right;padding:.45rem"><strong>${f4(d.areaHa)}</strong></td><td style="text-align:right;padding:.45rem">${f4(d.exclusiveHa)}</td><td style="text-align:right;padding:.45rem">${f4(d.sharedHa)}</td><td style="text-align:right;padding:.45rem">${f4(d.uploadedHa)}</td></tr>`).join('')}
  <tr><td><strong>Combined (no double counting)</strong></td><td style="text-align:right;padding:.45rem"><strong>${f4(c.totalHa)}</strong></td><td style="text-align:right;padding:.45rem">${f4(c.totalHa - c.sharedHa)}</td><td style="text-align:right;padding:.45rem">${f4(c.sharedHa)}</td><td style="text-align:right;padding:.45rem">${f4(c.uploadedHa)}</td></tr>
  </tbody></table></div>
  ${c.groups.length > 1 ? `<p>By site: ${c.groups.map(g => `${esc(g.project)} ${f4(g.areaHa)} ha`).join(' · ')}</p>` : ''}

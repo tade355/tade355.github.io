@@ -76,6 +76,8 @@ export function renderOperationsMap(container) {
   const printBtn = el('button', { type: 'button', class: 'btn btn-ghost' }, [ico('printer'), 'Print Map (PDF)']);
   filterBar.appendChild(printBtn);
   container.appendChild(filterBar);
+  const colourBy = el('select', {}, [el('option', { value: 'dozer' }, 'Dozer'), el('option', { value: 'type' }, 'Operation type')]);
+  filterBar.insertBefore(el('label', { class: 'filter-field' }, [el('span', {}, 'Colour by'), colourBy]), printBtn);
   const coveragePanel=el('div',{class:'map-coverage-summary'});
   container.appendChild(coveragePanel);
 
@@ -92,6 +94,11 @@ export function renderOperationsMap(container) {
   let leaflet;
   let map;
   let layerGroups = {};
+
+  // One stable colour per dozer (alphabetical over every dozer on this map) so a dozer keeps its colour when filters change.
+  const dozerNames = [...new Set(baseRows.filter((r) => (r.attachments || []).some(isTrackAttachment)).map((r) => r.equipment || 'Unknown'))].sort();
+  const DOZER_COLOURS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#008080', '#f032e6', '#9a6324', '#800000', '#808000', '#000075', '#469990', '#c9a400', '#a9a9a9'];
+  const dozerColour = (name) => DOZER_COLOURS[Math.max(0, dozerNames.indexOf(name || 'Unknown')) % DOZER_COLOURS.length];
 
   function filteredRows() {
     const site = siteSelect.value;
@@ -118,10 +125,11 @@ export function renderOperationsMap(container) {
         }
         if (!geometries.length) return;
 
-        typesPresent.add(r.operationType);
-        const color = colorForOperationType(r.operationType);
-        const group = layerGroups[r.operationType] || leaflet.layerGroup();
-        layerGroups[r.operationType] = group;
+        const byDozer = colourBy.value === 'dozer', groupKey = byDozer ? (r.equipment || 'Unknown') : r.operationType;
+        typesPresent.add(groupKey);
+        const color = byDozer ? dozerColour(groupKey) : colorForOperationType(r.operationType);
+        const group = layerGroups[groupKey] || leaflet.layerGroup();
+        layerGroups[groupKey] = group;
 
         const coverage=mapCoverageFor(r,geometries);
         const tooltipHtml = `<strong>${r.operationType}</strong> — ${r.siteName}<br>`
@@ -156,12 +164,12 @@ export function renderOperationsMap(container) {
           if (checkbox.checked) group.addTo(map);
           else group.remove();
         });
-        const swatch = el('span', { class: 'legend-swatch', style: `background:${colorForOperationType(type)}` });
+        const swatch = el('span', { class: 'legend-swatch', style: `background:${colourBy.value === 'dozer' ? dozerColour(type) : colorForOperationType(type)}` });
         legend.appendChild(el('label', { class: 'legend-item' }, [checkbox, swatch, el('span', {}, type)]));
       });
     }
 
-    coveragePanel.innerHTML=autoCoverageHtml(autoMapCoverage(geoEntriesFor(rows,employees)));
+    coveragePanel.innerHTML=autoCoverageHtml(autoMapCoverage(geoEntriesFor(rows,employees)), colourBy.value === 'dozer' ? Object.fromEntries(dozerNames.map((n) => [n, dozerColour(n)])) : {});
     if (bounds.length) map.fitBounds(bounds, { padding: [24, 24] });
   }
 
@@ -179,6 +187,7 @@ export function renderOperationsMap(container) {
   });
 
   siteSelect.addEventListener('change', () => { if (map) draw(); });
+  colourBy.addEventListener('change', () => { if (map) draw(); });
 
   printBtn.addEventListener('click', async () => {
     const entries = geoEntriesFor(filteredRows(), employees);
