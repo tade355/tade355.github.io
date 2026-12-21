@@ -96,6 +96,9 @@ The owner uses both Claude Code and ChatGPT Codex on this ERP, one after the oth
 
 ### Hand-off notes (newest first)
 
+- 2026-12-21 (Claude): Approvals screen: bulk actions for fund requests (erp/js/bulkApprovalRules.js, bulkApprovals.js, views/approvals.js). Checkbox per request in the 'Awaiting my signature' queue, 'Select clean requests', Approve/Recommend selected, Reject selected (reason required), filters by category and age, oldest-first sort, 'Waiting N days' label from 14 days. Each request still goes through decide_fund_request_signature with its own hash/revision, at its full requested amount (bulk never reduces an amount). 'Clean' excludes possible duplicates, incomplete beneficiary details and requests of 500,000 or more.
+  Waiting on owner: nothing. No migrations. Tested with a stubbed CEO session and the write RPC blocked; the real CEO/COO flow was not exercised.
+  Next agent: reviewFlags in bulkApprovalRules.js only catches same-wording/same-amount duplicates; overlapping 'outstanding allowance' balances need a person.
 - 2026-12-20 (Codex): Dark-mode audit: diesel editing controls and recruitment review dialog use theme surfaces, older chart/action/pagination styles use defined theme tokens, warning badges have readable dark ink. Page printing resets the complete light palette, not just the canvas. Rental/diesel/maintenance/handover exports and allowance/recruitment popup prints explicitly use a light canvas. Actions/Flags ignores old saved-open preferences and both dashboard/operations Remarks are native disclosures, folded on every refresh. Printing preserves their current disclosure state, including in downloaded dashboards.
   Waiting on owner: nothing. No migrations, financial data or calculation changes.
   Next agent: tools/remarks_print_smoke.cjs checks folds, phone/desktop themes, standalone reports and common document/page print paths. tools/smoke_test.cjs now accepts THEME=dark for route checks.

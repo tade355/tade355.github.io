@@ -13,6 +13,8 @@ import { printFundRequest, printFuelingVoucher } from '../print.js';
 import { notifyFundRequestDecision, notifyLeaveRequestDecision } from '../notifications.js';
 import { findDuplicateRequests } from '../requestDuplicates.js';
 import { canDecideFundRequests, canDecideLeave } from '../access.js';
+import { bulkActionFor, requestAgeDays, reviewFlags, isCleanForBulk, batchSummary } from '../bulkApprovalRules.js';
+import { decideBatch } from '../bulkApprovals.js';
 
 function employeeName(id) {
   return store.get('employees').find((e) => e.id === id)?.name || 'Unknown';
@@ -226,11 +228,74 @@ export function renderApprovals(container, onRefresh = () => {}) {
     if(signatureView.value==='reminders')rows.sort((a,b)=>compareReminderQueue(a.record,b.record,signatures,reminders));
     const search = el('input', {class:'approval-search', type: 'search', placeholder: 'Search project, requester or request…', 'aria-label': 'Search approvals' });
     tableContainer.appendChild(search);
+    const actor = getCurrentUserId();
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+    const allFund = store.get('fundRequests');
+    const bulkOn = !!signatures && canDecideFundRequests() && signatureView.value === 'mine';
+    const selected = new Set();
+    const heads = [...new Set(rows.filter(r => r.collection === 'fundRequests').map(r => requestCategoryLabel(r.record)))].sort();
+    const headFilter = el('select', { class: 'approval-queue-select', 'aria-label': 'Filter by category' }, [el('option', { value: '' }, 'All categories'), ...heads.map(h => el('option', { value: h }, h))]);
+    const ageFilter = el('select', { class: 'approval-queue-select', 'aria-label': 'Filter by age' }, [el('option', { value: '0' }, 'Any age'), el('option', { value: '14' }, 'Waiting 14+ days'), el('option', { value: '30' }, 'Waiting 30+ days')]);
+    const sortOrder = el('select', { class: 'approval-queue-select', 'aria-label': 'Sort requests' }, [el('option', { value: 'default' }, 'Default order'), el('option', { value: 'oldest' }, 'Oldest first')]);
+    const bulkInfo = el('strong', { class: 'bulk-bar-info', role: 'status' }, '');
+    const approveLabel = actor === 'EMP-26' ? 'Recommend selected' : 'Approve selected';
+    const approveBtn = el('button', { type: 'button', class: 'btn btn-primary btn-sm' }, approveLabel);
+    const rejectBtn = el('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, 'Reject selected');
+    const cleanBtn = el('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, 'Select clean requests');
+    const clearBtn = el('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, 'Clear');
+    const bulkBar = el('div', { class: 'bulk-bar' }, [bulkInfo, cleanBtn, clearBtn, approveBtn, rejectBtn]);
+    bulkBar.hidden = !bulkOn;
+    tableContainer.append(el('div', { class: 'approval-filters' }, [headFilter, ageFilter, sortOrder]), bulkBar);
     const cards = el('div', { class: 'approval-card-list' });
     tableContainer.appendChild(cards);
+    const flagsFor = (r) => reviewFlags(r.record, allFund, today);
+    const pickFor = (r, intent) => ({ request: r.record, signature: signatures?.get(r.record.id), action: bulkActionFor(actor, r.record, signatures?.get(r.record.id), intent) });
+    let visibleRows = [];
+    const updateBar = () => {
+      const chosen = visibleRows.filter(r => selected.has(r.record.id));
+      const sum = batchSummary(chosen.map(r => r.record));
+      bulkInfo.textContent = chosen.length ? `${sum.count} selected · ${formatCurrency(sum.total)}` : 'Select requests to decide them together';
+      approveBtn.disabled = !chosen.some(r => pickFor(r, 'approve').action);
+      rejectBtn.disabled = !chosen.some(r => pickFor(r, 'reject').action);
+      clearBtn.disabled = !chosen.length;
+      cards.querySelectorAll('input.bulk-check').forEach(box => { box.checked = selected.has(box.value); });
+    };
+    async function runBulk(intent) {
+      const picks = visibleRows.filter(r => selected.has(r.record.id)).map(r => pickFor(r, intent)).filter(p => p.action);
+      if (!picks.length) return;
+      const sum = batchSummary(picks.map(p => p.request));
+      const skipped = selected.size - picks.length;
+      const flagged = picks.filter(p => !isCleanForBulk(reviewFlags(p.request, allFund, today)));
+      const verb = intent === 'reject' ? 'REJECT' : approveLabel.split(' ')[0].toUpperCase();
+      const text = `${verb} ${sum.count} request(s), total ${formatCurrency(sum.total)}?\n\nEach is decided at its full requested amount.`
+        + (flagged.length ? `\n\n${flagged.length} of them carry a warning (possible duplicate, incomplete beneficiary, or over ₦500,000): ${flagged.map(p => p.request.id).join(', ')}.` : '')
+        + (skipped > 0 ? `\n\n${skipped} selected request(s) cannot take this action for you and will be left alone.` : '');
+      if (!window.confirm(text)) return;
+      const note = window.prompt(intent === 'reject' ? 'Reason for rejecting (required, applied to every request):' : 'Decision note for every request (optional):', '');
+      if (note === null || (intent === 'reject' && !note.trim())) return;
+      [approveBtn, rejectBtn, cleanBtn, clearBtn].forEach(b => { b.disabled = true; });
+      bulkInfo.textContent = `Working on ${picks.length} request(s)…`;
+      const result = await decideBatch(picks, note);
+      window.alert(`${result.done.length} done.` + (result.failed.length ? `\n\n${result.failed.length} could not be saved:\n` + result.failed.map(f => `${f.id}: ${f.message}`).join('\n') : ''));
+      refresh();
+    }
+    approveBtn.addEventListener('click', () => runBulk('approve'));
+    rejectBtn.addEventListener('click', () => runBulk('reject'));
+    clearBtn.addEventListener('click', () => { selected.clear(); updateBar(); });
+    cleanBtn.addEventListener('click', () => {
+      selected.clear();
+      visibleRows.filter(r => r.collection === 'fundRequests' && pickFor(r, 'approve').action && isCleanForBulk(flagsFor(r))).forEach(r => selected.add(r.record.id));
+      updateBar();
+    });
     const draw = () => {
       const query = search.value.trim().toLowerCase();
-      const visible = rows.filter(r => [r.summary,r.by,r.record.project,r.record.id].join(' ').toLowerCase().includes(query));
+      const minAge = Number(ageFilter.value) || 0;
+      let visible = rows.filter(r => [r.summary,r.by,r.record.project,r.record.id].join(' ').toLowerCase().includes(query))
+        .filter(r => !headFilter.value || (r.collection === 'fundRequests' && requestCategoryLabel(r.record) === headFilter.value))
+        .filter(r => !minAge || (requestAgeDays(r.record, today) ?? 0) >= minAge);
+      if (sortOrder.value === 'oldest') visible = [...visible].sort((a, b) => String(a.record.date || '').localeCompare(String(b.record.date || '')) || String(a.record.id).localeCompare(String(b.record.id), undefined, { numeric: true }));
+      visibleRows = visible;
+      for (const id of [...selected]) if (!visible.some(r => r.record.id === id)) selected.delete(id);
       cards.replaceChildren(...visible.map(r => {
         const signature=signatures?.get(r.record.id),fund=r.collection==='fundRequests';
         const activeReminder=fund?activeRequestReminder(r.record,signature,reminders?.get(r.record.id)):null;
@@ -259,6 +324,8 @@ export function renderApprovals(container, onRefresh = () => {}) {
           fund?el('p',{class:'approval-card-category'},requestCategoryLabel(r.record)+(r.record.equipment?' · '+r.record.equipment:'')):null,
           el('div',{class:'approval-card-description'},[shortSummary(r.summary,140)]),
           fund&&signatures?compactSignatureStatus(r.record,signature):null,
+          fund&&bulkOn&&(pickFor(r,'approve').action||pickFor(r,'reject').action)?el('label',{class:'bulk-select'},[(()=>{const box=el('input',{type:'checkbox',class:'bulk-check',value:r.record.id,'aria-label':'Select '+r.record.id});box.checked=selected.has(r.record.id);box.addEventListener('change',()=>{if(box.checked)selected.add(r.record.id);else selected.delete(r.record.id);updateBar();});return box;})(),' Select for bulk action']):null,
+          fund&&(requestAgeDays(r.record,today)??0)>=14?el('p',{class:'approval-card-age'},'Waiting '+requestAgeDays(r.record,today)+' days'):null,
           fund&&findDuplicateRequests(r.record,store.get('fundRequests').filter(other=>other.id!==r.record.id)).length?el('p',{class:'approval-card-alert'},'Possible duplicate — review related requests before deciding.'):null,
           incomplete?el('p',{class:'approval-card-alert'},'Beneficiary details incomplete — review before approval.'):null,
           activeReminder?el('p',{class:'approval-card-alert'},(activeReminder.kind==='payment'?'Payment':'Approval')+' reminder · existing request'):null,
@@ -269,8 +336,9 @@ export function renderApprovals(container, onRefresh = () => {}) {
         ]);
       }));
       if (!visible.length) cards.appendChild(el('p', {}, 'No requests awaiting your decision.'));
+      updateBar();
     };
-    search.addEventListener('input', draw); draw();
+    search.addEventListener('input', draw); [headFilter, ageFilter, sortOrder].forEach(c => c.addEventListener('change', draw)); draw();
 
   }
 

@@ -2444,3 +2444,7 @@ a.btn { text-decoration: none; }
 }
 .manager-report-remarks[open] > summary, .report-remarks-panel[open] > summary { margin-bottom: 10px; }
 .report-remarks-panel { margin: 12px 0; }
+.approval-filters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.approval-filters select{min-height:40px}
+.bulk-bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-1);box-shadow:0 2px 8px rgba(0,0,0,.08)}.bulk-bar[hidden]{display:none}.bulk-bar-info{flex:1 1 200px;font-size:13px;font-variant-numeric:tabular-nums}.bulk-bar .btn:disabled{opacity:.48;cursor:not-allowed}
+.bulk-select{display:flex;align-items:center;gap:8px;min-height:36px;font-size:12px;font-weight:600;cursor:pointer}.bulk-select input{width:20px;height:20px;min-height:0;padding:0;flex:none}
+.approval-request-card .approval-card-age{margin:0;font-size:12px;font-weight:600;color:var(--warning)}
