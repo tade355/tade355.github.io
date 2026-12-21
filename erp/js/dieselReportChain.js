@@ -56,3 +56,24 @@ export function lastDieselReading(reports) {
   return reports.filter(row => reading(row.closingDiesel)).slice().sort(compareDieselReports).at(-1) || null;
 }
 
+
+// One displayed balance for daily dashboards and statements. A saved closing
+// is the ERP reconciliation checkpoint, not the separate physical tank dip.
+// Movements recorded after that checkpoint still apply exactly once.
+export function reconciledDieselDay({reports = [], distributions = [], equipment, date, fallbackOpening = null, used = 0}) {
+  const name = dieselEquipmentName(equipment);
+  const rows = reports.filter(row => row.date === date && dieselEquipmentName(row.equipment) === name).slice().sort(compareDieselReports);
+  const firstCanonical = rows.find(row => row.dieselSafeguardVersion === 1 && reading(row.openingDiesel));
+  const opening = firstCanonical ? Number(firstCanonical.openingDiesel) : reading(fallbackOpening) ? Number(fallbackOpening) : null;
+  const calculatedClosing = opening === null ? null : opening - Number(used || 0);
+  const saved = lastDieselReading(rows);
+  const tankMovementToday = distributions.filter(row => !row.dieselSuperseded
+    && (row.purpose === 'Tank Transfer' || row.purpose === 'Tank Drill') && row.date === date
+    && transferAfterDieselReading(row, saved)).reduce((sum, row) => sum
+      + (dieselEquipmentName(row.recipient) === name ? Number(row.litres || 0) : 0)
+      - (dieselEquipmentName(row.equipment) === name ? Number(row.litres || 0) : 0), 0);
+  const savedClosing = saved ? Number(saved.closingDiesel) : null;
+  return {opening, calculatedClosing, saved, savedClosing, tankMovementToday,
+    openingSource:firstCanonical?.id || null,
+    closing:saved ? savedClosing + tankMovementToday : calculatedClosing};
+}

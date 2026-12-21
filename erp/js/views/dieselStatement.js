@@ -6,7 +6,7 @@ import {todayISOString,addDays} from '../dateUtils.js';
 import {sectionHeader,renderTable} from '../ui.js';
 import {dieselEquipmentName} from '../dieselReportChain.js';
 import {buildDieselStatement,dieselStatementDozers,DIESEL_STATEMENT_COLUMNS,DEFAULT_DIESEL_STATEMENT_COLUMNS,statementColumns} from '../dieselStatement.js';
-import {statementDisplay,buildDieselStatementHtml,dieselStatementBodyHtml,DIESEL_STATEMENT_CSS} from '../dieselStatementHtml.js';
+import {statementDisplay,buildDieselStatementHtml,dieselStatementBodyHtml,DIESEL_STATEMENT_CSS,DIESEL_STATEMENT_EXPLANATION} from '../dieselStatementHtml.js';
 
 const libraries=new Map();
 function loadLibrary(globalName,url){
@@ -83,7 +83,7 @@ export function renderDieselStatement(container){
   return buildDieselStatement(context(),{from:from.value,to:to.value,project:project.value,dozers:[...chosen],columns:selectedColumns});
  }
  function renderPreview(model){
-  preview.replaceChildren(el('h3',{},'Report preview'),el('p',{class:'section-subtitle'},`${model.groups.length} dozer(s), ${model.rowCount} daily rows. Downloads include every row, including pages not currently displayed.`));
+  preview.replaceChildren(el('h3',{},'Report preview'),el('p',{class:'section-subtitle'},`${model.groups.length} dozer(s), ${model.rowCount} daily rows. Downloads include every row, including pages not currently displayed.`),el('p',{class:'section-subtitle'},DIESEL_STATEMENT_EXPLANATION));
   for(const group of model.groups){const section=el('section',{class:'ds-dozer-report'}),table=el('div');section.append(el('h3',{},group.equipment),table);
    renderTable(table,{columns:model.columns.map(c=>({key:c.key,label:c.label,numeric:c.kind==='number',wrap:c.kind==='text',render:r=>statementDisplay(r[c.key],c.kind)})),rows:group.rows,pageSize:50,compactColumns:null,mobileCards:false,tableClass:'ds-table'});
    if(group.rows.some(r=>r.hours===null))section.append(el('p',{class:'section-subtitle'},'A dash in hours means no work report was recorded. Zero recorded use does not verify actual consumption.'));

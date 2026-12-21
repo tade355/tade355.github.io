@@ -4,7 +4,7 @@
 export function buildDieselStatementWorkbook(ExcelJS,model){
  const wb=new ExcelJS.Workbook();wb.creator='Emagrims ERP';wb.calcProperties={fullCalcOnLoad:true};
  const summary=wb.addWorksheet('Summary'),basis=wb.addWorksheet('Calculation basis');
- basis.state='hidden';basis.addRow(['Dozer','Date','Opening seed','Net supplied','Hours','Trek hours','First rate','Extra rate','Trek rate','Use adjustment','Balance correction','Opening','Used','Closing']);
+ basis.state='hidden';basis.addRow(['Dozer','Date','Opening seed','Net supplied','Hours','Trek hours','First rate','Extra rate','Trek rate','Use adjustment','Balance reconciliation (not supply)','Opening','Used','Closing','Opening adjustment','Closing adjustment']);
  const safe=name=>String(name).replace(/[\\/?*\[\]:]/g,' ').slice(0,31)||'Dozer';
  const usedNames=new Set(['summary','calculation basis']);
  const sheetName=name=>{let out=safe(name),i=2;while(usedNames.has(out.toLowerCase()))out=safe(name).slice(0,26)+' '+i++;usedNames.add(out.toLowerCase());return out;};
@@ -23,15 +23,17 @@ export function buildDieselStatementWorkbook(ExcelJS,model){
   for(const [i,r]of g.rows.entries()){
    const row=6+i,b=++basisRow;
    const main=key=>visibleRefs.has(key)?ref(ws.name,ws.getCell(row,visibleRefs.get(key)).address):null;
-   const seed=r.basis.previous===null?r.opening===null?null:r.opening-r.suppliedDrilled-r.correction:r.basis.previous;
+   const seed=r.basis.previous===null?r.opening===null?null:r.opening-r.suppliedDrilled-(r.basis.openingAdjustment??r.correction):r.basis.previous;
    basis.getRow(b).values=[g.equipment,r.date,seed,r.suppliedDrilled,r.hours??0,r.basis.trekHours,r.basis.rates.first8h,r.basis.rates.after8h,r.basis.rates.trekking,r.basis.usedAdjustment,r.correction];
+   basis.getCell(b,15).value=r.basis.openingAdjustment??r.correction;
+   basis.getCell(b,16).value=r.basis.closingAdjustment??0;
    if(main('suppliedDrilled'))formula(basis.getCell(b,4),main('suppliedDrilled'),r.suppliedDrilled);
    if(main('hours'))formula(basis.getCell(b,5),main('hours'),r.hours??0);
    if(previousBasis&&Date.parse(r.date)-Date.parse(g.rows[i-1].date)===86400000){const prior=previousMain||`N${previousBasis}`;formula(basis.getCell(b,3),`IF(${prior}="","",${prior})`,r.basis.previous);}
-   formula(basis.getCell(b,12),`IF(C${b}="","",C${b}+D${b}+K${b})`,r.opening);
+   formula(basis.getCell(b,12),`IF(C${b}="","",C${b}+D${b}+O${b})`,r.opening);
    formula(basis.getCell(b,13),`MIN(MAX(0,E${b}-F${b}),8)*G${b}+MAX(0,E${b}-F${b}-8)*H${b}+F${b}*I${b}+J${b}`,r.used);
    const o=main('opening')||`L${b}`,u=main('used')||`M${b}`;
-   formula(basis.getCell(b,14),`IF(${o}="","",${o}-${u})`,r.closing);
+   formula(basis.getCell(b,14),`IF(${o}="",${r.closing===null?'""':Number(r.closing)},${o}-${u}+P${b})`,r.closing);
    for(const [j,c]of columns.entries()){
     const cell=ws.getCell(row,j+1),value=r[c.key];
     if(['opening','used','closing'].includes(c.key)){formula(cell,ref(basis.name,`${{opening:'L',used:'M',closing:'N'}[c.key]}${b}`),value);}
@@ -41,7 +43,7 @@ export function buildDieselStatementWorkbook(ExcelJS,model){
    }
    previousBasis=b;previousMain=main('closing');
   }
-  let noteRow=7+g.rows.length;ws.getCell(noteRow++,1).value='Opening = prior closing + net supply + approved corrections. Closing = opening − used.';
+  let noteRow=7+g.rows.length;ws.getCell(noteRow++,1).value='Opening = prior reconciled closing + net supply + opening adjustment. Closing = opening − used + closing adjustment. Reconciliation adjustments are not fuel supplies; review notes explain differences.';
   ws.getCell(noteRow++,1).value='No hours recorded is not proof of zero consumption. Blank readings are not zero.';
   for(const x of g.exceptions)ws.getCell(noteRow++,1).value=x.date+': '+x.text;
   for(let r=7+g.rows.length;r<noteRow;r++){ws.mergeCells(r,1,r,Math.max(columns.length,1));ws.getRow(r).height=Math.min(409,Math.max(35,14*Math.ceil(String(ws.getCell(r,1).value||'').length/(columns.length*16))));}

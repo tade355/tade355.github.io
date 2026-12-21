@@ -1,5 +1,5 @@
 import {dieselRatesFor,dieselUsedFor,unitForOperationType} from './constants.js';
-import {dieselEquipmentName,compareDieselReports} from './dieselReportChain.js';
+import {dieselEquipmentName,compareDieselReports,reconciledDieselDay} from './dieselReportChain.js';
 import {isTankLoss,maintenanceFuelDetails,pendingSiteFuelIssues} from './fuelLedger.js';
 import {addDays} from './dateUtils.js';
 
@@ -16,7 +16,7 @@ export const DIESEL_STATEMENT_COLUMNS=[
  {key:'difference',label:'Difference (Expected − Physical)',kind:'number'},
  {key:'project',label:'Project',kind:'text'},
  {key:'manager',label:'Supervisor / Manager',kind:'text'},
- {key:'correction',label:'Approved Balance Correction',kind:'number'},
+ {key:'correction',label:'Balance Reconciliation (not supply)',kind:'number'},
  {key:'erpClosing',label:'ERP Saved Closing',kind:'number'},
  {key:'remarks',label:'Remarks',kind:'text'},
 ];
@@ -71,7 +71,7 @@ export function buildDieselStatement(ctx,{from,to,project='',dozers=[],columns=D
   const firstEvidence=eventDays[0]||from;
   const days=new Set(eventDays);
   for(let date=from;date<=to;date=addDays(date,1))days.add(date);
-  let balance=null,lastProject='',lastErpClosing=null;
+  let balance=null,ledgerBalance=null,gapOrigin='',lastProject='',lastErpClosing=null;
   const rows=[],exceptions=[];
   for(const date of [...days].sort()){
    const dayReports=reportDays.get(date)||[],dayMoves=moveDays.get(date)||[];
@@ -86,7 +86,9 @@ export function buildDieselStatement(ctx,{from,to,project='',dozers=[],columns=D
     }
    }
    const previous=balance;
-   let opening=balance===null?null:round(balance+net),running=opening;
+   // Retain the historical movement-ledger calculation for review, independently
+   // of the reconciled balance carried into the next day.
+   let opening=ledgerBalance===null?null:round(ledgerBalance+net),running=opening;
    const sourceOpen=dayReports.find(r=>dieselNumber(r.openingDiesel));
    if(running===null&&sourceOpen){opening=running=number(sourceOpen.openingDiesel);notes.push('Starting balance uses the first saved ERP opening; earlier balance is not verified.');}
    for(const r of dayReports){
@@ -104,14 +106,26 @@ export function buildDieselStatement(ctx,{from,to,project='',dozers=[],columns=D
     }else if(running!==null)running=round(running-fuel);
     if(r.notes)sourceNotes.push(r.notes);
    }
-   balance=running;
+   ledgerBalance=running;
+   const ledgerOpening=opening,ledgerClosing=running;
+   const fallbackOpening=previous===null?(sourceOpen?number(sourceOpen.openingDiesel):null):round(previous+net);
+   const reconciled=reconciledDieselDay({reports:dayReports,distributions,equipment,date,fallbackOpening,used});
+   opening=reconciled.opening===null?null:round(reconciled.opening);
+   balance=reconciled.closing===null?null:round(reconciled.closing);
+   const openingAdjustment=opening===null||fallbackOpening===null?0:round(opening-fallbackOpening);
+   const closingAdjustment=balance===null||opening===null?0:round(balance-(opening-used));
+   correction=round(openingAdjustment+closingAdjustment);
    const lastActivity=dayReports.at(-1);
    const physical=lastActivity&&dieselNumber(lastActivity.measuredClosingDiesel)?number(lastActivity.measuredClosingDiesel):null;
    if(physical===null&&dayReports.some(r=>dieselNumber(r.measuredClosingDiesel)))notes.push('A tank reading was entered before the final activity; an end-of-day reading is still needed.');
-   const saved=dayReports.filter(r=>dieselNumber(r.closingDiesel)).at(-1);
-   const erpClosing=saved?number(saved.closingDiesel):null;if(saved)lastErpClosing=erpClosing;
-   const sourceGap=balance!==null&&erpClosing!==null?round(balance-erpClosing):0;
-   if(Math.abs(sourceGap)>0.5)notes.unshift(`Balance review: statement ${balance} L; ERP saved closing ${erpClosing} L. No balancing deduction has been invented.`);
+   const erpClosing=reconciled.savedClosing;if(erpClosing!==null)lastErpClosing=erpClosing;
+   const sourceGap=ledgerClosing!==null&&erpClosing!==null?round(ledgerClosing-erpClosing):0;
+   if(Math.abs(sourceGap)>0.5){
+    if(!gapOrigin)gapOrigin=date;
+    notes.unshift(`Historical ledger review (first difference ${gapOrigin}): movement-ledger closing ${ledgerClosing} L; ERP saved closing ${erpClosing} L; difference ${sourceGap} L. Displayed closing uses the same ERP checkpoint as the dashboard. Source supplies and usage are unchanged.`);
+   }else if(erpClosing!==null)gapOrigin='';
+   if(Math.abs(correction)>0.000001)notes.push(`Balance reconciliation ${correction} L (not a supply or diesel-use entry). Opening adjustment ${openingAdjustment} L; closing adjustment ${closingAdjustment} L.`);
+   if(reconciled.tankMovementToday)notes.push(`Post-report tank movement ${reconciled.tankMovementToday} L is applied once after the saved closing.`);
    const physicalDifference=physical===null||balance===null?null:round(balance-physical);
    if(physicalDifference!==null&&Math.abs(physicalDifference)>0.5)notes.push('Recorded physical reading differs from expected closing. Select Physical Tank Reading and Difference columns to view the figures.');
    const hasEvidence=dayReports.length||dayMoves.length;
@@ -132,7 +146,7 @@ export function buildDieselStatement(ctx,{from,to,project='',dozers=[],columns=D
     physical,difference:physicalDifference,project:projects.join(', ')||lastProject||project,
     manager:[...new Set(dayReports.map(r=>people.get(r.supervisorId)).filter(Boolean))].join(', '),
     correction:round(correction),erpClosing,remarks:[...new Set([...notes,...sourceNotes])].join(' '),status,
-    basis:{previous,net:round(net),correction:round(correction),opening,rates,trekHours,usedAdjustment:round(used-normative),sourceGap,hasReport:!!dayReports.length}};
+    basis:{previous,net:round(net),correction:round(correction),openingAdjustment,closingAdjustment,opening,rates,trekHours,usedAdjustment:round(used-normative),sourceGap,ledgerOpening,ledgerClosing,gapOrigin,hasReport:!!dayReports.length}};
    rows.push(row);
    if(opening===null||correction||Math.abs(sourceGap)>0.5||Math.abs(physicalDifference||0)>0.5||dayMoves.some(r=>transfer(r)||r.legacyReport)||dayReports.some(r=>r.dieselManualOverride))exceptions.push({date,text:[...new Set(notes)].join(' ')});
   }

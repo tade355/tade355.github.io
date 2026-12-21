@@ -5,7 +5,7 @@ export function statementDisplay(value,kind){
  if(kind==='date'){const [y,m,d]=String(value).split('-');return `${d} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m)-1]} ${y}`;}
  return String(value);
 }
-export const DIESEL_STATEMENT_EXPLANATION='Opening = yesterday closing + supplied / drilled + any recorded approved correction. Closing = opening − diesel used. Positive supply adds fuel; negative supply removes fuel. Missing readings are not zero. Figures are recorded or calculated quantities, not a finding of theft.';
+export const DIESEL_STATEMENT_EXPLANATION='Closing uses the same saved ERP reconciliation checkpoint as the daily dashboard, plus any later tank movement. Otherwise closing = opening − diesel used. Opening includes net supply and any recorded opening reconciliation. Reconciliation adjustments are not fuel supplies or usage. Historical ledger differences remain in the review notes. Physical tank readings are separate; missing readings are not zero. These figures are not a finding of theft.';
 export function dieselStatementBodyHtml(model){
  const e=dieselStatementText,c=model.columns;
  return `<div class="diesel-statement-document"><h1>Emagrims Ltd — Diesel Statement</h1><p>${e(model.project||'Permitted projects')} · ${e(statementDisplay(model.from,'date'))} to ${e(statementDisplay(model.to,'date'))}</p>

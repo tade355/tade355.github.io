@@ -2,7 +2,7 @@ import { applyProfitCostSelection, selectedDozerCosts, profitCostRows } from './
 import { creditedOperationQuantity } from './constants.js';
 import { isHaOperationType,isCorrectionOperationType } from './constants.js';
 import { buildFuelingRoster } from './fuelingRoster.js';
-import { dieselEquipmentName, lastDieselReading, transferAfterDieselReading, compareDieselReports } from './dieselReportChain.js';
+import { dieselEquipmentName, lastDieselReading, transferAfterDieselReading, compareDieselReports, reconciledDieselDay } from './dieselReportChain.js';
 import { machineProjectAsOf, machineStateAsOf, selectableProjects } from './selectionOptions.js';
 // Data behind the Daily Operations Dashboard view (views/dailyDashboard.js):
 // the same six sections as the HTML Daily Operations Dashboards — Operations,
@@ -251,15 +251,10 @@ export function buildDailyDashboard(ctx) {
     const rows = dayOps.filter((o) => o.equipment === name);
     const used = sum(rows, (o) => o.fuelUsed);
     const ha = sum(rows, hectaresFor);
-    const firstCanonical = rows.filter(row => row.dieselSafeguardVersion === 1).slice().sort(compareDieselReports)[0];
-    const opening = firstCanonical ? Number(firstCanonical.openingDiesel) : closingBefore + issuedToTank + tankTransferDelta(ctx.distributions, name, date, addDays(date, -1));
-    const calculatedClosing = opening - used;
-    const reading = lastDieselReading(rows);
-    const reportedClosing = reading ? Number(reading.closingDiesel) : undefined;
-    // A saved tank reading already includes movements entered before its last correction.
-    const tankMovementToday = tankTransferDelta(ctx.distributions.filter((row) =>
-      transferAfterDieselReading(row, reading)), name, date, addDays(date, -1));
-    const closing = reportedClosing === undefined ? calculatedClosing : reportedClosing + tankMovementToday;
+    const reconciled = reconciledDieselDay({reports:rows,distributions:ctx.distributions,equipment:name,date,used,
+      fallbackOpening:closingBefore + issuedToTank + tankTransferDelta(ctx.distributions, name, date, addDays(date, -1))});
+    const {opening,calculatedClosing,closing,tankMovementToday,saved:reading} = reconciled;
+    const reportedClosing = reconciled.savedClosing ?? undefined;
     let status = 'Idle';
     if (rows.length) status = tankMovementToday ? (ctx.distributions.some(row => (isTankLoss(row) || maintenanceFuelDetails(row)) && row.equipment === name && row.date === date && transferAfterDieselReading(row, reading)) ? 'Tank deduction recorded' : 'Tank transfer after report') : reportedClosing !== undefined && Math.abs(reportedClosing - calculatedClosing) > 0.5 ? 'Closing restated' : 'Reconciled';
     else if (!opening && !closing) status = 'No balance';
@@ -274,7 +269,7 @@ export function buildDailyDashboard(ctx) {
     const activityRank = hasActivity ? 0 : reportedState === 'Active' ? 1
       : reportedState === 'Idle' ? 2 : reportedState === 'Under Maintenance' ? 3 : 4;
     return { equipment: name, opening, distributed, used, closing, calculatedClosing, efficiency: ha > 0 ? used / ha : null, status, reportedClosing, worked: rows.length > 0, activityHours, activityRank,
-      statementBasis: { carryover:closingBefore, carryoverSource:lastReading?{id:lastReading.id,date:lastReading.date,closing:Number(lastReading.closingDiesel),project:lastReading.siteName}:null, openingSource:firstCanonical?.id||null } };
+      statementBasis: { carryover:closingBefore, carryoverSource:lastReading?{id:lastReading.id,date:lastReading.date,closing:Number(lastReading.closingDiesel),project:lastReading.siteName}:null, openingSource:reconciled.openingSource } };
   }).filter((r) => r.opening || r.distributed || r.used || r.closing || r.worked)
     .sort((a, b) => a.activityRank - b.activityRank || b.activityHours - a.activityHours || a.equipment.localeCompare(b.equipment));
 
@@ -490,6 +485,3 @@ export function buildDailyDashboard(ctx) {
     staff, staffRank: { from: rankFrom, to: date, windowDays: STAFF_RANK_WINDOW_DAYS, minHours: STAFF_RANK_MIN_HOURS }, flags,
   };
 }
-
-
-
