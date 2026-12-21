@@ -91,6 +91,9 @@ export function ringsFromGeometries(geometries, lat0, lng0) {
   }
   return { rings, open, points };
 }
+// One stable colour per dozer name, shared by the on-screen map and the printed map.
+export const DOZER_COLOURS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#008080', '#f032e6', '#9a6324', '#800000', '#808000', '#000075', '#469990', '#c9a400', '#a9a9a9'];
+export const dozerColourMap = names => Object.fromEntries([...new Set(names.map(n => n || 'Unknown'))].sort().map((n, i) => [n, DOZER_COLOURS[i % DOZER_COLOURS.length]]));
 const ha = m2 => m2 / 10000;
 // entries: [{ date, equipment, geometries, project? }] -> hectares per project, per dozer and combined.
 export function autoMapCoverage(entries, projectOf = e => e.project || '') {

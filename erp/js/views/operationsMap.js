@@ -8,7 +8,7 @@ import { parseKml, isKmlAttachment, decodeAttachmentText } from '../kml.js';
 import { parseGpx, isGpxAttachment } from '../gpx.js';
 import { printOperationsMap } from '../print.js';
 import { mapCoverageFor } from '../mapCoverage.js';
-import { autoMapCoverage, autoCoverageHtml } from '../gisArea.js';
+import { autoMapCoverage, autoCoverageHtml, dozerColourMap } from '../gisArea.js';
 
 function siteOptions(rows) {
   return [...new Set(rows.map((r) => r.siteName).filter(Boolean))].sort();
@@ -97,8 +97,8 @@ export function renderOperationsMap(container) {
 
   // One stable colour per dozer (alphabetical over every dozer on this map) so a dozer keeps its colour when filters change.
   const dozerNames = [...new Set(baseRows.filter((r) => (r.attachments || []).some(isTrackAttachment)).map((r) => r.equipment || 'Unknown'))].sort();
-  const DOZER_COLOURS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#008080', '#f032e6', '#9a6324', '#800000', '#808000', '#000075', '#469990', '#c9a400', '#a9a9a9'];
-  const dozerColour = (name) => DOZER_COLOURS[Math.max(0, dozerNames.indexOf(name || 'Unknown')) % DOZER_COLOURS.length];
+  const dozerColours = dozerColourMap(dozerNames);
+  const dozerColour = (name) => dozerColours[name || 'Unknown'];
 
   function filteredRows() {
     const site = siteSelect.value;
@@ -194,7 +194,7 @@ export function renderOperationsMap(container) {
     printBtn.disabled = true;
     printBtn.textContent = 'Loading map tiles…';
     try {
-      await printOperationsMap(entries, { from: fromInput.value, to: toInput.value, site: siteSelect.value });
+      await printOperationsMap(entries, { from: fromInput.value, to: toInput.value, site: siteSelect.value, dozerColours });
     } finally {
       printBtn.disabled = false;
       printBtn.replaceChildren(ico('printer'), 'Print Map (PDF)');

@@ -1,6 +1,6 @@
 import { buildProfitabilityPrintHtml } from './profitabilityPrintHtml.js';
 import { mapCoverageGroups, mapCoverageHtml, coverageEntryKey } from './mapCoverage.js';
-import { autoMapCoverage, autoCoverageHtml } from './gisArea.js';
+import { autoMapCoverage, autoCoverageHtml, dozerColourMap } from './gisArea.js';
 import { formatCurrency, formatDate, formatMonthLong, poTotal } from './utils.js';
 import { requestItemSupplier } from './requestEntryMetadata.js';
 const entryText=value=>String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -802,9 +802,8 @@ function geometryFingerprint(geometries) {
 
 // Draws every KML boundary in the filtered date range over real OpenStreetMap
 // imagery (vegetation cover, roads, administrative borders — see
-// buildMapSvg). Color is assigned per DAY, not per record, so every
-// boundary worked on the same date — however many dozers contributed to it —
-// shares one color both on the map and in the key. A small Date Key sits
+// buildMapSvg). Color is assigned per DOZER (the same colours as the
+// on-screen Map, so a dozer is recognisable in both). A small Dozer Key sits
 // above the detail table (Date, Operator, Equipment, Operation, Reported,
 // Measured, Variance) — Measured is the shoelace-enclosed area of the
 // boundary itself (measuredAreaHa), shown only for Ha-unit operation types
@@ -820,15 +819,17 @@ function geometryFingerprint(geometries) {
 // unit (Ha vs KM vs hrs can't be meaningfully summed together). Async
 // because it waits for the map tiles to finish loading before opening the
 // print dialog — otherwise they'd print blank.
-export async function printOperationsMap(entries, { from, to, site } = {}) {
+export async function printOperationsMap(entries, { from, to, site, dozerColours } = {}) {
   const periodLabel = (from || to) ? `${from ? formatDate(from) : 'Start'} – ${to ? formatDate(to) : 'Present'}` : 'All Dates';
   const withGeo = entries.filter((e) => e.geometries.length);
   const dates = [...new Set(withGeo.map((e) => e.date))].sort();
-  const colorForDate = Object.fromEntries(dates.map((d, i) => [d, colorForIndex(i)]));
+  // Printed boundaries are coloured by dozer, matching the on-screen map key.
+  const dozerColourOf = { ...dozerColourMap(withGeo.map((e) => e.equipment)), ...(dozerColours || {}) };
+  const dozerKey = [...new Set(withGeo.map((e) => e.equipment || 'Unknown'))].sort();
   const colored = withGeo
     .slice()
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-    .map((e) => ({ ...e, color: colorForDate[e.date], measuredHa: e.coverage?.areaHa ?? (e.unit === 'Ha' ? measuredAreaHa(e.geometries) : null) }));
+    .map((e) => ({ ...e, color: dozerColourOf[e.equipment || 'Unknown'], measuredHa: e.coverage?.areaHa ?? (e.unit === 'Ha' ? measuredAreaHa(e.geometries) : null) }));
 
   // Group by shared geometry so duplicate-file records are only counted once.
   const groupByFingerprint = new Map();
@@ -868,10 +869,10 @@ export async function printOperationsMap(entries, { from, to, site } = {}) {
       <div><strong>Boundaries Mapped:</strong> ${colored.length}</div>
     </div>
     ${svg ? `<div class="print-map-frame">${svg}<p class="print-map-attribution">Map data © OpenStreetMap contributors</p></div>` : '<div class="print-block"><p>No KML boundaries found for these filters.</p></div>'}
-    ${dates.length ? `
+    ${dozerKey.length ? `
       <div class="print-block">
-        <strong>Date Key:</strong>
-        ${dates.map((d) => `<span class="print-map-key-item"><span class="print-map-swatch" style="background:${colorForDate[d]}"></span> ${formatDate(d)}</span>`).join(' ')}
+        <strong>Dozer Key:</strong>
+        ${dozerKey.map((d) => `<span class="print-map-key-item"><span class="print-map-swatch" style="background:${dozerColourOf[d]}"></span> ${d}</span>`).join(' ')}
       </div>
     ` : ''}
     ${autoCoverage.groups.length ? autoCoverageHtml(autoCoverage) : mapCoverageHtml(colored)}
