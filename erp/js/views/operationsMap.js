@@ -7,7 +7,8 @@ import { loadLeaflet } from '../maplib.js';
 import { parseKml, isKmlAttachment, decodeAttachmentText } from '../kml.js';
 import { parseGpx, isGpxAttachment } from '../gpx.js';
 import { printOperationsMap } from '../print.js';
-import { mapCoverageFor, mapCoverageHtml } from '../mapCoverage.js';
+import { mapCoverageFor } from '../mapCoverage.js';
+import { autoMapCoverage, autoCoverageHtml } from '../gisArea.js';
 
 function siteOptions(rows) {
   return [...new Set(rows.map((r) => r.siteName).filter(Boolean))].sort();
@@ -47,6 +48,7 @@ function geoEntriesFor(rows, employees) {
         date: r.date,
         operatorName: employees.find((e) => e.id === r.operatorId)?.name || 'Unknown',
         equipment: r.equipment,
+        project: r.siteName,
         operationType: r.operationType,
         quantity: r.quantity,
         unit: unitForOperationType(r.operationType),
@@ -159,7 +161,7 @@ export function renderOperationsMap(container) {
       });
     }
 
-    coveragePanel.innerHTML=mapCoverageHtml(geoEntriesFor(rows,employees));
+    coveragePanel.innerHTML=autoCoverageHtml(autoMapCoverage(geoEntriesFor(rows,employees)));
     if (bounds.length) map.fitBounds(bounds, { padding: [24, 24] });
   }
 

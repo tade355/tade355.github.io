@@ -13,6 +13,10 @@ function coordsFromElement(el) {
   }).filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
 }
 
+// Matches by local name in any namespace, so exports that prefix every element
+// (for example <ns0:Placemark>) are read the same as plain KML.
+const tags = (root, name) => [...root.getElementsByTagNameNS('*', name)];
+
 // Returns [{ type: 'Point'|'LineString'|'Polygon', coords: [[lat,lng], ...] }]
 export function parseKml(kmlText) {
   let doc;
@@ -25,18 +29,18 @@ export function parseKml(kmlText) {
 
   const geometries = [];
 
-  [...doc.getElementsByTagName('Placemark')].forEach((pm) => {
-    [...pm.getElementsByTagName('Point')].forEach((geom) => {
-      const coordsEl = geom.getElementsByTagName('coordinates')[0];
+  tags(doc, 'Placemark').forEach((pm) => {
+    tags(pm, 'Point').forEach((geom) => {
+      const coordsEl = tags(geom, 'coordinates')[0];
       if (coordsEl) geometries.push({ type: 'Point', coords: coordsFromElement(coordsEl) });
     });
-    [...pm.getElementsByTagName('LineString')].forEach((geom) => {
-      const coordsEl = geom.getElementsByTagName('coordinates')[0];
+    tags(pm, 'LineString').forEach((geom) => {
+      const coordsEl = tags(geom, 'coordinates')[0];
       if (coordsEl) geometries.push({ type: 'LineString', coords: coordsFromElement(coordsEl) });
     });
-    [...pm.getElementsByTagName('Polygon')].forEach((geom) => {
-      const outer = geom.getElementsByTagName('outerBoundaryIs')[0] || geom;
-      const coordsEl = outer.getElementsByTagName('coordinates')[0];
+    tags(pm, 'Polygon').forEach((geom) => {
+      const outer = tags(geom, 'outerBoundaryIs')[0] || geom;
+      const coordsEl = tags(outer, 'coordinates')[0];
       if (coordsEl) geometries.push({ type: 'Polygon', coords: coordsFromElement(coordsEl) });
     });
   });

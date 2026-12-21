@@ -1,5 +1,6 @@
 import { buildProfitabilityPrintHtml } from './profitabilityPrintHtml.js';
 import { mapCoverageGroups, mapCoverageHtml, coverageEntryKey } from './mapCoverage.js';
+import { autoMapCoverage, autoCoverageHtml } from './gisArea.js';
 import { formatCurrency, formatDate, formatMonthLong, poTotal } from './utils.js';
 import { requestItemSupplier } from './requestEntryMetadata.js';
 const entryText=value=>String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -852,7 +853,10 @@ export async function printOperationsMap(entries, { from, to, site } = {}) {
   const auditedKeys=new Set(coverageGroups.flatMap(g=>g.dozers.map(d=>coverageEntryKey({...g,equipment:d.equipment}))));
   const measuredTotal=[...groupByFingerprint.entries()].filter(([key])=>!auditedKeys.has(key)).reduce((sum,[,g])=>sum+g.measuredHa,0)
     +coverageGroups.reduce((sum,g)=>sum+g.areaHa,0);
-  const totalMeasuredLabel = distinctGroups.length && (units.size === 1 || colored.every(e=>e.coverage))
+  const autoCoverage = autoMapCoverage(colored);
+  const totalMeasuredLabel = autoCoverage.groups.length
+    ? `${autoCoverage.totalHa.toFixed(4)} Ha`
+    : distinctGroups.length && (units.size === 1 || colored.every(e=>e.coverage))
     ? `${measuredTotal.toFixed(coverageGroups.length?4:2)} Ha`
     : '—';
 
@@ -870,7 +874,7 @@ export async function printOperationsMap(entries, { from, to, site } = {}) {
         ${dates.map((d) => `<span class="print-map-key-item"><span class="print-map-swatch" style="background:${colorForDate[d]}"></span> ${formatDate(d)}</span>`).join(' ')}
       </div>
     ` : ''}
-    ${mapCoverageHtml(colored)}
+    ${autoCoverage.groups.length ? autoCoverageHtml(autoCoverage) : mapCoverageHtml(colored)}
     <table class="print-table">
       <thead><tr><th></th><th>Date</th><th>Operator</th><th>Equipment</th><th>Operation</th><th>Reported</th><th>GPS boundary area</th><th>Variance</th></tr></thead>
       <tbody>
