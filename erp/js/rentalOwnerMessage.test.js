@@ -9,3 +9,10 @@ test('negative balances are clearly overdue without ambiguous signed hours',()=>
 test('other vendors use English and invalid vendor/date selections do not produce a message',()=>{assert.match(buildRentalOwnerMessage(ctx,{vendor:'othervendor',date:opts.date}),/Other Vendor/);assert.throws(()=>buildRentalOwnerMessage(ctx,{vendor:'othervendor',date:opts.date,language:'zh'}),/WeeWood/);for(const opt of [{vendor:''},{date:'2026-02-30'},{vendor:'missing'}])assert.throws(()=>buildRentalOwnerMessage(ctx,{...opts,...opt}));});
 
 test('mismatched vendor transfers cannot produce an owner message',()=>{assert.throws(()=>buildRentalOwnerMessage({...ctx,transfers:[{id:'T',vendor:'WeeWood',fromEquipment:'Francis',toEquipment:'Other dozer',transferDate:opts.date,daysTransferred:1}]},opts),/Reconcile/);});
+test('agreed minimum days are credited before payment and unmobilized dozers are flagged',()=>{
+ const inv=[{name:'A',ownerName:'WeeWood Ltd',ownership:'Rented',rentalRatePerDay:330000,rentalMinimumDays:5,currentProjectSince:'2026-12-10'},{name:'B',ownerName:'WeeWood Ltd',ownership:'Rented',rentalRatePerDay:330000,rentalMinimumDays:5,currentProjectSince:'2026-12-19'}];
+ const ops=[{id:'1',equipment:'A',date:'2026-12-16',hoursWorked:8,workType:'Office',siteName:'S'},{id:'2',equipment:'A',date:'2026-12-17',hoursWorked:8,workType:'Office',siteName:'S'}];
+ const text=buildRentalOwnerMessage({inventory:inv,operations:ops,credits:[]},{vendor:'weewood',date:'2026-12-17'});
+ assert.match(text,/A ✅ – 8 hrs/);assert.match(text,/B 🚧 – Not yet mobilized to site \(19\/12\)/);
+ assert.match(text,/A ➝ 3 days/);assert.match(text,/B ➝ 5 days \(agreed minimum, not yet on site\)/);assert.match(text,/at least 5 days/);
+});
