@@ -34,6 +34,8 @@ function parseTrackAttachment(att) {
 function geoEntriesFor(rows, employees) {
   return rows
     .map((r) => {
+      const seenShapes = new Set();
+      // The same file attached twice to one record must not be mapped or measured twice.
       const geometries = (r.attachments || [])
         .filter(isTrackAttachment)
         .flatMap((att) => {
@@ -42,7 +44,8 @@ function geoEntriesFor(rows, employees) {
           } catch {
             return [];
           }
-        });
+        })
+        .filter((g) => { const k = shapeKey(g); if (seenShapes.has(k)) return false; seenShapes.add(k); return true; });
       if (!geometries.length) return null;
       return {
         date: r.date,
@@ -197,7 +200,7 @@ export function renderOperationsMap(container) {
 
   printBtn.addEventListener('click', async () => {
     const printRows = filteredRows(), entries = geoEntriesFor(printRows, employees);
-    const unmapped = unmappedReports(printRows, new Set(entries.map((e) => e.id)), employees);
+    const unmapped = unmappedReports(printRows, new Set(entries.map((e) => e.id)), employees).map((u) => ({ ...u, unit: unitForOperationType(u.operationType) }));
     printBtn.disabled = true;
     printBtn.textContent = 'Loading map tiles…';
     try {

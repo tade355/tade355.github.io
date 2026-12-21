@@ -1,6 +1,6 @@
 import { buildProfitabilityPrintHtml } from './profitabilityPrintHtml.js';
 import { mapCoverageGroups, mapCoverageHtml, coverageEntryKey } from './mapCoverage.js';
-import { autoMapCoverage, autoCoverageHtml, dozerColourMap, shapeColours, shapeKey, dashFor, unmappedReportsHtml } from './gisArea.js';
+import { autoMapCoverage, autoCoverageHtml, dozerColourMap, shapeColours, shapeKey, dashFor } from './gisArea.js';
 import { formatCurrency, formatDate, formatMonthLong, poTotal } from './utils.js';
 import { requestItemSupplier } from './requestEntryMetadata.js';
 const entryText=value=>String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -855,9 +855,13 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
     return one ? `${siteNames.length > 1 ? `<h3 style="margin:.6rem 0 .3rem">${name || 'Site not recorded'}</h3>` : ''}<div class="print-map-frame">${one}<p class="print-map-attribution">Map data © OpenStreetMap contributors</p></div>` : '';
   }).join('');
   const units = new Set(colored.map((e) => e.unit).filter(Boolean));
-  const totalReportedLabel = units.size === 1
-    ? `${colored.reduce((sum, e) => sum + (Number(e.quantity) || 0), 0).toFixed(2)} ${[...units][0]}`
+  // Records reported by the manager that have no KML/GPX yet stay in the table and the Reported total.
+  const reportedOnly = unmapped.map((u) => ({ ...u, quantity: u.quantity }));
+  const allUnits = new Set([...colored, ...reportedOnly].map((e) => e.unit).filter(Boolean));
+  const totalReportedLabel = allUnits.size === 1
+    ? `${[...colored, ...reportedOnly].reduce((sum, e) => sum + (Number(e.quantity) || 0), 0).toFixed(2)} ${[...allUnits][0]}`
     : '—';
+  const noKmlDozers = [...new Set(reportedOnly.map((u) => u.equipment))].filter((d) => !dozerKey.includes(d)).sort();
   const distinctGroups = [...groupByFingerprint.values()];
   const coverageGroups=mapCoverageGroups(colored);
   const auditedKeys=new Set(coverageGroups.flatMap(g=>g.dozers.map(d=>coverageEntryKey({...g,equipment:d.equipment}))));
@@ -901,11 +905,22 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
             <td>${e.measuredHa === null || e.groupVariance===null ? '—' : `${(e.groupVariance >= 0 ? '+' : '')}${e.groupVariance.toFixed(2)} Ha`}</td>
           </tr>
         `).join('') : '<tr><td colspan="8">No boundaries in this range.</td></tr>'}
+        ${reportedOnly.map((u) => `
+          <tr>
+            <td><span class="print-map-swatch" style="background:#fff;border:1px dashed #888"></span></td>
+            <td>${formatDate(u.date)}</td>
+            <td>${u.operatorName || 'Unknown'}</td>
+            <td>${u.equipment || '—'}</td>
+            <td>${u.operationType || '—'}</td>
+            <td>${u.quantity ?? '—'} ${u.unit || ''}</td>
+            <td><em>No KML yet</em></td>
+            <td>—</td>
+          </tr>`).join('')}
       </tbody>
       <tfoot><tr><td colspan="5">Total</td><td>${totalReportedLabel}</td><td>${totalMeasuredLabel}</td><td></td></tr></tfoot>
     </table>
     ${distinctGroups.length ? '<div class="print-block"><p>Measured (KML) is the enclosed area of the boundary walked/driven with GPS, computed directly from the attached KML/GPX file — an independent check against the Reported figure from the Daily Operations record, not a replacement for it. When two or more records share the same attached file (one boundary covering several dozers\' combined work), Measured is only counted once in the Total, and Variance compares against that group\'s combined Reported total rather than any single record\'s Reported alone.</p></div>' : ''}
-    ${unmappedReportsHtml(unmapped, dozerKey)}
+    ${reportedOnly.length ? `<div class="print-block"><p><strong>${reportedOnly.length} record(s)</strong> in the table above were reported by the manager but have no KML/GPX boundary yet (marked “No KML yet”); their reported area counts in the Reported total but not in the measured total.${noKmlDozers.length ? ` Dozers with no boundary at all in this period: <strong>${noKmlDozers.join(', ')}</strong>.` : ''}</p></div>` : ''}
   `;
   await renderAndWaitForImages(html);
 }
