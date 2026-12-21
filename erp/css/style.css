@@ -1086,6 +1086,8 @@ th[aria-sort=descending] .table-sort::after { content: '↓'; opacity: 1; }
   body:not(.print-page) .print-table tr,
   body:not(.print-page) .print-block,
   body:not(.print-page) .print-signatures { break-inside: avoid; }
+  /* Long hectare tables may flow onto the next page instead of leaving a blank gap. */
+  body:not(.print-page) .print-block.print-flow { break-inside: auto; }
 
   /* Printing the page itself (e.g. the Daily Operations Dashboard's Print
      button sets body.print-page): keep the content, drop the app chrome. */
@@ -1153,7 +1155,7 @@ th[aria-sort=descending] .table-sort::after { content: '↓'; opacity: 1; }
 .print-signature { flex: 1; text-align: center; font-size: 0.85rem; }
 .print-signature-line { border-top: 1px solid #333; margin-bottom: 0.35rem; padding-top: 2.5rem; }
 
-.print-map-frame { margin-bottom: 1rem; }
+.print-map-frame { margin-bottom: 1rem; break-inside: avoid; }
 .print-map-svg { width: 100%; height: auto; max-width: 100%; }
 .print-map-attribution { margin: 0.25rem 0 0; font-size: 0.7rem; color: #666; text-align: right; }
 .print-map-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; }

@@ -162,7 +162,7 @@ export function unmappedReportsHtml(list, mappedDozers = []) {
 }
 export function autoCoverageHtml(c, colors = {}) {
   if (!c || !c.groups.length) return c && (c.openTracks || c.points) ? `<p class="table-empty">No enclosed boundary found in the uploaded files, so no hectares could be calculated${c.openTracks ? ` (${c.openTracks} open GPS track(s) do not enclose an area)` : ''}.</p>` : '';
-  return `<section class="print-block"><h3>Mapped hectares (calculated from the uploaded KML/GPX files)</h3>
+  return `<section class="print-block print-flow"><h3>Mapped hectares (calculated from the uploaded KML/GPX files)</h3>
  <p><strong>Combined total: ${f4(c.totalHa)} ha</strong> — overlaps and duplicate uploads counted once.
  Uploaded outlines add up to ${f4(c.uploadedHa)} ha; ${f4(c.removedHa)} ha of duplicate or overlapping ground was removed.</p>
  <div class="table-wrap"><table class="print-table" style="width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums"><thead><tr><th>Dozer</th><th>Hectares covered</th><th>Only this dozer (ha)</th><th>Shared with another dozer (ha)</th><th>Uploaded before clean-up (ha)</th></tr></thead><tbody>
@@ -170,5 +170,5 @@ export function autoCoverageHtml(c, colors = {}) {
  <tr><td><strong>Combined (no double counting)</strong></td><td style="text-align:right;padding:.45rem"><strong>${f4(c.totalHa)}</strong></td><td style="text-align:right;padding:.45rem">${f4(c.totalHa - c.sharedHa)}</td><td style="text-align:right;padding:.45rem">${f4(c.sharedHa)}</td><td style="text-align:right;padding:.45rem">${f4(c.uploadedHa)}</td></tr>
  </tbody></table></div>
  ${c.groups.length > 1 ? `<p>By site: ${c.groups.map(g => `${esc(g.project)} ${f4(g.areaHa)} ha`).join(' · ')}</p>` : ''}
- <p>Each dozer's figure is the ground inside its own uploaded outlines, with duplicates and its own overlaps counted once. Ground shared by two or more dozers appears in each of their figures but only once in the combined total, so do not add the dozer rows together. Polygons and GPS tracks that close on themselves (start and end within 30 m) are measured${c.openTracks ? `; ${c.openTracks} open track(s) enclose no area and are not counted` : ''}${c.points ? `; ${c.points} point marker(s) are ignored` : ''}. Areas are measured on a local flat projection of each site (within about 0.5% of the area stated in the files themselves).</p></section>`;
+</section>`;
 }

@@ -708,7 +708,7 @@ function buildMapSvg(entries) {
   const maxLng = Math.max(...lngs);
 
   const width = 720;
-  const height = 460;
+  const height = 380;
   const z = chooseZoom(minLat, maxLat, minLng, maxLng, width * 0.8, height * 0.8);
 
   const pxMinX = lonToTileX(minLng, z) * TILE_SIZE;
@@ -873,8 +873,6 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
     : distinctGroups.length && (units.size === 1 || colored.every(e=>e.coverage))
     ? `${measuredTotal.toFixed(coverageGroups.length?4:2)} Ha`
     : '—';
-  const mappedDozerNames = new Set(withGeo.map((e) => e.equipment || 'Unknown'));
-  const noKmlDozers = [...new Set(reportedOnly.map((u) => u.equipment || 'Unknown'))].filter((d) => !mappedDozerNames.has(d)).sort();
   // One table: records with a KML and records the manager reported without one, in date order.
   // Variance = mapped − reported, so a record with no KML shows its whole reported area as unmapped.
   const tableRows = [
@@ -898,7 +896,6 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
       <div class="print-block">
         <strong>Dozer Key:</strong>
         ${dozerKey.map((d) => `<span class="print-map-key-item"><span class="print-map-swatch" style="background:${dozerColourOf[d]}"></span> ${d}</span>`).join(' ')}
-        <div style="font-size:.85em;margin-top:.3rem">An outline worked by several dozers is drawn in alternating dashes of each dozer's colour.</div>
       </div>
     ` : ''}
     ${autoCoverage.groups.length ? autoCoverageHtml(autoCoverage, dozerColourOf) : mapCoverageHtml(colored)}
@@ -920,8 +917,6 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
       </tbody>
       <tfoot><tr><td colspan="5">Total</td><td>${totalReportedLabel}</td><td>${totalMeasuredLabel}</td><td>${totalVarianceLabel || '—'}</td></tr></tfoot>
     </table>
-    ${distinctGroups.length ? '<div class="print-block"><p>Measured (KML) is the enclosed area of the boundary walked/driven with GPS, computed directly from the attached KML/GPX file — an independent check against the Reported figure from the Daily Operations record, not a replacement for it. When two or more records share the same attached file (one boundary covering several dozers\' combined work), Measured is only counted once in the Total, and Variance compares against that group\'s combined Reported total rather than any single record\'s Reported alone.</p></div>' : ''}
-    ${reportedOnly.length ? `<div class="print-block"><p>A dash in the GPS boundary column means the manager reported that work but no KML/GPX has been uploaded yet; its reported area counts in the Reported total and shows in Variance as unmapped.${noKmlDozers.length ? ` Dozers with no boundary at all in this period: <strong>${noKmlDozers.join(', ')}</strong>.` : ''}</p></div>` : ''}
   `;
   await renderAndWaitForImages(html);
 }
