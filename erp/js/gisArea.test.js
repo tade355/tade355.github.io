@@ -45,3 +45,20 @@ test('files with no enclosed boundary report no hectares instead of zero', () =>
   const c = autoMapCoverage([{ equipment: 'A', project: 'P', geometries: [{ type: 'LineString', coords: [[6, 4], [6.01, 4.01]] }] }]);
   assert.equal(c.groups.length, 0); assert.match(autoCoverageHtml(c), /No enclosed boundary/);
 });
+import { shapeColours, shapeKey, dashFor, unmappedReports, unmappedReportsHtml } from './gisArea.js';
+test('an outline shared by several dozers is stroked in alternating dashes of every colour', () => {
+  const g = { type: 'Polygon', coords: [[6, 4], [6, 4.001], [6.001, 4.001]] };
+  const m = shapeColours([{ equipment: 'A', geometries: [g] }, { equipment: 'B', geometries: [g] }, { equipment: 'A', geometries: [g] }], e => e.equipment === 'A' ? '#f00' : '#00f');
+  assert.deepEqual(m.get(shapeKey(g)), ['#f00', '#00f']);
+  assert.equal(dashFor(0, 1), null);
+  assert.deepEqual(dashFor(1, 2), { dashArray: '8 8', dashOffset: -8 });
+});
+test('records with reported work but no boundary are listed; mapped and private records are not', () => {
+  const rows = [{ id: 'M', date: '2026-12-21', equipment: 'A', quantity: 1 }, { id: 'N', date: '2026-12-21', equipment: 'B', quantity: .7, operatorId: 'E1', siteName: 'S', operationType: 'Phase 1' },
+    { id: 'P', date: '2026-12-21', equipment: 'C', quantity: 1, workType: 'Business' }, { id: 'Z', date: '2026-12-21', equipment: 'D', quantity: 0, hoursWorked: 0 }];
+  const list = unmappedReports(rows, new Set(['M']), [{ id: 'E1', name: 'Tope <b>' }]);
+  assert.equal(list.length, 1); assert.equal(list[0].equipment, 'B');
+  const html = unmappedReportsHtml(list, ['A']);
+  assert.match(html, /Dozers with no boundary at all in this period: <strong>B<\/strong>/); assert.doesNotMatch(html, /<b>/);
+  assert.equal(unmappedReportsHtml([], []), '');
+});

@@ -1,6 +1,6 @@
 import { buildProfitabilityPrintHtml } from './profitabilityPrintHtml.js';
 import { mapCoverageGroups, mapCoverageHtml, coverageEntryKey } from './mapCoverage.js';
-import { autoMapCoverage, autoCoverageHtml, dozerColourMap } from './gisArea.js';
+import { autoMapCoverage, autoCoverageHtml, dozerColourMap, shapeColours, shapeKey, dashFor, unmappedReportsHtml } from './gisArea.js';
 import { formatCurrency, formatDate, formatMonthLong, poTotal } from './utils.js';
 import { requestItemSupplier } from './requestEntryMetadata.js';
 const entryText=value=>String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -741,13 +741,17 @@ function buildMapSvg(entries) {
     }
   }
 
+  // An outline attached to several dozers is stroked in alternating dashes of each dozer's colour so none is hidden.
+  const shared = shapeColours(entries, (e) => e.color);
   const shapes = entries.map((e) => e.geometries.map((g) => {
     const pts = g.coords.map(project);
+    const colours = shared.get(shapeKey(g)) || [e.color], dash = dashFor(colours.indexOf(e.color), colours.length);
+    const dashAttr = dash ? ` stroke-dasharray="${dash.dashArray}" stroke-dashoffset="${dash.dashOffset}"` : '';
     if (g.type === 'Polygon') {
-      return `<polygon points="${pts.map((p) => p.join(',')).join(' ')}" fill="${e.color}" fill-opacity="0.35" stroke="${e.color}" stroke-width="2" />`;
+      return `<polygon points="${pts.map((p) => p.join(',')).join(' ')}" fill="${e.color}" fill-opacity="${dash ? 0.12 : 0.35}" stroke="${e.color}" stroke-width="${dash ? 3 : 2}"${dashAttr} />`;
     }
     if (g.type === 'LineString') {
-      return `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${e.color}" stroke-width="3" />`;
+      return `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${e.color}" stroke-width="3"${dashAttr} />`;
     }
     const [x, y] = pts[0];
     return `<circle cx="${x}" cy="${y}" r="5" fill="${e.color}" stroke="#fff" stroke-width="1" />`;
@@ -819,7 +823,7 @@ function geometryFingerprint(geometries) {
 // unit (Ha vs KM vs hrs can't be meaningfully summed together). Async
 // because it waits for the map tiles to finish loading before opening the
 // print dialog — otherwise they'd print blank.
-export async function printOperationsMap(entries, { from, to, site, dozerColours } = {}) {
+export async function printOperationsMap(entries, { from, to, site, dozerColours, unmapped = [] } = {}) {
   const periodLabel = (from || to) ? `${from ? formatDate(from) : 'Start'} – ${to ? formatDate(to) : 'Present'}` : 'All Dates';
   const withGeo = entries.filter((e) => e.geometries.length);
   const dates = [...new Set(withGeo.map((e) => e.date))].sort();
@@ -844,7 +848,12 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
     e.groupVariance = e.unit==='Ha' ? e.measuredHa - group.reportedSum : null;
   });
 
-  const svg = buildMapSvg(colored);
+  // One map per site, each zoomed to its own boundaries, so a multi-site range is not shrunk to a few dots.
+  const siteNames = [...new Set(colored.map((e) => e.project || ''))].sort();
+  const svg = siteNames.map((name) => {
+    const one = buildMapSvg(colored.filter((e) => (e.project || '') === name));
+    return one ? `${siteNames.length > 1 ? `<h3 style="margin:.6rem 0 .3rem">${name || 'Site not recorded'}</h3>` : ''}<div class="print-map-frame">${one}<p class="print-map-attribution">Map data © OpenStreetMap contributors</p></div>` : '';
+  }).join('');
   const units = new Set(colored.map((e) => e.unit).filter(Boolean));
   const totalReportedLabel = units.size === 1
     ? `${colored.reduce((sum, e) => sum + (Number(e.quantity) || 0), 0).toFixed(2)} ${[...units][0]}`
@@ -868,14 +877,15 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
       <div><strong>Site:</strong> ${site || 'All Sites'}</div>
       <div><strong>Boundaries Mapped:</strong> ${colored.length}</div>
     </div>
-    ${svg ? `<div class="print-map-frame">${svg}<p class="print-map-attribution">Map data © OpenStreetMap contributors</p></div>` : '<div class="print-block"><p>No KML boundaries found for these filters.</p></div>'}
+    ${svg ? svg : '<div class="print-block"><p>No KML boundaries found for these filters.</p></div>'}
     ${dozerKey.length ? `
       <div class="print-block">
         <strong>Dozer Key:</strong>
         ${dozerKey.map((d) => `<span class="print-map-key-item"><span class="print-map-swatch" style="background:${dozerColourOf[d]}"></span> ${d}</span>`).join(' ')}
+        <div style="font-size:.85em;margin-top:.3rem">An outline worked by several dozers is drawn in alternating dashes of each dozer's colour.</div>
       </div>
     ` : ''}
-    ${autoCoverage.groups.length ? autoCoverageHtml(autoCoverage) : mapCoverageHtml(colored)}
+    ${autoCoverage.groups.length ? autoCoverageHtml(autoCoverage, dozerColourOf) : mapCoverageHtml(colored)}
     <table class="print-table">
       <thead><tr><th></th><th>Date</th><th>Operator</th><th>Equipment</th><th>Operation</th><th>Reported</th><th>GPS boundary area</th><th>Variance</th></tr></thead>
       <tbody>
@@ -895,6 +905,7 @@ export async function printOperationsMap(entries, { from, to, site, dozerColours
       <tfoot><tr><td colspan="5">Total</td><td>${totalReportedLabel}</td><td>${totalMeasuredLabel}</td><td></td></tr></tfoot>
     </table>
     ${distinctGroups.length ? '<div class="print-block"><p>Measured (KML) is the enclosed area of the boundary walked/driven with GPS, computed directly from the attached KML/GPX file — an independent check against the Reported figure from the Daily Operations record, not a replacement for it. When two or more records share the same attached file (one boundary covering several dozers\' combined work), Measured is only counted once in the Total, and Variance compares against that group\'s combined Reported total rather than any single record\'s Reported alone.</p></div>' : ''}
+    ${unmappedReportsHtml(unmapped, dozerKey)}
   `;
   await renderAndWaitForImages(html);
 }

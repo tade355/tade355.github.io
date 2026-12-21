@@ -129,8 +129,37 @@ export function autoMapCoverage(entries, projectOf = e => e.project || '') {
   }
   return { groups, dozers: [...dozerTotals.values()].sort((a, b) => a.equipment.localeCompare(b.equipment)), totalHa: ha(unionM2), uploadedHa: ha(rawM2), removedHa: ha(Math.max(0, rawM2 - unionM2)), sharedHa: ha(sharedM2), openTracks: open, points, files };
 }
+// The same outline is often attached to several dozers (a team file). Drawn one after another the
+// last colour would hide the rest, so shared outlines are stroked in alternating dashes of every colour.
+export const shapeKey = g => g.type + '|' + g.coords.map(([lat, lng]) => Math.round(lat * 1e6) + ',' + Math.round(lng * 1e6)).join(';');
+export function shapeColours(entries, colourOf) {
+  const map = new Map();
+  for (const e of entries) for (const g of e.geometries || []) {
+    const k = shapeKey(g), c = colourOf(e), list = map.get(k) || map.set(k, []).get(k);
+    if (!list.includes(c)) list.push(c);
+  }
+  return map;
+}
+export const dashFor = (index, count, size = 8) => count > 1 ? { dashArray: `${size} ${size * (count - 1)}`, dashOffset: -index * size } : null;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f4 = n => n.toFixed(4);
+// Daily Operations records in the period that report work but have no usable KML/GPX boundary.
+export function unmappedReports(rows, mappedIds, employees = []) {
+  const names = new Map((employees || []).map(e => [e.id, e.name]));
+  const list = (rows || []).filter(r => !mappedIds.has(r.id) && r.workType !== 'Business' && (Number(r.quantity) > 0 || Number(r.hoursWorked) > 0))
+    .map(r => ({ date: r.date, operatorName: names.get(r.operatorId) || 'Unknown', equipment: r.equipment || 'Unknown', operationType: r.operationType || '', quantity: r.quantity, hours: r.hoursWorked, site: r.siteName || '' }));
+  list.sort((a, b) => a.date.localeCompare(b.date) || a.equipment.localeCompare(b.equipment));
+  return list;
+}
+export function unmappedReportsHtml(list, mappedDozers = []) {
+  if (!list || !list.length) return '';
+  const never = [...new Set(list.map(r => r.equipment))].filter(d => !mappedDozers.includes(d)).sort();
+  return `<section class="print-block"><h3>Reported work without a KML/GPX boundary</h3>
+ <p>${list.length} record(s) report work but have no boundary file, so their hectares are not measured on the map.${never.length ? ` Dozers with no boundary at all in this period: <strong>${never.map(esc).join(', ')}</strong>.` : ''}</p>
+ <div class="table-wrap"><table class="print-table" style="width:100%;border-collapse:collapse"><thead><tr><th>Date</th><th>Site</th><th>Dozer</th><th>Operator</th><th>Operation</th><th>Reported</th><th>Hours</th></tr></thead><tbody>
+ ${list.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.site)}</td><td>${esc(r.equipment)}</td><td>${esc(r.operatorName)}</td><td>${esc(r.operationType)}</td><td>${r.quantity ?? ''}</td><td>${r.hours ?? ''}</td></tr>`).join('')}
+ </tbody></table></div></section>`;
+}
 export function autoCoverageHtml(c, colors = {}) {
   if (!c || !c.groups.length) return c && (c.openTracks || c.points) ? `<p class="table-empty">No enclosed boundary found in the uploaded files, so no hectares could be calculated${c.openTracks ? ` (${c.openTracks} open GPS track(s) do not enclose an area)` : ''}.</p>` : '';
   return `<section class="print-block"><h3>Mapped hectares (calculated from the uploaded KML/GPX files)</h3>

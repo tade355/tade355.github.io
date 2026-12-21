@@ -8,7 +8,7 @@ import { parseKml, isKmlAttachment, decodeAttachmentText } from '../kml.js';
 import { parseGpx, isGpxAttachment } from '../gpx.js';
 import { printOperationsMap } from '../print.js';
 import { mapCoverageFor } from '../mapCoverage.js';
-import { autoMapCoverage, autoCoverageHtml, dozerColourMap } from '../gisArea.js';
+import { autoMapCoverage, autoCoverageHtml, dozerColourMap, shapeColours, shapeKey, dashFor, unmappedReports, unmappedReportsHtml } from '../gisArea.js';
 
 function siteOptions(rows) {
   return [...new Set(rows.map((r) => r.siteName).filter(Boolean))].sort();
@@ -47,6 +47,7 @@ function geoEntriesFor(rows, employees) {
       return {
         date: r.date,
         operatorName: employees.find((e) => e.id === r.operatorId)?.name || 'Unknown',
+        id: r.id,
         equipment: r.equipment,
         project: r.siteName,
         operationType: r.operationType,
@@ -113,6 +114,7 @@ export function renderOperationsMap(container) {
 
     const bounds = [];
     const typesPresent = new Set();
+    const shared = colourBy.value === 'dozer' ? shapeColours(geoEntriesFor(rows, employees), (e) => dozerColour(e.equipment || 'Unknown')) : new Map();
 
     rows.forEach((r) => {
       const trackAttachments = (r.attachments || []).filter(isTrackAttachment);
@@ -140,8 +142,10 @@ export function renderOperationsMap(container) {
 
         geometries.forEach((g) => {
           let layer;
-          if (g.type === 'Polygon') layer = leaflet.polygon(g.coords, { color, fillColor: color, fillOpacity: 0.35, weight: 2 });
-          else if (g.type === 'LineString') layer = leaflet.polyline(g.coords, { color, weight: 4 });
+          const colours = shared.get(shapeKey(g)) || [color], dash = dashFor(colours.indexOf(color), colours.length);
+          const dashOpts = dash ? { dashArray: dash.dashArray, dashOffset: String(dash.dashOffset) } : {};
+          if (g.type === 'Polygon') layer = leaflet.polygon(g.coords, { color, fillColor: color, fillOpacity: dash ? 0.12 : 0.35, weight: dash ? 3 : 2, ...dashOpts });
+          else if (g.type === 'LineString') layer = leaflet.polyline(g.coords, { color, weight: 4, ...dashOpts });
           else layer = leaflet.circleMarker(g.coords[0], { color, radius: 6, fillOpacity: 0.9 });
           layer.bindTooltip(tooltipHtml, { sticky: true, direction: 'top' });
           layer.addTo(group);
@@ -169,7 +173,9 @@ export function renderOperationsMap(container) {
       });
     }
 
-    coveragePanel.innerHTML=autoCoverageHtml(autoMapCoverage(geoEntriesFor(rows,employees)), colourBy.value === 'dozer' ? Object.fromEntries(dozerNames.map((n) => [n, dozerColour(n)])) : {});
+    const mapped = geoEntriesFor(rows, employees);
+    coveragePanel.innerHTML=autoCoverageHtml(autoMapCoverage(mapped), colourBy.value === 'dozer' ? Object.fromEntries(dozerNames.map((n) => [n, dozerColour(n)])) : {});
+    coveragePanel.innerHTML += unmappedReportsHtml(unmappedReports(rows, new Set(mapped.map((e) => e.id)), employees), mapped.map((e) => e.equipment || 'Unknown'));
     if (bounds.length) map.fitBounds(bounds, { padding: [24, 24] });
   }
 
@@ -190,11 +196,12 @@ export function renderOperationsMap(container) {
   colourBy.addEventListener('change', () => { if (map) draw(); });
 
   printBtn.addEventListener('click', async () => {
-    const entries = geoEntriesFor(filteredRows(), employees);
+    const printRows = filteredRows(), entries = geoEntriesFor(printRows, employees);
+    const unmapped = unmappedReports(printRows, new Set(entries.map((e) => e.id)), employees);
     printBtn.disabled = true;
     printBtn.textContent = 'Loading map tiles…';
     try {
-      await printOperationsMap(entries, { from: fromInput.value, to: toInput.value, site: siteSelect.value, dozerColours });
+      await printOperationsMap(entries, { from: fromInput.value, to: toInput.value, site: siteSelect.value, dozerColours, unmapped });
     } finally {
       printBtn.disabled = false;
       printBtn.replaceChildren(ico('printer'), 'Print Map (PDF)');
