@@ -120,3 +120,5 @@ Run a new migration once in the Supabase SQL editor, in number order. `schema.sq
 - `20261219_dozer_problem_decisions.sql` — optional memory of Confirm / Dismiss decisions on suggested dozer problems (Machine Status & Maintenance > Suggested problems). Admin, EMP-8 and scoped Supervisors read and write; audited when 0041 is installed. Suggestions and Confirm work without it; a dismissal is only remembered after it is run.
 
 - `20261221_price_quotes.sql` — optional table of historical quoted or paid unit prices from maintenance chats, shown in Purchasing > Price Glossary as "Quote (unverified)". Admin and Accounts read, Admin writes. No data inserted; load it with `tools/import_price_quotes.py` after running this.
+
+- `20261221_rental_minimum_days.sql` — optional `inventory.rental_minimum_days` (agreed minimum paid days per rented dozer). Rental Statements shows a Minimum-day top-up for dozers that have worked fewer days. No data inserted; set the value per dozer with a separate update.

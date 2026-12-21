@@ -64,7 +64,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
    ],rows:current.vendors,emptyText:'No rented dozers match these filters.'});
    renderTable(dozersTable,{priorityColumns:['equipment','vendor','balance'],compactColumns:['equipment','vendor','hours','days','balance'],columns:[
     {key:'equipment',label:'Dozer'},{key:'vendor',label:'Vendor'},{key:'hours',label:'Owner hours',render:r=>r.hours.toFixed(2)},
-    {key:'days',label:'8-hour days',render:r=>r.days.toFixed(2)},{key:'openingBalance',label:'Opening',render:r=>balanceAmount(r,'openingBalance')},
+    {key:'days',label:'8-hour days',render:r=>r.days.toFixed(2)},{key:'minimumTopUp',label:'Minimum-day top-up',render:r=>r.minimumDays?(r.minimumTopUp?formatCurrency(r.minimumTopUp)+' ('+r.minimumTopUpDays.toFixed(2)+' of '+r.minimumDays+' min. days)':'Minimum '+r.minimumDays+' days met'):'—'},{key:'openingBalance',label:'Opening',render:r=>balanceAmount(r,'openingBalance')},
     {key:'accrued',label:'Rental accrued',render:r=>amount(r,'accrued')},{key:'paid',label:'Payments allocated',render:r=>amount(r,'paid')},
     {key:'transferIn',label:'Credit moved in',render:r=>amount(r,'transferIn')},{key:'transferOut',label:'Credit moved out',render:r=>amount(r,'transferOut')},
     {key:'balance',label:'Balance (− debit / + credit)',render:r=>balanceAmount(r,'balance')},

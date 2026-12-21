@@ -142,3 +142,7 @@ Run `20261219_dozer_problem_decisions.sql` once (any time after 0041 and the sco
 ### Price quotes for the Price Glossary (21 December 2026)
 
 Run `20261221_price_quotes.sql` once (any time after 0041). Pending owner action: not run by the agent. Until then Purchasing > Price Glossary shows approved and paid request prices only. After running it, load the curated quotes with `python tools/import_price_quotes.py <json file>`.
+
+### Minimum paid days for rented dozers (21 December 2026)
+
+Run `20261221_rental_minimum_days.sql` once (any time after 0041). Pending owner action: not run by the agent. Then set the minimum for the dozers it applies to, for example `update public.inventory set rental_minimum_days = 5 where owner_name = 'WeeWood Ltd';`. Until then Rental Statements behaves as before.

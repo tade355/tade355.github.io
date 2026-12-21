@@ -18,7 +18,8 @@ export function applyVendorCheckpoints({ctx,grouped,assets,credits,rows,from,to,
   }
   const linked=(credit)=>links.some(p=>p.fundRequestId&&p.fundRequestId===credit.fundRequestId&&p.paymentDate===credit.paymentDate);
   const events=[];
-  for(const r of sourceRows)for(const e of r.transactions)if(e.date>c.asOf&&e.accrued)events.push(e);
+  for(const r of sourceRows)for(const e of r.transactions)if(e.date>c.asOf&&e.accrued&&!e.minimumTopUp)events.push(e);
+  for(const e of ctx.minimumAdjustments||[])if(e.vendorKey===key&&e.date>c.asOf&&e.date<=to&&(!from||e.date>=from))events.push(e);
   // Row transactions are limited by the user's From filter. Accruals before From
   // are reconstructed with a complete model supplied by the caller.
   for(const e of ctx.checkpointAccruals||[])if(vendorKey(e.vendor)===key&&e.date>c.asOf&&(!from||e.date<from))events.push(e);

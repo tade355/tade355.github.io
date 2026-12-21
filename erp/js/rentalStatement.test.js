@@ -72,3 +72,23 @@ test('vendor-only credit remains visible without assigning a fake machine',()=>{
  const m=buildRentalStatement({vendorCredits:[{id:'v',vendor:'Vendor',paymentDate:'2026-12-01',amount:50,fundRequestId:'FR-source'}],fundRequests:[{id:'FR-source',paidAmount:50}]},{to:'2026-12-02'});
  assert.equal(m.rows.length,0);assert.equal(m.vendors.length,1);assert.equal(m.totals.balance,50);assert.equal(m.totals.vendorCreditAdded,50);assert.doesNotThrow(()=>buildRentalStatementHtml(m));
 });
+test('agreed minimum paid days tops up short dozers and never charges worked days twice',()=>{
+ const ctx={inventory:[{...asset('A','WeeWood Ltd',330000),rentalMinimumDays:5},{...asset('B','WeeWood Ltd',330000),rentalMinimumDays:5}],
+  operations:[work('a1','A','2026-12-10',8),work('b1','B','2026-12-10',8),work('b2','B','2026-12-11',8),work('b3','B','2026-12-12',8),work('b4','B','2026-12-13',8),work('b5','B','2026-12-14',8),work('b6','B','2026-12-15',8),work('b7','B','2026-12-16',4)]};
+ const m=buildRentalStatement(ctx,{to:'2026-12-16'}),a=m.rows.find(r=>r.equipment==='A'),b=m.rows.find(r=>r.equipment==='B');
+ assert.equal(a.accrued,5*330000);assert.equal(a.minimumTopUp,4*330000);assert.equal(a.minimumTopUpDays,4);
+ assert.equal(b.accrued,6.5*330000);assert.equal(b.minimumTopUp,0);
+ assert.equal(a.transactions.filter(t=>t.type==='Minimum-day top-up').length,1);
+ const none=buildRentalStatement({...ctx,inventory:[asset('A','WeeWood Ltd',330000)],operations:[work('a1','A','2026-12-10',8)]},{to:'2026-12-16'});
+ assert.equal(none.rows[0].accrued,330000);
+});
+test('accepted vendor opening keeps the minimum-day top-up it already contains and only adjusts for later work',()=>{
+ const inv=[{...asset('A','WeeWood Ltd',330000),rentalMinimumDays:5}];
+ const ctx={inventory:inv,operations:[work('a1','A','2026-12-10',8),work('a2','A','2026-12-22',8)],
+  vendorCheckpoints:[{id:'CP',vendor:'WeeWood Ltd',asOf:'2026-12-20',openingAmount:1650000}]};
+ const atOpening=buildRentalStatement({...ctx,operations:[ctx.operations[0]]},{to:'2026-12-20'});
+ assert.equal(atOpening.totals.owed,1650000);
+ const later=buildRentalStatement(ctx,{to:'2026-12-22'});
+ // The worked day on 22 Dec replaces one top-up day: +330,000 accrued, -330,000 adjustment.
+ assert.equal(later.totals.owed,1650000);
+});

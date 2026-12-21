@@ -29,7 +29,7 @@ export function rentalStatementAssets(inventory,credits=[]) {
 export function buildRentalStatement(ctx,{from='',to,vendor='',dozers=[]}={}) {
  if(!to || !/^\d{4}-\d{2}-\d{2}$/.test(to) || (from && (!/^\d{4}-\d{2}-\d{2}$/.test(from)||from>to)))throw new Error('Choose a valid period. From cannot be after To.');
  const operations=unique(ctx.operations),credits=unique(ctx.credits),transfers=unique(ctx.transfers);
- const assets=rentalStatementAssets(ctx.inventory,credits),issues=[];
+ const assets=rentalStatementAssets(ctx.inventory,credits),issues=[],minimumAdjustments=[];
  const rateFor=(asset,date)=>{
   if(!asset)return 0;
   const history=(ctx.rateHistory||[]).filter(r=>matchesRentalEquipment(r.equipment,asset.name)&&r.effectiveDate<=date)
@@ -44,11 +44,35 @@ export function buildRentalStatement(ctx,{from='',to,vendor='',dozers=[]}={}) {
   const events=[];let incomplete=false;
   const problem=text=>{incomplete=true;issues.push(asset.name+': '+text);};
   if(asset.vendor==='Unassigned vendor')problem('assign the vendor in Fleet Management.');
+  let workedDays=0;
   for(const day of officeRentalUsage(operations,asset.name,start,to).work) {
+   workedDays+=number(day.daysUsed);
    const rate=rateFor(asset,day.date);if(!(rate>0))problem('missing rental rate on '+day.date+'.');
    events.push({date:day.date,equipment:asset.name,vendor:asset.vendor,type:'Rental accrued',reference:'',
     description:day.project||'Recorded office work',hours:day.hoursWorked,days:day.daysUsed,rate,
     accrued:money(day.daysUsed*rate),paid:0,transferIn:0,transferOut:0});
+  }
+  // Agreed minimum paid days: until a dozer has worked its minimum, the unworked days are still owed.
+  // The top-up shrinks as real days are worked, so the charge is always the larger of worked days and the minimum.
+  const minimumTopUp=(throughDate,days)=>{
+   const minimum=number(asset.rentalMinimumDays);
+   if(!(minimum>0)||start>throughDate)return 0;
+   const shortfall=Math.max(0,minimum-days);
+   return money(shortfall*rateFor(asset,throughDate));
+  };
+  const minimumDays=number(asset.rentalMinimumDays);
+  if(minimumDays>0&&start<=to&&workedDays<minimumDays) {
+   const topUp=minimumTopUp(to,workedDays),shortDays=Math.max(0,minimumDays-workedDays);
+   if(topUp>0)events.push({date:to,equipment:asset.name,vendor:asset.vendor,type:'Minimum-day top-up',reference:'',
+    description:'Agreed minimum '+minimumDays+' days; '+workedDays.toFixed(2)+' worked',hours:0,days:shortDays,rate:rateFor(asset,to),
+    accrued:topUp,paid:0,transferIn:0,transferOut:0,minimumTopUp:true});
+  }
+  for(const c of (ctx.vendorCheckpoints||[]).filter(c=>c.asOf<to&&rentalVendorKey(c.vendor)===asset.vendorKey)) {
+   // The accepted opening already contains the top-up as at its date, so only the change since then is added.
+   const atOpening=officeRentalUsage(operations,asset.name,start,c.asOf).work.reduce((s,d)=>s+number(d.daysUsed),0);
+   const delta=money(minimumTopUp(to,workedDays)-minimumTopUp(c.asOf,atOpening));
+   if(delta)minimumAdjustments.push({date:to,equipment:asset.name,vendor:asset.vendor,vendorKey:asset.vendorKey,type:'Minimum-day adjustment',
+    reference:'',description:'Days worked since the accepted opening reduce the minimum-day top-up',hours:0,days:0,rate:0,accrued:delta,paid:0,transferIn:0,transferOut:0});
   }
   for(const credit of credits.filter(c=>matchesRentalEquipment(c.equipment,asset.name)&&c.paymentDate>=start&&c.paymentDate<=to)) {
    if(credit.vendor && rentalVendorKey(credit.vendor)!==asset.vendorKey)problem('payment '+(credit.id||credit.fundRequestId||'')+' has a different vendor; reconcile its allocation.');
@@ -77,7 +101,7 @@ export function buildRentalStatement(ctx,{from='',to,vendor='',dozers=[]}={}) {
   const transactions=period.map(e=>({...e,balance:balance=money(balance+change(e))}));
   return {equipment:asset.name,vendor:asset.vendor,vendorKey:asset.vendorKey,cycleFrom:start,incomplete,
    opening,openingBalance:money(-opening),balance:money(-balance),balanceStatus:rentalBalanceStatus(-balance),accrued:sum('accrued'),paid:sum('paid'),transferIn:sum('transferIn'),transferOut:sum('transferOut'),
-   hours:sum('hours'),days:sum('hours')/8,closing:balance,owed:Math.max(0,balance),advance:Math.max(0,-balance),transactions};
+   hours:sum('hours'),days:sum('hours')/8,minimumDays:number(asset.rentalMinimumDays),minimumTopUp:money(period.filter(e=>e.minimumTopUp).reduce((s,e)=>s+e.accrued,0)),minimumTopUpDays:period.filter(e=>e.minimumTopUp).reduce((s,e)=>s+number(e.days),0),closing:balance,owed:Math.max(0,balance),advance:Math.max(0,-balance),transactions};
  });
  const grouped=new Map();
  for(const row of rows) {
@@ -106,7 +130,7 @@ export function buildRentalStatement(ctx,{from='',to,vendor='',dozers=[]}={}) {
  }
  const checkpointAccruals=[];
  if(from)for(const a of assets)for(const day of officeRentalUsage(operations,a.name,'0000-01-01',to).work)if(day.date<from)checkpointAccruals.push({date:day.date,vendor:a.vendor,accrued:money(day.daysUsed*rateFor(a,day.date)),paid:0});
- const accepted=applyVendorCheckpoints({ctx:{...ctx,checkpointAccruals},grouped,assets,credits,rows,from,to,vendor,dozers,vendorKey:rentalVendorKey,issues});
+ const accepted=applyVendorCheckpoints({ctx:{...ctx,checkpointAccruals,minimumAdjustments},grouped,assets,credits,rows,from,to,vendor,dozers,vendorKey:rentalVendorKey,issues});
  const vendors=[...grouped.values()].map(v=>({...v,otherCharges:v.otherCharges||0,vendorCredit:v.vendorCredit||0,vendorCreditAdded:v.vendorCreditAdded||0,openingBalance:money(-v.opening),balance:money(-v.closing),balanceStatus:rentalBalanceStatus(-v.closing),owed:Math.max(0,v.closing),advance:Math.max(0,-v.closing)})).sort((a,b)=>a.vendor.localeCompare(b.vendor));
  const total=field=>money(vendors.reduce((s,v)=>s+v[field],0));
  return {from,to,vendor,selectedDozers:dozers,rows:rows.sort((a,b)=>a.vendor.localeCompare(b.vendor)||a.equipment.localeCompare(b.equipment)),vendors,
