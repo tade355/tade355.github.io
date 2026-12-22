@@ -32,7 +32,7 @@ export function renderRentalStatements(container,{unallocatedPayments=0}={}) {
    el('label',{class:'filter-field'},[el('span',{},'From (blank = cycle start)'),from]),el('label',{class:'filter-field'},[el('span',{},'Through'),to]),
    el('label',{class:'filter-field'},[el('span',{},'Vendor'),vendor]),picker,
   ]),status,summary,el('h3',{class:'subsection-title'},'Vendor balances'),vendorsTable,
-  el('h3',{class:'subsection-title'},'Dozer balances'),dozersTable,accountPanel,
+  el('details',{class:'rent-more'},[el('summary',{},'Dozer-by-dozer balances and vendor account statements'),dozersTable,accountPanel]),
  ]);container.append(panel);
  const filterState=()=>({from:from.value,to:to.value,vendor:vendor.value,dozers:[...selected]});
  const context=()=>({inventory:store.get('inventory'),operations:store.get('operations'),credits:store.get('dozerRentalCredits'),vendorCredits:store.get('dozerVendorCredits'),fundRequests:store.get('fundRequests'),fundRequestPayments:store.get('fundRequestPayments'),expenses:store.get('expenses'),vendorCharges:store.get('rentalVendorCharges'),vendorCheckpoints:store.get('rentalVendorCheckpoints'),checkpointPayments:store.get('rentalVendorCheckpointPayments'),vendorCreditsUnavailable:!!store.getHealth().dozerVendorCredits?.optionalUnavailable,transfers:store.get('dozerRentalTransfers'),rateHistory:store.get('dozerRateHistory'),unallocatedPayments});

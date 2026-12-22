@@ -143,6 +143,13 @@ function openRentalTransferForm(refresh) {
   });
 }
 
+// Detail tables stay available but folded away, so the page opens on the few figures that matter.
+function moreDetail(container, title) {
+  const body = el('div');
+  container.appendChild(el('details', { class: 'rent-more' }, [el('summary', {}, title), body]));
+  return body;
+}
+
 function renderRentalCreditLedger(container, refresh) {
   const rows = rentedDozers().map(rentalLedgerRow);
   const canManage = ['Admin', 'Accounts'].includes(getCurrentTier());
@@ -156,12 +163,8 @@ function renderRentalCreditLedger(container, refresh) {
   renderTable(table, {
     columns: [
       { key: 'equipment', label: 'Dozer' }, { key: 'vendor', label: 'Vendor' },
-      { key: 'firstDate', label: 'Cycle From', render: r => formatDate(r.firstDate) },
       { key: 'daysPaid', label: 'Days Paid', render: (r) => r.daysPaid.toFixed(2) },
       { key: 'workedDays', label: 'Days Used', render: (r) => r.workedDays.toFixed(2) },
-      { key: 'hoursWorked', label: 'Office Hours', render: (r) => r.hoursWorked.toFixed(1) + ' hrs' },
-      { key: 'transferIn', label: 'Days In', render: (r) => r.transferIn.toFixed(2) },
-      { key: 'transferOut', label: 'Days Out', render: (r) => r.transferOut.toFixed(2) },
       { key: 'remainingDays', label: 'Rental Left', render: (r) => el('strong', { class: r.remainingDays < 2 ? 'text-critical' : 'text-good' }, r.remainingDays.toFixed(2) + ' days') },
       { key: 'remainingValue', label: 'Indicative Value Left', render: (r) => formatCurrency(r.remainingValue) },
       { key: 'lastPaymentDate', label: 'Last Payment', render: (r) => r.lastPaymentDate ? formatDate(r.lastPaymentDate) : 'Not allocated' },
@@ -169,15 +172,15 @@ function renderRentalCreditLedger(container, refresh) {
     ], rows, emptyText: 'No rented dozers are configured yet.',
   });
   if (canManage) {
-    container.appendChild(el('h3', { class: 'subsection-title' }, 'Daily Rental Depletion — Internal'));
-    container.appendChild(el('p', { class: 'section-subtitle' }, 'One rental day = 8 office hours. Business work is shown separately for management and does not reduce rental balance or appear on the owner statement.'));
+    const dailyHost = moreDetail(container, 'Daily rental depletion (internal, one row per dozer per day)');
+    dailyHost.appendChild(el('p', { class: 'section-subtitle' }, 'One rental day = 8 office hours. Business work is shown separately for management and does not reduce rental balance or appear on the owner statement.'));
     const picker = el('select', {}, [
       el('option', { value: '' }, 'All rented dozers'),
       ...rows.map((r) => el('option', { value: r.equipment }, r.equipment)),
     ]);
     const dailyTable = el('div');
-    container.appendChild(el('div', { class: 'filter-bar' }, [el('label', { class: 'filter-field' }, [el('span', {}, 'Dozer'), picker])]));
-    container.appendChild(dailyTable);
+    dailyHost.appendChild(el('div', { class: 'filter-bar' }, [el('label', { class: 'filter-field' }, [el('span', {}, 'Dozer'), picker])]));
+    dailyHost.appendChild(dailyTable);
     const showDaily = () => {
       const daily = rentedDozers().filter((d) => !picker.value || d.name === picker.value)
         .flatMap((d) => rentalDailyLedger(store.get('operations'), store.get('dozerRentalCredits'), store.get('dozerRentalTransfers'), d.name, d.rentalCreditFrom)
@@ -202,9 +205,9 @@ function renderRentalCreditLedger(container, refresh) {
     picker.addEventListener('change', showDaily);
     showDaily();
 
-    container.appendChild(el('h3', { class: 'subsection-title' }, 'Extra-Hour Operator Allowance — Internal'));
-    container.appendChild(el('p', { class: 'section-subtitle' }, 'Office hours above 8 per dozer/day: Rented = dated daily rental ÷ 2 ÷ 8 (Collins ₦220,000 ÷ 8); Partnership and Company operator allowance = ₦10,000/hr. These are calculated entitlements, not recorded payments. They are excluded from owner statements and rental-day usage.'));
-    const allowanceTable = el('div'); container.appendChild(allowanceTable);
+    const allowanceHost = moreDetail(container, 'Extra-hour operator allowance (internal)');
+    allowanceHost.appendChild(el('p', { class: 'section-subtitle' }, 'Office hours above 8 per dozer/day: Rented = dated daily rental ÷ 2 ÷ 8 (Collins ₦220,000 ÷ 8); Partnership and Company operator allowance = ₦10,000/hr. These are calculated entitlements, not recorded payments. They are excluded from owner statements and rental-day usage.'));
+    const allowanceTable = el('div'); allowanceHost.appendChild(allowanceTable);
     const allowanceRows = internalExtraHourAllowances(store.get('operations'), store.get('inventory'), dozerRatesAsOf);
     renderTable(allowanceTable, {
       columns: [
@@ -218,7 +221,7 @@ function renderRentalCreditLedger(container, refresh) {
       ], rows: allowanceRows, emptyText: 'No office hours above eight have been reported.',
     });
   }
-  container.appendChild(el('h3', { class: 'subsection-title' }, 'Rental Payment & Transfer History'));
+  const historyHost = moreDetail(container, 'Rental payment and transfer history');
   const history = [
     ...store.get('dozerRentalCredits').map((r) => ({ ...r, entryDate: r.paymentDate, entryType: 'Payment', detail: r.daysPaid + ' days paid · ' + formatCurrency(r.amountPaid), movement: '+' + r.daysPaid })),
     ...store.get('dozerRentalTransfers').flatMap((r) => [
@@ -226,7 +229,7 @@ function renderRentalCreditLedger(container, refresh) {
       { ...r, equipment: r.toEquipment, entryDate: r.transferDate, entryType: 'Transfer in', detail: 'From ' + r.fromEquipment + ' · ' + r.reason, movement: '+' + r.daysTransferred },
     ]),
   ].sort((a, b) => String(b.entryDate).localeCompare(String(a.entryDate)));
-  const historyTable = el('div'); container.appendChild(historyTable);
+  const historyTable = el('div'); historyHost.appendChild(historyTable);
   renderTable(historyTable, {
     columns: [
       { key: 'entryDate', label: 'Date', render: (r) => formatDate(r.entryDate) },
@@ -431,7 +434,8 @@ export function renderDozerRentPayments(container) {
 
     container.appendChild(sectionHeader('Dozer Rent Payments', 'Formal, owner-shareable record of days worked, rental earned, management fee retained (0 for Rented dozers), repairs, and amount paid — Partnership and Rented dozers', el('button', { class: 'btn btn-primary', onClick: () => openSettlementForm(null, refresh) }, '+ New Settlement')));
 
-    const balanceRows = ownerSettlementBalances().map(r=>({...r,accountBalance:-r.balance}));
+    // Dozers with nothing generated, spent, paid or owed add no information here.
+    const balanceRows = ownerSettlementBalances().map(r=>({...r,accountBalance:-r.balance})).filter(r=>r.generated||r.repairs||r.paid||r.accountBalance);
 
     const summaryContainer = el('div');
     container.appendChild(summaryContainer);
@@ -439,10 +443,8 @@ export function renderDozerRentPayments(container) {
       columns: [
         { key: 'name', label: 'Dozer' },
         { key: 'owner', label: 'Owner' },
-        { key: 'balanceSince', label: 'Opening Balance As Of', render: (r) => r.balanceSince ? formatDate(r.balanceSince) : 'All recorded periods' },
         { key: 'beneficiary', label: 'Pay To', render: (r) => [r.accountName, r.accountNumber, r.bankName].filter(Boolean).join(' · ') || '—', wrap: true },
         { key: 'generated', label: 'Total Generated', render: (r) => formatCurrency(r.generated) },
-        { key: 'retained', label: 'Management Retained', render: (r) => formatCurrency(r.retained) },
         { key: 'repairs', label: 'Repairs Cost', render: (r) => formatCurrency(r.repairs) },
         { key: 'paid', label: 'Already Paid', render: (r) => formatCurrency(r.paid) },
         { key: 'accountBalance', label: 'Balance (− debit / + credit)', render: (r) => el('strong', { class: r.accountBalance < 0 ? 'text-critical' : 'text-good' }, formatCurrency(r.accountBalance)) },
@@ -452,9 +454,9 @@ export function renderDozerRentPayments(container) {
     });
 
     container.appendChild(el('p', { class: 'section-subtitle' }, 'A confirmed opening balance replaces earlier balances in the summary. Earlier entries remain below for history; no payment is implied. Add subsequent rent periods after the opening date to avoid overlap.'));
-    container.appendChild(el('h3', { class: 'subsection-title' }, 'Settlement History'));
+    const settlementHost = moreDetail(container, 'Settlement history');
     const tableContainer = el('div');
-    container.appendChild(tableContainer);
+    settlementHost.appendChild(tableContainer);
     renderTable(tableContainer, {
       columns: [
         { key: 'equipment', label: 'Dozer' },
