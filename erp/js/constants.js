@@ -19,6 +19,7 @@ export const OPERATION_TYPES = [
   { value: 'Cross Cutting', unit: 'Ha' },
   { value: 'Corrections', unit: 'hrs' },
   { value: 'Road', unit: 'KM' },
+  { value: 'Road Grading', unit: 'KM' },
   { value: 'Trekking', unit: 'hrs' },
 ];
 
@@ -64,6 +65,7 @@ const OPERATION_TYPE_COLORS = {
   'Phase 2': '#6c5ce7',
   'Cross Cutting': '#b5842a',
   Road: '#3d3d3d',
+  'Road Grading': '#7a7a7a',
   Trekking: '#e87ba4',
   'Tree Felling': '#2a78d6',
   'Direct Clearing': '#eda100',

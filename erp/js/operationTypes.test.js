@@ -16,3 +16,11 @@ test('Corrections uses configured working consumption rather than trekking consu
  assert.equal(dieselUsedFor(asset,'Corrections',9),165);
  assert.equal(dieselUsedFor(asset,'Trekking',8),120);
 });
+
+test('Road Grading is selectable, measured in KM and is not a hectare type',()=>{
+ assert.deepEqual(OPERATION_TYPES.filter(t=>t.value==='Road Grading'),[{value:'Road Grading',unit:'KM'}]);
+ assert.equal(unitForOperationType('Road Grading'),'KM');
+ assert.equal(isHaOperationType('Road Grading'),false);
+ assert.equal(creditedOperationQuantity({operationType:'Road Grading',quantity:3}),3);
+ assert.equal(colorForOperationType('Road Grading'),'#7a7a7a');
+});
