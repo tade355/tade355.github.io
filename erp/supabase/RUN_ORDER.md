@@ -146,3 +146,7 @@ Run `20261221_price_quotes.sql` once (any time after 0041). Pending owner action
 ### Minimum paid days for rented dozers (21 December 2026)
 
 Run `20261221_rental_minimum_days.sql` once (any time after 0041). Pending owner action: not run by the agent. Then set the minimum for the dozers it applies to, for example `update public.inventory set rental_minimum_days = 5 where owner_name = 'WeeWood Ltd';`. Until then Rental Statements behaves as before.
+
+### Road Grading operation type (24 December 2026)
+
+Run `20261224_road_grading_operation_type.sql` once (any time after 0041). Pending owner action: not run by the agent. Until then the ERP offers Road Grading but the database refuses to save it, so do not log grading work first. After running, the agent adds the Vetrinox grading rate (NGN 500,000 per KM) to Contract Rate History.
